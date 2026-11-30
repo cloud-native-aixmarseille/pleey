@@ -65,6 +65,7 @@ Architecture Decision Records are mandatory for architecture, technology, and de
 
 - ADR workflow and registry: [ADR Index](./adr/index.md)
 - ADR authoring template: [ADR Template](./adr/template.md)
+- Owner-validated modernization (ADRs 0028-0039): [Decisions and implementation phases](../plans/0027-0036-architecture-modernization/index.md)
 
 ### Tech Stack Summary
 
