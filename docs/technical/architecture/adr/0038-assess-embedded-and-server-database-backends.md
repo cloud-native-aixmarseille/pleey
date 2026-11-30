@@ -1,0 +1,72 @@
+# ADR 0038: Support PostgreSQL and PGlite with Drizzle and pg-boss
+
+- Status: Proposed
+- Proposed date: 2026-11-26
+- Accepted date: N/A
+- Owner validation: Validated, completed on 2026-11-30.
+- Implementation: Planned from Phase 02, extended by later consumers; production qualification and formal adoption remain pending.
+
+## Context
+
+A small Pleey installation needs durable persistence without a separate database service. Larger installations need independently scaled processes and shared transactional authority. Supporting two unrelated SQL dialects would duplicate persistence and migration behavior.
+
+## Decision
+
+### Provider selection
+
+Require one configured database provider: PostgreSQL server or PGlite. Use the PostgreSQL dialect, one Drizzle application schema and a common reviewed migration set, with qualified provider-specific execution where necessary. Use `pg` for the server and `@electric-sql/pglite` with its native Drizzle integration for embedded storage. Do not introduce SQLite, a second ORM or duplicate domain models.
+
+For a new installation without an explicit database selection, use persistent PGlite. Explicit PostgreSQL configuration takes precedence. Preserve existing PostgreSQL installations on upgrade. Missing configuration for a known installation or a database outage must not silently create a new embedded store or switch providers.
+
+Support the latest stable PostgreSQL major and a qualified current patch per Pleey release. Do not promise simultaneous support for older majors or automatically upgrade the database engine. PGlite's embedded engine, extensions, export tools and destination compatibility require their own tested matrix; the server policy does not prove embedded-version compatibility.
+
+### Runtime topology
+
+| Provider   | Supported runtime boundary                                                                                                                 | Trade-off                                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| PGlite     | One backend process combines HTTP, realtime and ordinary jobs around one shared database client and exclusively owned persistent directory | No separate database service; shared resources and restart/maintenance interruption; no independent role scaling or distributed parties |
+| PostgreSQL | Independent HTTP, realtime and ordinary-job processes; distributed coordination when enabled                                               | Additional service and connection budgets; supports independent replicas and externally managed database HA                             |
+
+PGlite may host multiple parties within measured capacity. Keep module/application boundaries unchanged and isolate bounded CPU-heavy media work from its event loop. Increasing job concurrency does not turn one embedded connection into parallel SQL execution. A second process cannot open an actively owned database directory.
+
+Start and stop embedded consumers around the same client lifecycle; stop pg-boss consumers before closing that client. Persist both application and job state. A crash/restart interrupts all combined roles, then reconstructs committed state and eligible work using the same domain policies. The two-realtime-worker development configuration uses PostgreSQL with distributed parties enabled.
+
+### Transactions and ordinary jobs
+
+Use native pg-boss on both providers, including its supported PGlite backend. Reuse its scheduling, claims, retries, expiry and shutdown rather than implementing another queue or polling engine. Ordinary jobs remain pg-boss jobs when Temporal is enabled for distributed coordination.
+
+Answer effects and their receipts commit atomically. Accepted background work and its application intent/status must also be atomic within the selected database transaction. Qualify the actual Drizzle/driver transaction integration on each provider. A native PGlite backend does not by itself prove that a PostgreSQL transaction helper such as `fromDrizzle` works unchanged. Use the supported, tested transaction integration; do not silently split acceptance into independent writes or add a second generic outbox engine.
+
+External SMTP/storage effects cannot be made exactly once by a database transaction. Use current authorization, durable inputs, idempotent publication/effect guards and explicit uncertain outcomes. pg-boss owns its native schema while Drizzle owns application tables, under one coordinated release process.
+
+### Migrations and data contracts
+
+Use [ADR 0034's dedicated migration task](./0034-release-complete-self-hosted-production-versions.md#migration-ownership) for both providers. PGlite requires stopping the backend and transferring exclusive storage access to the task, then back after success. Administrator maintenance commands also require a qualified exclusive-access sequence where they open the database.
+
+Share application contract checks across both adapters. Verify transactions/rollback, nullable uniqueness, identifiers, foreign keys, ordering/case behavior, timestamps, JSON, constraints, errors and any locking assumptions against the actual engines. Expose no provider-specific database types to domain/application code.
+
+Phase 02 supplies fresh installations and the safe Prisma-to-Drizzle cutover for existing data together with Better Auth, pg-boss and durable single-worker gameplay. Phase 03 adds processing and later phases extend supported consumers without rewriting those foundations. Do not keep Prisma as a fallback after the cutover.
+
+### Backup and growth
+
+Provide supported backup/restore and a verified PGlite-to-PostgreSQL transfer before an installation outgrows the embedded topology. Use a controlled write pause, consistent backup and schema-aware export/import. Preserve identifiers, permissions, results, command/operation receipts, storage references, job state and migration history. Verify the destination before promotion, retain the source until verification and do not promise rollback to stale source data after destination writes.
+
+PGlite's `dumpDataDir`/`loadDataDir` restores a compatible PGlite directory; it is not PostgreSQL server interchange. Use official `@electric-sql/pglite-tools` logical export and native PostgreSQL tooling for the qualified transfer path. Check source, export-tool and destination versions explicitly; a dump is not a guarantee of compatibility with an older server.
+
+A planned transfer of current state may preserve valid sessions. Restoring an older recovery point instead applies [ADR 0035's authority invalidation](./0035-operate-game-workers-with-safe-drain-and-recovery.md#backup-and-restoration): restored sessions, seats, one-time proofs and nonterminal transfers cannot regain lost authority. Neither procedure reconstructs guest credentials from history.
+
+## Consequences and implementation gates
+
+The shared dialect limits duplication while supporting a small installation and a growth path. Embedded storage remains a distinct operational topology, with exclusive ownership, resource contention and accepted interruption. It is not an automatic HA substitute for a server.
+
+Qualify persistent filesystem durability, host/process crashes, flush and recovery behavior, native job recovery, migration/storage handoff and actual transfer to PostgreSQL. In-memory examples and isolated SQL benchmarks are insufficient. Measure gameplay under concurrent background work and document embedded capacity; do not infer that PGlite meets the distributed 2,500/2,650-player targets.
+
+Exact package/engine versions, extension availability, transaction adapters and capacity remain release gates. The provider decision is validated; production support depends on completing those gates.
+
+## References
+
+- [PGlite](https://pglite.dev/docs/)
+- [PGlite tools](https://pglite.dev/docs/pglite-tools)
+- [Drizzle PGlite integration](https://orm.drizzle.team/docs/connect-pglite)
+- [pg-boss adapters](https://pgboss.io/api/adapters)
+- [PostgreSQL backup](https://www.postgresql.org/docs/current/backup-dump.html)

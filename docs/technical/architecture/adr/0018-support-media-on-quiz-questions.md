@@ -3,6 +3,7 @@
 - Status: Proposed
 - Proposed date: 2026-09-28
 - Accepted date: N/A
+- Modernization target: [ADR 0037](./0037-separate-product-capabilities-from-deployment-profiles.md#storage-interface-and-delivery) selects OpenDAL and a common authorized media interface across S3-compatible storage, filesystem, Azure Blob and GCS; adoption and implementation remain pending.
 
 ## Context
 
@@ -41,6 +42,10 @@ Use a media service to validate/process uploads, store assets, and deliver optim
 Implement option 2: S3-compatible object storage with a configured CDN public base URL, Sharp for image normalization, and FFmpeg/FFprobe for audio/video validation and transcoding. The implementation direction was authorized on 2026-09-28; this ADR remains `Proposed` pending repository review. Local development uses SeaweedFS with a separate read-only delivery proxy; production supplies an existing bucket and CDN. Database-backed, application-served originals are not an interim implementation to merge under this ADR.
 
 Processing is synchronous and bounded: only the completed optimized asset can be attached to a question. Originals exist only in bounded process memory/private temporary files and are removed after processing. Images start at WebP quality 80, with a quality floor of 65. Audio uses 128 kbit/s MP3; video uses H.264 CRF 23 and AAC. Assets have immutable UUID keys, short-lived signed read grants, and a 24-hour retirement grace period. Unattached pending uploads expire after one hour; a durable database asset ledger enables cleanup and retry across process restarts. Processing deadlines must be shorter than that pending lease. Cascade/soft deletion is reconciled by the cleanup worker.
+
+### Modernization delivery amendment
+
+[ADR 0037](./0037-separate-product-capabilities-from-deployment-profiles.md#storage-interface-and-delivery) replaces the universal backend-bypass requirement for the modernization target. The common authorized Pleey URL redirects to bounded native signed URLs for object stores and streams filesystem media through the HTTP role. Existing audiences, private access, ready-asset checks, grant expiry and range requirements remain. No media bytes use party WebSockets. The implementation phase must qualify this contract on all four backends; the original S3-specific details below retain their historical scope.
 
 ### Storage and delivery
 

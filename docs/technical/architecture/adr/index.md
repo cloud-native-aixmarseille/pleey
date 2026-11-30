@@ -40,6 +40,10 @@ If a change can alter how the system is structured, operated, or extended, it ne
 
 ## Registry
 
+Modernization ADRs 0028-0039 are owner-validated and remain formally Proposed pending repository adoption. ADR 0040 records the approved revised delivery sequence; owner validation of all six detailed phase plans completed on 2026-12-01. See the [implementation plan](../../plans/0027-0036-architecture-modernization/index.md) for phase files and validation status. Implementation and release qualification have not started.
+
+ADR 0041 records the subsequently requested Helm chart rebuild and its verified audit. P01-H/V/C/S/L/Q were validated on 2026-12-01, completing Phase 01 design review. The selected verification pipeline follows shared lint, native Helm/chart-testing/Kind and helm-docs. Implementation and qualification remain outstanding.
+
 - 0001: [Adopt the current application stack](./0001-adopt-the-current-application-stack.md) - Accepted - 2026-08-15
 - 0002: [Use Clean Architecture with strict boundaries](./0002-use-clean-architecture-with-strict-boundaries.md) - Accepted - 2026-08-15
 - 0003: [Use an internal design system on top of Mantine](./0003-use-an-internal-design-system-on-top-of-mantine.md) - Accepted - 2026-08-15
@@ -64,3 +68,17 @@ If a change can alter how the system is structured, operated, or extended, it ne
 - 0024: [Single-source end user documentation as code](./0024-single-source-end-user-documentation-as-code.md) - Accepted - 2026-11-17
 - 0025: [Share business error translations](./0025-share-business-error-translations.md) - Accepted - 2026-11-19
 - 0026: [Factorize create and update forms](./0026-factorize-create-and-update-forms.md) - Accepted - 2026-11-20
+- 0028: [Unify authentication with Better Auth](./0028-unify-authentication-with-better-auth.md) - Proposed - 2026-11-23 - Owner-validated
+- 0029: [Retain guest identities independently of party history](./0029-retain-guest-identities-independently-of-party-history.md) - Proposed - 2026-11-23 - Owner-validated
+- 0030: [Retain GraphQL for management](./0030-retain-graphql-for-management.md) - Proposed - 2026-11-23 - Owner-validated
+- 0031: [Use Colyseus for authoritative gameplay](./0031-use-colyseus-for-authoritative-gameplay.md) - Proposed - 2026-11-23 - Owner-validated
+- 0032: [Persist game commands and fence runtime ownership](./0032-persist-game-commands-and-fence-runtime-ownership.md) - Proposed - 2026-11-23 - Owner-validated
+- 0033: [Coordinate browser recovery with XState](./0033-coordinate-browser-recovery-with-xstate.md) - Proposed - 2026-11-23 - Owner-validated
+- 0034: [Release complete self-hosted production versions](./0034-release-complete-self-hosted-production-versions.md) - Proposed - 2026-11-23 - Owner-validated
+- 0035: [Operate game workers with safe drain and recovery](./0035-operate-game-workers-with-safe-drain-and-recovery.md) - Proposed - 2026-11-23 - Owner-validated
+- 0036: [Keep online gameplay lightweight and installation optional](./0036-add-an-installable-pwa-with-conservative-updates.md) - Proposed - 2026-11-23 - Owner-validated
+- 0037: [Configure optional product capabilities without deployment profiles](./0037-separate-product-capabilities-from-deployment-profiles.md) - Proposed - 2026-11-25 - Owner-validated
+- 0038: [Support PostgreSQL and PGlite with Drizzle and pg-boss](./0038-assess-embedded-and-server-database-backends.md) - Proposed - 2026-11-26 - Owner-validated
+- 0039: [Use one backend codebase with independently deployable entrypoints](./0039-separate-management-and-game-runtimes-in-one-workspace.md) - Proposed - 2026-11-23 - Owner-validated
+- 0040: [Sequence complete modernization cutovers](./0040-sequence-complete-modernization-cutovers.md) - Proposed - 2026-11-30 - Phase boundaries and all detailed phase selections owner-validated
+- 0041: [Rebuild Helm delivery with explicit ownership and tested contracts](./0041-rebuild-helm-delivery-with-explicit-ownership.md) - Proposed - 2026-12-01 - Rebuild requested; Owner-validated; implementation and qualification pending

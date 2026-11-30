@@ -1,0 +1,95 @@
+# ADR 0034: Release complete self-hosted production versions
+
+- Status: Proposed
+- Proposed date: 2026-11-23
+- Accepted date: N/A
+- Owner validation: Validated, completed on 2026-11-30.
+- Implementation: Planned across all six phases; production qualification and formal adoption remain pending.
+
+## Context
+
+Pleey must remain usable throughout modernization, from a small installation to independently scaled services. Each release must include its deployment, migration, recovery and operating instructions. A source change without an installable, recoverable release is incomplete.
+
+## Decision
+
+### Release artifacts
+
+Deliver the [six-phase plan](../../plans/0027-0036-architecture-modernization/phase-map.md) as complete production releases. Replace superseded implementations in the phase that introduces their replacement. Do not defer a release's working dependencies to a later phase or retain permanent parallel implementations.
+
+Keep the existing application roots and one pnpm workspace with a frozen lockfile. Build once and promote the same image digests. Publish a release manifest identifying the source/release, schema requirements, role images, entrypoints and compatible identity, management, gameplay and job contracts.
+
+Use separate production images per role, built from the corresponding workspace role packages defined in [ADR 0039](./0039-separate-management-and-game-runtimes-in-one-workspace.md#workspace-packages-and-entrypoints), sharing reusable source and build stages. Include the combined PGlite backend and dedicated migration/admin maintenance images. Introduce images when their roles become necessary: HTTP/web and migration in Phase 01; ordinary jobs, administration, realtime and the combined PGlite backend in Phase 02; processing dependencies in Phase 03; and distributed coordination and fleet control in Phase 04. Optional capabilities control deployment, not forks of business code.
+
+Image repository names match executable package names without the `@pleey/` scope. Publish under `ghcr.io/cloud-native-aixmarseille/pleey/`: `backend-http`, `frontend-web`, `backend-migrate` and subsequent `backend-<role>` images. The owner selected this naming in P01-I on 2026-11-30. Phase 01 replaces active publishing and deployment references to `backend`/`frontend`; historical images remain available for recovery, without publishing new compatibility aliases. Shared libraries and test/CI packages have no production image. Image repository renaming does not require renaming existing Kubernetes resources or persistent data.
+
+Use one Pleey release version for its role images and publish `release-manifest.json` as a release asset, validated in P01-R on 2026-11-30. Record a manifest-format version, Pleey version, source revision, role image references by immutable digest, supported application-schema bounds and the contract versions introduced by that phase. Generate it from the tested release candidates; Compose and Helm consume the same artifact identities. Keep this release description separate from installation capability settings. Native dependency products keep their own versions and schema tooling. The existing dedicated migration and failure/recovery policies below remain mandatory.
+
+| Component              | Selected support policy                                                                                                            |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js                | Latest stable, including Current; exclude prereleases and pin the qualified version consistently across development, CI and images |
+| Node image base        | Docker Hardened Images Community, Debian/glibc variants; development stages for building and minimal runtime stages                |
+| CPU architectures      | Linux AMD64 and ARM64 for all published roles, maintenance tools and PGlite                                                        |
+| Kubernetes             | Latest stable minor and a qualified current patch per Pleey release                                                                |
+| Application PostgreSQL | Latest stable major and qualified patch under [ADR 0038](./0038-assess-embedded-and-server-database-backends.md)                   |
+
+A dependency conflict with these policies requires review, not an undocumented downgrade. A Pleey upgrade may require upgrading its host runtime or Kubernetes cluster. Pin actual compatible versions during release qualification; these policies are not claims that every upstream combination works.
+
+Maintainer builds authenticate when pulling from `dhi.io`; publish complete public Pleey images so installations need no Docker account or upstream pull credentials. Paid image customization is not required. Verify upstream signatures and supply-chain metadata, and publish appropriate metadata for the resulting Pleey images. Base-image evidence does not establish application security or zero vulnerabilities.
+
+Run as non-root with a read-only root filesystem, dropped capabilities, appropriate seccomp settings and explicit writable volumes. Qualify certificates and native dependencies on both architectures. Include processing binaries only in roles that use them, and avoid assuming that a shell or the `curl` command is available in minimal images. Emulated builds alone do not prove native runtime behavior or capacity.
+
+### Compose and Helm
+
+On 2026-12-01 the owner requested a chart rebuild from scratch. [ADR 0041](./0041-rebuild-helm-delivery-with-explicit-ownership.md) records the verified audit and the chart choices owner validated on 2026-12-01. Phase 01 delivers the replacement for the current product; subsequent phases extend its complete foundation. This preserves the release/data requirements below and does not imply approval of every new chart setting or tool.
+
+Provide a production Compose definition separate from development. Use built images, durable volumes, explicit secrets, health checks and one public HTTPS origin. Development mail capture, seed passwords and hot reload do not belong in production defaults.
+
+Compose and Helm implement the same [capability configuration](./0037-separate-product-capabilities-from-deployment-profiles.md). A useful installation without optional services is a release requirement. PostgreSQL permits independent role replicas; PGlite requires one exclusive database owner and the combined backend process.
+
+Use Gateway API with Traefik as the reference Kubernetes routing integration. Phase 01 replaces Pleey-owned Ingress routing while preserving the current HTTP, GraphQL and Socket.IO behavior until its replacing phase. Reuse compatible cluster-owned controllers, Gateways and certificates; remove only obsolete Pleey-owned resources. Document controller/CRD prerequisites, versions and responsibility for provisioning them. Phase 04 adds the per-worker routing and lifecycle integration in [ADRs 0031](./0031-use-colyseus-for-authoritative-gameplay.md#coordination-and-routing) and [0035](./0035-operate-game-workers-with-safe-drain-and-recovery.md).
+
+### Migration ownership
+
+Use a dedicated migration task in Compose and a dedicated Job in Kubernetes for both PostgreSQL and PGlite. Package it with the matching release. Generate and review application SQL before release; do not synchronize production schemas directly from code or migrate from every application replica's startup.
+
+Apply checked SQL with the qualified native Drizzle migration tools: `drizzle-kit migrate` for PostgreSQL and the PGlite-compatible migrator for the same application migration set. One logical migration owner reconciles retries through migration history and prevents overlapping attempts. Application startup checks prepared-schema compatibility; an incomplete migration cannot activate an incompatible release.
+
+For PGlite:
+
+1. Stop the backend and verify that it has released the persistent database.
+2. Give the migration task exclusive access to that storage.
+3. Apply pending migrations, close the client and release ownership.
+4. Start the compatible backend only after successful completion.
+
+A failed task leaves the backend stopped and its data available for diagnosis and retry. Fresh installs provision persistent storage before migration. A migration task starts no HTTP, realtime or job consumers. A Kubernetes Job or Compose dependency declaration alone does not prove exclusive storage ownership. Qualify the corresponding exclusive-access procedure for administrator maintenance commands as well.
+
+Drizzle owns the application schema. pg-boss and Temporal retain their native schema tools, coordinated by the release process when those services are introduced. Preserve migration provenance during the Prisma-to-Drizzle cutover without retaining a second active ORM or migration owner.
+
+### Upgrade and recovery
+
+Compatible PostgreSQL deployments may roll independently scaled roles with sufficient capacity. From Phase 04, realtime replacement uses automatic safe handover. PGlite replacement accepts an interruption and never overlaps independent owners of its database directory.
+
+Incompatible schema, protocol or reconstruction changes use declared maintenance. Preserve stored data and accepted work; do not promise uninterrupted games across incompatible releases. Roll back artifacts only when they remain compatible with current data and execution state. Prefer a forward fix after new writes. Restoring an earlier database requires an explicit recovery-point decision, not an automatic response that silently erases accepted work.
+
+Back up and rehearse restoration of every store introduced by the release, including application/job state, referenced objects and unfinished inputs, and Temporal state when enabled. Apply [ADR 0035's restored-authority rules](./0035-operate-game-workers-with-safe-drain-and-recovery.md#backup-and-restoration). Installation guidance must state maintenance requirements, data ownership and the tested recovery procedure.
+
+## Consequences
+
+Separate role images and strict current-version support increase release qualification work but give installations independent deployment controls and consistent artifacts. Hardened images reduce available runtime tooling, so health and lifecycle commands must be bundled deliberately. PGlite keeps infrastructure small at the cost of coordinated interruptions for migration and maintenance.
+
+## Implementation gates
+
+- Fresh installation, upgrade with representative existing data, migration retry/concurrency/failure, backup and restore in Compose and Helm.
+- Native AMD64/ARM64 startup and required dependency behavior for every published image.
+- Feature combinations without unused service dependencies, and public image pulls without upstream Docker credentials.
+- Schema/protocol compatibility, safe replacement and recovery with the exact published artifacts.
+- Documented prerequisites and checks for the selected Node, Kubernetes, database, routing and image versions.
+
+The implementation has not started under this ADR. Owner validation approves the design; it does not certify these checks as passed.
+
+## References
+
+- [Docker Hardened Images](https://docs.docker.com/dhi/)
+- [Kubernetes Jobs](https://kubernetes.io/docs/concepts/workloads/controllers/job/)
+- [Compose startup ordering](https://docs.docker.com/compose/how-tos/startup-order/)
+- [Drizzle migrations](https://orm.drizzle.team/docs/migrations)
