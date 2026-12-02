@@ -1,5 +1,5 @@
 import { CreatePartyDisabledReason, LaunchReadinessDisabledReason } from '@pleey/domain/game';
-import { decodeActionPermission } from '@pleey/domain/shared/primitives';
+import { decodeActionPermission } from '@pleey/domain/permissions';
 import { inject, injectable } from 'inversify';
 import type { GameCatalogPort } from '../../../application/game/management/ports/game-catalog.port';
 import { GameIdentifier } from '../../../application/game/shared/services/identifiers/game-identifier';

@@ -1,17 +1,25 @@
 ---
 quiet: true
-var-file:
-  - charts/application/ci/recovery-values.yaml
+# The bundled Helm scanner cannot select the supported Kubernetes version and
+# treats successful OCI pull diagnostics as errors. test-chart.sh scans the
+# exact native Helm render with Checkov's Kubernetes framework instead.
+skip-framework:
+  - helm
 skip-path:
   # Avoid duplicate standalone rendering; the umbrella loads these chart definitions.
   # All templates and other files in both directories remain eligible for checks.
-  - (^|.*/)charts/application/charts/(backend|frontend)/Chart\.yaml$
-  # Ignore third-party Helm dependency charts vendored by the backend subchart.
-  # Checkov renders them under paths that contain `charts/backend/charts/...`.
-  - (^|.*/)charts/backend/charts/.*
+  - (^|.*/)charts/application/charts/(backend|frontend-web)/Chart\.yaml$
+  # The root umbrella owns optional upstream services.
+  - (^|.*/)charts/(postgresql|valkey|seaweedfs)/.*
 skip-check:
+  # Selected vendor images use their unprivileged UIDs (1000/101). Restricted
+  # Pod Security, read-only roots and dropped capabilities remain enforced.
+  - CKV_K8S_40
+  # Qualified releases pin image digests (CKV_K8S_43); cached immutable content
+  # is valid. Local Kind qualification loads images with pullPolicy Never.
+  - CKV_K8S_15
   # Checkov's Helm guidance recommends skipping CKV_K8S_21 for Helm-rendered manifests,
   # because namespace assignment is release-managed and static analysis renders into "default".
   - CKV_K8S_21
   # Public, development-only SeaweedFS fixture; JSON cannot carry inline suppressions.
-  - CKV_SECRET_6:docker/media/s3\.json$
+  - CKV_SECRET_6:docker/compose/media/s3\.json$

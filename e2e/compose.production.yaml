@@ -1,0 +1,49 @@
+# Test-only changes: local SMTP capture, a private HTTPS name, and no host ports.
+services:
+  backend-http:
+    environment:
+      NODE_EXTRA_CA_CERTS: /run/secrets/tls.crt
+    secrets: [tls.crt]
+  gateway:
+    ports: !reset []
+    networks:
+      proxy:
+        aliases: [pleey.test]
+  mailpit:
+    image: axllent/mailpit:v1.29.0
+    command:
+      - --smtp-tls-cert=/run/secrets/tls.crt
+      - --smtp-tls-key=/run/secrets/tls.key
+      - --smtp-require-starttls
+      - --smtp-auth-accept-any
+    secrets: [tls.crt, tls.key]
+    networks: [application]
+  e2e-tests:
+    image: ${PLEEY_E2E_IMAGE:?Set the browser-test image}
+    profiles: [test]
+    init: true
+    user: "${PLEEY_TEST_UID:-1000}:${PLEEY_TEST_GID:-1000}"
+    environment:
+      BASE_URL: https://pleey.test:8443
+      API_BASE_URL: http://backend-http:3001/api
+      MAILPIT_API_URL: http://mailpit:8025
+      LIVENESS_ENDPOINT: http://backend-http:3001/healthz
+      READINESS_ENDPOINT: http://backend-http:3001/ready
+      E2E_IGNORE_HTTPS_ERRORS: "true"
+      NODE_OPTIONS: --conditions=pleey-source
+      NODE_EXTRA_CA_CERTS: /run/secrets/tls.crt
+      CI: "true"
+      USAGE_CAPTURE: ${USAGE_CAPTURE:-0}
+    secrets: [tls.crt]
+    networks: [proxy, application]
+    shm_size: 1gb
+    volumes:
+      - ../../e2e/tests:/workspace/e2e/tests:ro
+      - ../../e2e/test-results:/workspace/e2e/test-results
+      - ../../e2e/playwright-report:/workspace/e2e/playwright-report
+      - ../../docs/usage/assets:/workspace/docs/usage/assets
+    entrypoint: [node, /workspace/e2e/node_modules/@playwright/test/cli.js]
+
+networks:
+  proxy:
+    ipam: !reset {}

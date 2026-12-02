@@ -1,131 +1,118 @@
 # Backend Reference
 
-`application/backend/` — NestJS 12, GraphQL code-first, Prisma 7, PostgreSQL.
-
-## Directory Structure
+The backend uses sibling packages grouped by ownership. Each leaf package owns
+its manifest, source, tests and build output. Grouping directories have no
+manifest or runtime source.
 
 ```text
-src/
-  domain/           → entities, ports (interface + Symbol), enums, value objects, errors
-  application/      → use-cases, DTOs, application ports, services
-  infrastructure/   → Prisma adapters, JWT strategy, telemetry, health
-  presentation/     → GraphQL resolvers, HTTP controllers, guards, error handling
-  app/              → NestJS modules, config, bootstrap (main.ts)
-  i18n/             → translation JSON files
-  test-utils/       → shared test helpers
+application/backend/src/
+  modules/
+    identity/       # Accounts, sessions, guests, recovery and CAPTCHA
+    workspaces/     # Organizations, membership, projects and dashboard access
+    games/          # Quiz/prediction content, editing, import parsing and catalog
+    parties/        # Party lifecycle, participation, host/player behavior and history
+    media/          # Upload processing, storage adapters, delivery grants and cleanup
+    themes/         # Theme documents, selection, permissions and persistence
+  platform/
+    bootstrap/      # Serving-process startup, schema readiness and shutdown
+    configuration/  # Raw environment and secret-file reading, common validation
+    database/       # Prisma client, connection lifecycle and migration history
+    primitives/     # Backend errors, identifier adapters and pagination helpers
+    telemetry/      # OpenTelemetry SDK lifecycle and Nest logger integration
+  runtimes/
+    http/           # HTTP, GraphQL and current Socket.IO adapters and composition
+    migrate/        # Native Prisma migration command and development seed
 ```
 
-## Use-Case Pattern
+Package names follow `@pleey/backend-<leaf>`. Browser-safe business contracts
+remain in `@pleey/domain`, with source under `application/domain/src/`. Prisma, Passport/JWT,
+Socket.IO and synchronous media processing remain the current implementation;
+the coordinated replacements belong to the subsequent implementation phases.
+See [ADR 0042](./adr/0042-review-backend-feature-and-runtime-boundaries.md) for
+the accepted ownership decisions.
 
-Single-responsibility `@Injectable()` class with one `execute()` method. Injected ports via `@Inject(SYMBOL_TOKEN)`. Throws plain `Error(ErrorCode.ENUM_VALUE)` — never NestJS exceptions.
+## Business modules and public boundaries
 
-```ts
-@Injectable()
-export class CreatePartyUseCase {
-  constructor(
-    @Inject(PartyManagementPort)
-    private readonly partyManagement: PartyManagementPort,
-  ) {}
+Within a module, `domain/` holds business rules and ports, `application/` holds
+use cases, and `infrastructure/` implements database and external-service
+adapters. Transport adapters live in the runtime that serves them.
 
-  async execute(command: CreatePartyCommand): Promise<PartyDto> {
-    // ...
-    throw new Error(GameErrorCode.GAME_NOT_FOUND);
-  }
-}
-```
+Peer modules use narrow `./api` operations and immutable `./contracts` results.
+They cannot import another module's repositories, mutable entities, composition
+or private source paths. Broader `./domain`, `./application` and
+`./infrastructure` exports support explicit runtime composition and tests.
+Consumer-owned ports invert dependencies when a direct import would create a
+cycle. For example, identity injects default-workspace provisioning; HTTP
+composition binds that port to workspaces' public application operation.
 
-## Port Definitions
+Use native transactions inside the owning persistence adapter. A shared physical
+schema permits efficient infrastructure queries across tables. It does not
+permit bypassing business authorization or scattering a command across unrelated
+commits. The dedicated dashboard reader is a read model, separate from workspace
+game-reassignment commands.
 
-Two styles:
+## Use cases and dependency injection
 
-1. **Interface + Symbol** (domain ports):
+Use a single-responsibility class with one `execute()` entrypoint. Domain and
+application classes may use Nest `@Injectable()` and `@Inject()` metadata. Keep
+framework exceptions, container lookups, transport decorators and SDK clients in
+outer layers. Browser-shared contracts stay independent of Nest.
 
-   ```ts
-   export interface UserRepository {
-     findById(id: UserId): Promise<User | null>;
-   }
-   export const UserRepositoryProvider = Symbol("UserRepository");
-   ```
+Ports may use an interface plus a symbol or an abstract class as the injection
+token. Bind the concrete adapter in the runtime's `composition/` directory,
+using native Nest providers. Keep providers that own resources in one module;
+consumers import that module instead of constructing a second client.
 
-2. **Abstract class as token** (application ports):
+GraphQL operations delegate behavior to use-case `execute()` methods. See the
+[resolver rules](../development/backend/application-patterns.md#writing-resolvers).
+Domain errors retain their code and context; presentation maps them to HTTP or
+GraphQL responses and translated messages.
 
-   ```ts
-   export abstract class GameCatalogPort { abstract listGames(...): Promise<...>; }
-   ```
+## Configuration and translation assets
 
-## Infrastructure Adapters
+Only `platform/configuration/src/` reads raw environment variables in backend
+runtime code. Module-owned configuration readers turn those values into typed
+options. HTTP's configuration reader assembles the settings for its active modules
+and owns HTTP-specific validation. Configuration readers do not start clients.
+See [runtime settings](../development/backend/operations.md#runtime-configuration).
 
-Prisma-based implementations. Naming: `Prisma<Entity><Port>Adapter`.
+Business modules own their translation namespaces under `src/i18n/`; common
+backend messages belong to primitives. The HTTP build assembles these declared
+assets into `dist/i18n/`, rejects namespace collisions and supplies one native
+`nestjs-i18n` loader. Generated files are not a second source of translations.
 
-Bound in `app/modules/`:
+## Process composition and images
 
-```ts
-{ provide: UserRepositoryProvider, useExisting: PrismaUserRepository }
-```
+`docker/images/backend-http/` is the private image entrypoint package. It validates
+HTTP configuration and passes a literal lazy runtime factory to
+`@pleey/backend-bootstrap`. Bootstrap initializes telemetry, verifies the
+committed database schema, loads the HTTP runtime, creates one native Nest
+application and opens its listener. The HTTP image currently supports the `http`
+role only; `PLEEY_RUNTIME_ROLES`, when supplied, must select that role.
 
-## Presentation Layer
+Bootstrap owns termination signals and the shutdown budget. It closes the
+application before flushing telemetry, including after failed startup. Resource
+acquisition belongs in native lifecycle hooks, not constructors. Telemetry has
+no independent signal handler or process-exit policy.
 
-### GraphQL (primary)
+`docker/images/backend-migrate/` runs the separate native migration command. It
+loads database/configuration dependencies without starting HTTP, business
+modules or telemetry. Development seed code stays with this runtime.
 
-Code-first via `@nestjs/graphql`. Resolvers are `@Resolver()` classes with `@Query()` / `@Mutation()` methods. Auth via `@UseGuards(GqlJwtAuthGuard)`.
+The shared Dockerfile and frontend web-server configuration live under
+`docker/images/`. Compose descriptors and mounted service configuration live
+under `docker/compose/`. Images select dependencies and process entrypoints;
+application packages do not import deployment recipes.
 
-GraphQL operations delegate application behavior to use-case `execute()` methods. Follow the [resolver boundary rules](../development/backend/application-patterns.md#writing-resolvers), enforced by the backend `_lint:resolvers` guard.
+## Enforcement and verification
 
-### HTTP (secondary)
+Run `pnpm lint:architecture` for public imports, declared dependencies, explicit
+package dependency directions, file cycles and computed module loading. The
+package dependency order also rejects cycles that span otherwise acyclic files.
+Biome enforces layer restrictions and the injection-metadata allowance. Package
+guards check module exports, naming, domain errors, pagination and resolver
+boundaries. Tests use only explicit testing exports for cross-package fixtures.
 
-Used for identity endpoints (login, register, refresh). Standard NestJS controllers.
-
-### Error Handling
-
-Chain-of-responsibility pattern:
-
-1. Use-case throws `Error(errorCode)`
-2. `I18nHttpExceptionFilter` catches it
-3. `ErrorCodeHttpStatusService` resolves HTTP status (delegates to per-domain resolvers)
-4. `ErrorTranslationService` resolves i18n message key
-5. Response sent with status + localized message
-
-Per-domain resolvers and translators live in `presentation/<domain>/shared/error-handling/`.
-
-## Module Composition
-
-Each feature has a NestJS module in `app/modules/<domain>/`:
-
-1. Imports infrastructure dependencies (`DatabaseModule`)
-2. Registers adapters, use-cases, resolvers as providers
-3. Binds ports → adapters
-4. Exports services for cross-module consumption
-
-Follow [ADR 0002](./adr/0002-use-clean-architecture-with-strict-boundaries.md#decision) for shared-provider ownership. `SharedServicesModule` provides `PaginationQueryNormalizer` and the domain-neutral `GraphqlUploadReader` described in [ADR 0013](./adr/0013-share-graphql-upload-stream-reading.md); modules composing repositories that require `PrismaPartySettingsMapper` register that game infrastructure mapper locally.
-
-Root `AppModule` imports all feature modules + `GraphQLModule` (Apollo, code-first, auto-schema) + `I18nModule`.
-
-## Config & Env
-
-- `process.env` reads restricted to `src/app/config/` (enforced by Biome `noProcessEnv`)
-- `AppEnvironment` reads raw env vars
-- `AppConfiguration` validates supplied values into typed config objects, without defaults or environment-name branches; see [ADR 0009](./adr/0009-harden-identity-recovery-and-sessions.md#explicit-runtime-configuration) and [runtime configuration](../development/backend/operations.md#runtime-configuration)
-- Distributed via NestJS DI tokens: `APP_SERVER_CONFIG`, `GAME_SOCKET_CORS_OPTIONS`, etc.
-
-## Bootstrap (`main.ts`)
-
-1. Init OpenTelemetry (before any other import)
-2. Create NestJS app with custom logger
-3. Configure CORS, WebSocket adapter, global `ValidationPipe`, global exception filter
-4. Start listening
-
-## Key Biome Boundaries
-
-Biome enforcement is split between built-in `noRestrictedImports` rules and app-local GritQL plugins under `application/backend/biome/plugins/` for relative-path architecture checks.
-
-| Scope              | Restriction                                                       |
-| ------------------ | ----------------------------------------------------------------- |
-| `domain/**`        | No `infrastructure`, `presentation`, `app`, no NestJS `Exception` |
-| `application/**`   | No `infrastructure`, `presentation`, `app`, no NestJS `Exception` |
-| `use-cases/**`     | No NestJS `Exception` classes                                     |
-| `presentation/**`  | No `app` layer imports                                            |
-| Host/player slices | Cannot cross-import each other                                    |
-
-## Testing
-
-Vitest. Unit tests colocateed with source (`*.spec.ts`). Integration tests in `test/`. Pattern: arrange-act-assert with `rejects.toThrow(ERROR_CODE)` for error cases.
+Run `pnpm lint:ci`, `pnpm test:ci` and `pnpm build` from the workspace root.
+See [backend tooling and tests](../development/backend/tooling-and-testing.md)
+for database prerequisites and focused commands.

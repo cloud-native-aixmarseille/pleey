@@ -165,7 +165,7 @@ before implementation.
 ### Package shape
 
 The package is the private repository package `@pleey/domain` under
-`application/shared`. It must:
+`application/shared`. [ADR 0042 B18](./0042-review-backend-feature-and-runtime-boundaries.md#b18-source-roots-and-shared-domain-naming-validated-2026-12-02) supersedes this original location with `application/domain/`. It must:
 
 - expose feature subpaths or narrow entry points instead of requiring one catch-all
   barrel import;
@@ -179,7 +179,9 @@ The package is the private repository package `@pleey/domain` under
 - retain stable subpath ownership so moving a file does not silently move a
   domain boundary.
 
-Suggested feature entry points are:
+The originally suggested feature entry points follow. ADR 0042 B18 supersedes
+`shared/primitives` with `pagination` and `permissions` while retaining the
+other public contracts:
 
 - `shared/primitives`;
 - `identifier`;
@@ -467,21 +469,21 @@ workflow updates remain tracked as P8 and do not change the accepted decision.
 [transports]: ./0004-use-graphql-for-primary-api-and-socketio-for-realtime.md
 [imports]: ./0016-accept-localized-true-false-import-values.md
 [codegen]: ../../../../application/frontend/codegen.ts
-[backend-normalizer]: ../../../../application/backend/src/domain/theme/services/theme-document-normalizer.ts
+[backend-normalizer]: https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/application/backend/src/domain/theme/services/theme-document-normalizer.ts
 [frontend-normalizer]: ../../../../application/frontend/src/domains/theme/services/theme-document-normalizer.ts
-[backend-events]: ../../../../application/backend/src/presentation/game/party/realtime/party-socket-events.ts
+[backend-events]: https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/application/backend/src/presentation/game/party/realtime/party-socket-events.ts
 [frontend-events]: ../../../../application/frontend/src/infrastructure/game/party/shared/socket-io-party-realtime.types.ts
-[template-test]: ../../../../scripts/quiz-import-templates.spec.ts
-[option-policy]: ../../../../application/backend/src/domain/game/types/shared/services/selectable-option-policy.ts
-[media-policy]: ../../../../application/backend/src/domain/game/types/quiz/services/quiz-question-media-policy.ts
+[template-test]: https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/scripts/quiz-import-templates.spec.ts
+[option-policy]: https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/application/backend/src/domain/game/types/shared/services/selectable-option-policy.ts
+[media-policy]: https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/application/backend/src/domain/game/types/quiz/services/quiz-question-media-policy.ts
 [frontend-media-policy]: ../../../../application/frontend/src/presentation/game/types/shared/management/playable-media-upload-policy.ts
-[settings]: ../../../../application/backend/src/domain/game/party/shared/services/party-settings-resolver.ts
-[password-policy]: ../../../../application/backend/src/domain/identity/services/password-service.ts
-[backend-error]: ../../../../application/backend/src/domain/shared/errors/domain-error.ts
+[settings]: https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/application/backend/src/domain/game/party/shared/services/party-settings-resolver.ts
+[password-policy]: https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/application/backend/src/domain/identity/services/password-service.ts
+[backend-error]: https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/application/backend/src/domain/shared/errors/domain-error.ts
 [implementation-plan]: ../../plans/0022-evaluate-a-shared-frontend-backend-library.md
 [implementation-pr]: https://github.com/cloud-native-aixmarseille/pleey/pull/537
 [frontend-error]: ../../../../application/frontend/src/domains/shared/errors/domain-error.ts
 [translation-sharing]: ./0025-share-business-error-translations.md
-[backend-context]: ../../../../application/backend/src/domain/game/party/shared/entities/party-runtime-context.ts
+[backend-context]: https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/application/backend/src/domain/game/party/shared/entities/party-runtime-context.ts
 [frontend-context]: ../../../../application/frontend/src/domains/game/party/shared/entities/party-runtime-context.ts
-[projector]: ../../../../application/backend/src/domain/game/party/shared/services/party-runtime-context-projection.service.ts
+[projector]: https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/application/backend/src/domain/game/party/shared/services/party-runtime-context-projection.service.ts

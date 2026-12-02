@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../../../node_modules/@biomejs/biome/configuration_schema.json",
+  "root": false,
+  "extends": [
+    "../../../biome.json"
+  ],
+  "overrides": [
+    {
+      "includes": [
+        "src/otel.config.ts",
+        "src/otel-logger-service.ts"
+      ],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "off"
+          }
+        }
+      }
+    }
+  ]
+}

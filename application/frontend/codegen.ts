@@ -1,6 +1,6 @@
 import type { CodegenConfig } from '@graphql-codegen/cli';
 
-const schemaSource = process.env.CODEGEN_SCHEMA ?? '../backend/src/schema.gql';
+const schemaSource = process.env.CODEGEN_SCHEMA ?? '@pleey/backend-http/runtime';
 
 const config: CodegenConfig = {
   schema: schemaSource,

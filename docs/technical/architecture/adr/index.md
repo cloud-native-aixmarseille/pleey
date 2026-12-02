@@ -40,16 +40,15 @@ If a change can alter how the system is structured, operated, or extended, it ne
 
 ## Registry
 
-Modernization ADRs 0028-0039 are owner-validated and remain formally Proposed pending repository adoption. ADR 0040 records the approved revised delivery sequence; owner validation of all six detailed phase plans completed on 2026-12-01. See the [implementation plan](../../plans/0027-0036-architecture-modernization/index.md) for phase files and validation status. Implementation and release qualification have not started.
+Modernization ADRs 0028-0039 are owner-validated and remain formally Proposed pending repository adoption. ADR 0040 records the approved revised delivery sequence; owner validation of all six detailed phase plans completed on 2026-12-01. See the [implementation plan](../../plans/0027-0036-architecture-modernization/index.md) for phase files and validation status. Phase 01 implementation and release qualification are tracked in [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616); later phases have not started.
 
-ADR 0041 records the subsequently requested Helm chart rebuild and its verified audit. P01-H/V/C/S/L/Q were validated on 2026-12-01, completing Phase 01 design review. The selected verification pipeline follows shared lint, native Helm/chart-testing/Kind and helm-docs. Implementation and qualification remain outstanding.
+ADR 0041 records the subsequently requested Helm chart rebuild and its verified audit. P01-H/V/C/S/L/Q were validated on 2026-12-01, completing Phase 01 design review. The selected verification pipeline follows shared lint, native Helm/chart-testing/Kind and helm-docs. Its implementation is part of PR #616, awaiting merge.
 
 - 0001: [Adopt the current application stack](./0001-adopt-the-current-application-stack.md) - Accepted - 2026-08-15
 - 0002: [Use Clean Architecture with strict boundaries](./0002-use-clean-architecture-with-strict-boundaries.md) - Accepted - 2026-08-15
 - 0003: [Use an internal design system on top of Mantine](./0003-use-an-internal-design-system-on-top-of-mantine.md) - Accepted - 2026-08-15
 - 0004: [Use GraphQL for the primary API and Socket.IO for realtime](./0004-use-graphql-for-primary-api-and-socketio-for-realtime.md) - Accepted - 2026-08-15
 - 0005: [Adopt the current test strategy](./0005-adopt-the-current-test-strategy.md) - Accepted - 2026-08-15
-- 0006: [Use GraphQL subscriptions instead of custom stage-management event flows where useful](./0006-limit-graphql-subscriptions-to-secondary-realtime-surfaces.md) - Proposed - 2026-08-15
 - 0007: [Move play session settings to party-owned defaults](./0007-move-play-session-settings-to-party-owned-defaults.md) - Proposed - 2026-09-02
 - 0008: [Upgrade the backend to NestJS 12](./0008-upgrade-the-backend-to-nestjs-12.md) - Accepted - 2026-08-28
 - 0009: [Redesign account identity, recovery, sessions, and delivery](./0009-harden-identity-recovery-and-sessions.md) - Proposed - 2026-09-09
@@ -81,4 +80,5 @@ ADR 0041 records the subsequently requested Helm chart rebuild and its verified 
 - 0038: [Support PostgreSQL and PGlite with Drizzle and pg-boss](./0038-assess-embedded-and-server-database-backends.md) - Proposed - 2026-11-26 - Owner-validated
 - 0039: [Use one backend codebase with independently deployable entrypoints](./0039-separate-management-and-game-runtimes-in-one-workspace.md) - Proposed - 2026-11-23 - Owner-validated
 - 0040: [Sequence complete modernization cutovers](./0040-sequence-complete-modernization-cutovers.md) - Proposed - 2026-11-30 - Phase boundaries and all detailed phase selections owner-validated
-- 0041: [Rebuild Helm delivery with explicit ownership and tested contracts](./0041-rebuild-helm-delivery-with-explicit-ownership.md) - Proposed - 2026-12-01 - Rebuild requested; Owner-validated; implementation and qualification pending
+- 0041: [Rebuild Helm delivery with explicit ownership and tested contracts](./0041-rebuild-helm-delivery-with-explicit-ownership.md) - Proposed - 2026-12-01 - Owner-validated; implementation in PR #616, awaiting merge
+- 0042: [Review backend feature and runtime boundaries](./0042-review-backend-feature-and-runtime-boundaries.md) - Proposed - 2026-12-02 - All B01-B17 owner validated, including Nest injection decorators and backend primitives; Phase 01 structure implemented in PR #616, qualification/adoption tracked there

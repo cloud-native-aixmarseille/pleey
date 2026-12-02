@@ -1,6 +1,6 @@
 import type { GameId } from '@pleey/domain/game';
+import type { PaginatedResult, PaginationQuery } from '@pleey/domain/pagination';
 import type { PartySettings } from '@pleey/domain/party';
-import type { PaginatedResult, PaginationQuery } from '@pleey/domain/shared/primitives';
 import type { ThemeId } from '@pleey/domain/theme';
 import { inject, injectable } from 'inversify';
 import type { DashboardGameListPage } from '../../../../domains/game/management/entities/dashboard-game-list-page';

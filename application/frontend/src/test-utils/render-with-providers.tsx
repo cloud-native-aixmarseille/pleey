@@ -13,7 +13,7 @@ export function renderWithProviders(
   ui: ReactElement,
   { initialPath = '/', ...options }: RenderWithProvidersOptions = {},
 ) {
-  const container = createAppContainer();
+  const container = createAppContainer({ appVersion: 'test', feedbackUrl: '' });
   const providerFactories = createAppProviderFactories(container);
 
   return render(ui, {

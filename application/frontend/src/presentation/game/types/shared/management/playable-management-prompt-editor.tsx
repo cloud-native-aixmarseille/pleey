@@ -12,15 +12,12 @@ import { ElevatedPanel, InsetPanel } from '../../../../shared/ui/layout/panels';
 import { Heading, SupportingText } from '../../../../shared/ui/layout/typography';
 import { useWorkspaceDependencies } from '../../../../workspace/shared/contexts/workspace-dependencies-context';
 import { PlayableMediaField } from '../media/playable-media-field';
-import {
-  type PlayableItemEditorState,
-  type PlayableItemKindConfig,
-  resolvePlayableItemKindOption,
-} from './playable-content-management-model';
+import { type PlayableItemEditorState, type PlayableItemKindConfig } from './playable-content-management-types.js';
 import {
   type PlayableManagementValidationIssue,
   type PlayableManagementValidationIssueCode,
 } from './playable-item-editor-validator';
+import { resolvePlayableItemKindOption } from './playable-item-kind-option.js';
 import { type PlayableManagementDropPreview } from './playable-management-drag-placement';
 import { PlayableManagementOutcomesEditor } from './playable-management-outcomes-editor';
 import { playableMediaUploadPolicy } from './playable-media-upload-policy';

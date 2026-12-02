@@ -1,0 +1,48 @@
+{
+  "name": "@pleey/backend-migrate",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Pleey backend migrate",
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "files": [
+    "dist/**",
+    "!dist/**/*.spec.*",
+    "!dist/test-utils/**",
+    "!dist/exports/testing.*",
+    "src/i18n/**",
+    "!dist/seed/**"
+  ],
+  "exports": {
+    "./main": {
+      "pleey-source": "./src/main.ts",
+      "types": "./dist/main.d.ts",
+      "default": "./dist/main.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint:guards": "node ../../../../../scripts/lint-backend-package.mjs backend-migrate",
+    "lint:ci": "pnpm lint:guards && pnpm typecheck && biome ci --config-path biome.json --error-on-warnings .",
+    "lint:fix": "biome check --config-path biome.json --write --error-on-warnings .",
+    "format": "biome format --config-path biome.json --write .",
+    "start": "node dist/main.js",
+    "seed": "tsc -p prisma/tsconfig.seed.json && node dist/seed/prisma/seed.js"
+  },
+  "dependencies": {
+    "@pleey/backend-configuration": "workspace:*",
+    "@pleey/backend-database": "workspace:*",
+    "prisma": "^7.10.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "@pleey/backend-themes": "workspace:*",
+    "@pleey/domain": "workspace:*",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@types/node": "^26.6.6",
+    "bcryptjs": "^3.0.3",
+    "typescript": "^6.0.3"
+  }
+}

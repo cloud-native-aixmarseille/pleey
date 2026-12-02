@@ -10,12 +10,12 @@ function usageScreenshotSourceFiles(root) {
   return [
     ...filesUnder(presentationRoot).filter((file) => file.endsWith(".guide.ts")),
     ...filesUnder(i18nRoot).filter((file) => file.endsWith(".ts")),
-    path.join(root, "application/frontend/package-lock.json"),
-    path.join(root, "e2e/package-lock.json"),
+    path.join(root, "pnpm-lock.yaml"),
+    path.join(root, "pnpm-workspace.yaml"),
     path.join(root, "e2e/tests/usage/guides.spec.ts"),
     path.join(root, "e2e/usage.config.ts"),
     path.join(root, "e2e/playwright.config.ts"),
-    path.join(root, "application/backend/prisma/seed.ts"),
+    path.join(root, "application/backend/src/runtimes/migrate/prisma/seed.ts"),
   ].sort();
 }
 

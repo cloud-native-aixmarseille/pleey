@@ -1,0 +1,6 @@
+{{- if .Values.postgresql.enabled -}}
+{{- $name := include "cluster.fullname" .Subcharts.postgresql -}}
+{{- if gt (len $name) 50 -}}
+{{- fail "CloudNativePG requires a Cluster name of at most 50 characters; set postgresql.fullnameOverride and matching database Secret/egress references" -}}
+{{- end -}}
+{{- end -}}

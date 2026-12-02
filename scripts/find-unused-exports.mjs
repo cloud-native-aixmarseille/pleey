@@ -36,7 +36,8 @@ function walk(dir) {
   return results;
 }
 
-const allFiles = walk(absRoot);
+const sourceFiles = walk(absRoot);
+const allFiles = [...sourceFiles, ...process.argv.slice(3).flatMap((root) => walk(path.resolve(root)))];
 
 const isTestFile = (f) =>
   /\.(test|spec|e2e-spec)\.(ts|tsx)$/.test(f) ||
@@ -72,7 +73,7 @@ const exportPatterns = [
   /export\s+type\s+(\w+)\s*[=<{]/g,
 ];
 
-for (const file of allFiles) {
+for (const file of sourceFiles) {
   if (isTestFile(file)) continue;
   if (isBarrelFile(file)) continue;
   if (isEntryFile(file)) continue;
@@ -129,10 +130,11 @@ for (const file of allFiles) {
 // Extract all import names
 for (const [file, content] of contentCache) {
   // Named imports: import { A, B, C } from '...'
-  const namedImportRe = /import\s+(?:type\s+)?{([^}]+)}\s+from\s+/g;
+  const namedImportRe =
+    /(?:import\s+(?:type\s+)?{([^}]+)}\s+from\s+|(?:const|let)\s+{([^}]+)}\s*=\s*await\s+import\s*\()/g;
   let m;
   while ((m = namedImportRe.exec(content)) !== null) {
-    const names = m[1]
+    const names = (m[1] ?? m[2])
       .split(",")
       .map((n) => {
         const parts = n.trim().split(/\s+as\s+/);

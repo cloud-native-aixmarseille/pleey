@@ -2,11 +2,11 @@
 
 ## Overview
 
-Pleey is a real-time interactive game platform (quiz, prediction) with a host/player model. The stack is a monorepo with two applications (`application/backend`, `application/frontend`), shared tooling (`scripts/`), end-to-end tests (`e2e/`), and Helm charts (`charts/`).
+Pleey is a real-time interactive game platform (quiz, prediction) with a host/player model. Its pnpm workspace contains sibling backend packages under `application/backend/src/`, the web frontend at `application/frontend/`, the shared domain library at `application/domain/`, end-to-end tests at `e2e/`, and CI tooling. The backend grouping directory is not a package. See the [backend package map](./backend.md) for source and runtime ownership.
 
 All architecture, technology, and design choices must start with an ADR. See [ADR Index](./adr/index.md) before proposing or implementing any structural change.
 
-Both apps follow **Clean Architecture** with strict dependency rules enforced at lint time via Biome `noRestrictedImports` and shared GritQL plugins.
+Both apps follow **Clean Architecture**. Biome rules and shared GritQL plugins enforce source conventions; dependency-cruiser enforces the resolved package/layer graph, including public exports and cycles. `pnpm lint:ci` runs these checks together.
 
 ### Dependency Rule
 
@@ -46,7 +46,7 @@ Inner layers never import outer layers. The `app/` layer is the composition root
 
 Domain and application layers define **ports** (interfaces + DI tokens). Infrastructure provides **adapters** (concrete implementations). Binding happens in the composition root.
 
-- **Backend**: Ports use `Symbol` tokens or `abstract class` as NestJS provider tokens. Bound in `app/modules/` via `{ provide: TOKEN, useExisting: Adapter }`.
+- **Backend**: Ports use `Symbol` tokens or `abstract class` as NestJS provider tokens. Bound in `runtimes/http/src/composition/modules/` via `{ provide: TOKEN, useExisting: Adapter }`.
 - **Frontend**: Application ports use Inversify `Symbol` service identifiers defined in `application/*/ports/`. Bound in `app/composition/container-modules/`.
 
 ### Error Handling Strategy
@@ -69,24 +69,26 @@ Architecture Decision Records are mandatory for architecture, technology, and de
 
 ### Tech Stack Summary
 
-| Concern       | Backend                                      | Frontend                                     |
-| ------------- | -------------------------------------------- | -------------------------------------------- |
-| Language      | TypeScript 5.7                               | TypeScript 5.7                               |
-| Framework     | NestJS 12                                    | React 19                                     |
-| Build         | nest-cli                                     | Vite 7                                       |
-| API           | GraphQL (Apollo Server 5, code-first)        | Apollo Client 4                              |
-| Realtime      | Socket.IO (via `@nestjs/platform-socket.io`) | socket.io-client                             |
-| DI            | NestJS built-in                              | Inversify                                    |
-| ORM / DB      | Prisma 7 + PostgreSQL                        | —                                            |
-| Auth          | Passport JWT                                 | Context-based session                        |
-| i18n          | nestjs-i18n                                  | react-i18next                                |
-| UI            | —                                            | Mantine 8 (behind port abstraction)          |
-| Forms         | —                                            | TanStack Form (behind port abstraction)      |
-| Routing       | —                                            | react-router-dom 7 (behind port abstraction) |
-| Observability | OpenTelemetry + OTLP                         | —                                            |
-| Cache         | Redis                                        | —                                            |
-| Tests         | Vitest                                       | Vitest + Testing Library                     |
-| Lint          | Biome                                        | Biome                                        |
+Exact supported versions belong to the [database manifest](../../../application/backend/src/platform/database/package.json), [HTTP manifest](../../../application/backend/src/runtimes/http/package.json), [frontend manifest](../../../application/frontend/package.json) and frozen workspace lockfile.
+
+| Concern       | Backend                                      | Frontend                                   |
+| ------------- | -------------------------------------------- | ------------------------------------------ |
+| Language      | TypeScript                                   | TypeScript                                 |
+| Framework     | NestJS                                       | React                                      |
+| Build         | TypeScript and Nest CLI                      | Vite                                       |
+| API           | GraphQL (Apollo, code-first)                 | Apollo Client                              |
+| Realtime      | Socket.IO (via `@nestjs/platform-socket.io`) | socket.io-client                           |
+| DI            | NestJS built-in                              | Inversify                                  |
+| ORM / DB      | Prisma + PostgreSQL                          | —                                          |
+| Auth          | Passport JWT                                 | Context-based session                      |
+| i18n          | nestjs-i18n                                  | react-i18next                              |
+| UI            | —                                            | Mantine (behind port abstraction)          |
+| Forms         | —                                            | TanStack Form (behind port abstraction)    |
+| Routing       | —                                            | react-router-dom (behind port abstraction) |
+| Observability | OpenTelemetry with optional OTLP export      | —                                          |
+| Cache         | Valkey                                       | —                                          |
+| Tests         | Vitest                                       | Vitest + Testing Library                   |
+| Lint          | Biome and dependency-cruiser                 | Biome and dependency-cruiser               |
 
 ### Data Model (Prisma)
 

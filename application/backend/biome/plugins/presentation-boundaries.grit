@@ -5,28 +5,28 @@ or {
   JsImport() as $statement where {
     $statement <: contains JsModuleSource() as $source,
     $source <: or {
-      r"['\"](?:src/)?app(?:/.*)?['\"]",
-      r"['\"].*/app(?:/.*)?['\"]",
+      r"['\"](?:src/)?composition(?:/.*)?['\"]",
+      r"['\"].*/composition(?:/.*)?['\"]",
       r"['\"].*/infrastructure/.*(?:resolver|controller|gateway|module).*['\"]",
       r"['\"]src/infrastructure/.*(?:resolver|controller|gateway|module).*['\"]"
     },
     register_diagnostic(
       span = $source,
-      message = "Backend presentation adapters must not import app composition or infrastructure transport modules directly. Inject dependencies from app modules instead.",
+      message = "Backend presentation adapters must not import runtime composition or infrastructure transport modules directly. Inject dependencies from composition modules instead.",
       severity = "error"
     )
   },
   JsExportFromClause() as $statement where {
     $statement <: contains JsModuleSource() as $source,
     $source <: or {
-      r"['\"](?:src/)?app(?:/.*)?['\"]",
-      r"['\"].*/app(?:/.*)?['\"]",
+      r"['\"](?:src/)?composition(?:/.*)?['\"]",
+      r"['\"].*/composition(?:/.*)?['\"]",
       r"['\"].*/infrastructure/.*(?:resolver|controller|gateway|module).*['\"]",
       r"['\"]src/infrastructure/.*(?:resolver|controller|gateway|module).*['\"]"
     },
     register_diagnostic(
       span = $source,
-      message = "Backend presentation adapters must not re-export app composition or infrastructure transport modules directly. Inject dependencies from app modules instead.",
+      message = "Backend presentation adapters must not re-export runtime composition or infrastructure transport modules directly. Inject dependencies from composition modules instead.",
       severity = "error"
     )
   }

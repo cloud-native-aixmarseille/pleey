@@ -1,0 +1,35 @@
+---
+http:
+  routers:
+    api:
+      rule: 'Host(`{{ env "PLEEY_HOST" }}`) && (PathPrefix(`/api`) || PathPrefix(`/graphql`) || PathPrefix(`/socket.io`))'
+      entryPoints: [websecure]
+      service: backend
+      tls: {}
+    media:
+      rule: 'Host(`{{ env "PLEEY_HOST" }}`) && PathPrefix(`/pleey-media/`)'
+      entryPoints: [websecure]
+      service: media
+      tls: {}
+    frontend:
+      rule: 'Host(`{{ env "PLEEY_HOST" }}`)'
+      entryPoints: [websecure]
+      service: frontend
+      tls: {}
+  services:
+    backend:
+      loadBalancer:
+        servers: [{ url: "http://backend-http:3001" }]
+    frontend:
+      loadBalancer:
+        servers: [{ url: "http://frontend-web:8080" }]
+    media:
+      loadBalancer:
+        servers: [{ url: "http://media-delivery:8080" }]
+tls:
+  options:
+    default:
+      minVersion: VersionTLS12
+  certificates:
+    - certFile: /run/secrets/tls.crt
+      keyFile: /run/secrets/tls.key

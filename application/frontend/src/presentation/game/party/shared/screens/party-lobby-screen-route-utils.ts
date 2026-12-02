@@ -1,5 +1,5 @@
 import type { PartyId, PartyPin, PartyStageId } from '@pleey/domain/party';
-import type { PartyIdParser, PartyPinParser, PartyStageIdParser } from '../contexts/party-dependencies-context';
+import type { PartyIdParser, PartyPinParser, PartyStageIdParser } from '../contexts/party-identifier-parsers';
 
 export enum PartyLobbyRouteKind {
   PARTY_ID = 'partyId',

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 const LIVENESS_ENDPOINT = process.env.LIVENESS_ENDPOINT ?? "http://backend:3001/healthz";
 const READINESS_ENDPOINT = process.env.READINESS_ENDPOINT ?? "http://backend:3001/ready";
@@ -22,7 +22,9 @@ async function waitForHomePageReady(page: Page) {
 test.describe("Smoke Tests", () => {
   test("should load the frontend application @smoke", async ({ page }) => {
     // Navigate to the home page
-    await page.goto("/");
+    const response = await page.goto("/");
+    expect(response?.headers()["cache-control"]).toContain("no-store");
+    expect(response?.headers()["x-content-type-options"]).toBe("nosniff");
 
     // Verify the page loads
     await expect(page).toHaveTitle(/Pleey|Quiz/i);
@@ -47,9 +49,40 @@ test.describe("Smoke Tests", () => {
     expect(response.status()).toBe(200);
   });
 
-  test("should render the primary home actions @smoke", async ({ page }) => {
+  test("should render home actions and installation settings @smoke", async ({ page, request }) => {
+    const response = await request.get("/api/runtime-config");
+    expect(response.ok()).toBe(true);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    const configuration = await response.json();
+    expect(Object.keys(configuration).sort()).toEqual(["appVersion", "contractVersion", "feedbackUrl"]);
+    expect(configuration.contractVersion).toBe(1);
     await page.goto("/");
 
+    await waitForHomePageReady(page);
+    await page.getByRole("button", { name: "Open preferences menu", exact: true }).click();
+    await expect(page.getByText(`Version ${configuration.appVersion}`, { exact: true })).toBeVisible();
+    if (configuration.feedbackUrl) {
+      await expect(page.locator(`a[href="${configuration.feedbackUrl}"]`)).toBeVisible();
+    }
+  });
+
+  test("recovers bootstrap after unavailable or malformed public settings", async ({ page }) => {
+    let responseKind = "unavailable";
+    await page.route("**/api/runtime-config", async (route) => {
+      if (responseKind === "unavailable") await route.fulfill({ status: 503, body: "Unavailable" });
+      else if (responseKind === "malformed") await route.fulfill({ json: { contractVersion: 999 } });
+      else await route.continue();
+    });
+    await page.goto("/");
+    const unavailable = page.getByRole("alert");
+    await expect(unavailable).toHaveText("Pleey could not load. Check your connection and try again.");
+    responseKind = "malformed";
+    const invalidResponse = page.waitForResponse("**/api/runtime-config");
+    await page.getByRole("button", { name: "Try again", exact: true }).click();
+    await invalidResponse;
+    await expect(unavailable).toBeVisible();
+    responseKind = "valid";
+    await page.getByRole("button", { name: "Try again", exact: true }).click();
     await waitForHomePageReady(page);
   });
 

@@ -18,19 +18,7 @@
     "stop-observing-party",
     "submit-action"
   ],
-  "invalidClientToServerEvents": [
-    "joinParty",
-    "party-runtime-notice",
-    "rewind-party-now"
-  ],
-  "validServerToClientEvents": [
-    "party-runtime-notice",
-    "party-snapshot",
-    "party-updated"
-  ],
-  "invalidServerToClientEvents": [
-    "partyRuntimeNotice",
-    "submit-action",
-    "party-state"
-  ]
+  "invalidClientToServerEvents": ["joinParty", "party-runtime-notice", "rewind-party-now"],
+  "validServerToClientEvents": ["party-runtime-notice", "party-snapshot", "party-updated"],
+  "invalidServerToClientEvents": ["partyRuntimeNotice", "submit-action", "party-state"]
 }

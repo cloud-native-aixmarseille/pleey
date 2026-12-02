@@ -1,7 +1,7 @@
 import { createContext, type PropsWithChildren, useContext } from 'react';
 import type { User } from '../../../domains/identity/entities/user';
 import type { UpdateProfileInput } from '../../../domains/identity/ports/auth-repository';
-import { AuthProviderRequiredError } from '../../../domains/shared/errors/presentation-context-error-code';
+import { AuthProviderRequiredError } from '../../../domains/shared/errors/auth-provider-required-error.js';
 
 interface SignInFormState {
   readonly email: string;

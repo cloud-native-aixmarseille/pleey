@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { PresentationUiProviderRequiredError } from '../../../domains/shared/errors/presentation-context-error-code';
+import { PresentationUiProviderRequiredError } from '../../../domains/shared/errors/presentation-ui-provider-required-error.js';
 import { usePresentationTranslation } from '../i18n/use-presentation-translation';
 import { Button } from '../ui/actions/button';
 import { ContentStack, SplitWrapRow } from '../ui/layout/containers';

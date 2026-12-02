@@ -1,4 +1,4 @@
-import { decodeActionPermission } from '@pleey/domain/shared/primitives';
+import { decodeActionPermission } from '@pleey/domain/permissions';
 import { describe, expect, it } from 'vitest';
 
 enum TestPermissionReason {

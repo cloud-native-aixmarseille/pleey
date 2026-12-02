@@ -1,1 +1,3 @@
 **/charts/*/**/*.yaml
+# Preserve the package manager's generated lockfile format.
+pnpm-lock.yaml

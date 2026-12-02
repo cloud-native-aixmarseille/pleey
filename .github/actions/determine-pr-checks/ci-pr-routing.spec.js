@@ -8,19 +8,18 @@ const successfulJobs = Object.fromEntries(
   [
     "linter",
     "check-user-guides",
-    "check-ci-routing",
-    "build-backend-ci-image",
-    "check-backend",
-    "build-frontend-ci-image",
-    "check-frontend",
-    "build-backend-candidate",
-    "build-frontend-candidate",
+    "check-workspace",
+    "build-candidates",
+    "tests-production",
     "tests-charts",
     "promote-images",
   ].map((name) => [name, { result: "success" }]),
 );
 const documentationJobs = Object.fromEntries(
-  Object.keys(successfulJobs).map((name) => [name, { result: ["linter", "check-user-guides"].includes(name) ? "success" : "skipped" }]),
+  Object.keys(successfulJobs).map((name) => [
+    name,
+    { result: ["linter", "check-user-guides"].includes(name) ? "success" : "skipped" },
+  ]),
 );
 
 describe("pull request CI routing", () => {
@@ -39,13 +38,13 @@ describe("pull request CI routing", () => {
   });
 
   it.each([
-    "application/backend/src/schema.gql",
-    "application/frontend/package-lock.json",
+    "application/backend/src/runtimes/http/src/schema.gql",
+    "pnpm-lock.yaml",
     "scripts/check-pagination.mjs",
     "scripts/check-shared-domain-package.mjs",
-    "application/shared/game/index.ts",
+    "application/domain/src/game/index.ts",
     ".github/workflows/__shared-ci.yml",
-    "application/backend/Dockerfile",
+    "docker/images/Dockerfile",
     "charts/application/Chart.yaml",
     "AGENTS.md",
     "unknown.md",
@@ -159,12 +158,12 @@ describe("PR CI result", () => {
       scope: "full",
       classification: "success",
       workflow: "success",
-      jobs: { ...successfulJobs, "check-backend": { result } },
+      jobs: { ...successfulJobs, "check-workspace": { result } },
     };
     // Act
     const validate = () => routing.assertCiResult(input);
     // Assert
-    expect(validate).toThrow("check-backend");
+    expect(validate).toThrow("check-workspace");
   });
 
   it.each([

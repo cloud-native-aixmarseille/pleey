@@ -1,4 +1,4 @@
-import type { PaginatedResult } from '@pleey/domain/shared/primitives';
+import type { PaginatedResult } from '@pleey/domain/pagination';
 import { useEffect, useRef } from 'react';
 import type { Organization } from '../../../../../domains/organization/entities/organization';
 import type { OrganizationMember } from '../../../../../domains/organization/entities/organization-member';

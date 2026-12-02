@@ -15,7 +15,7 @@ const PROJECT_FILTERS = {
       return false;
     }
 
-    if (relativePath.startsWith("src/app/")) {
+    if (relativePath.startsWith("src/composition/") || relativePath.startsWith("src/configuration/")) {
       return false;
     }
 
@@ -390,7 +390,7 @@ function runProject(projectName) {
   const ts = loadTypeScriptFromDirectory(project.root);
   const program = loadTsConfigProgram(ts, project.root, { compilerOptions: { noEmit: true } });
   const checker = program.getTypeChecker();
-  const shouldCheckFile = PROJECT_FILTERS[projectName];
+  const shouldCheckFile = PROJECT_FILTERS[project.kind];
 
   if (!shouldCheckFile) {
     throw new Error(`Unsupported project "${projectName}".`);
@@ -410,7 +410,7 @@ function runProject(projectName) {
       continue;
     }
 
-    violations.push(...collectViolationsForFile(ts, checker, sourceFile, relativePath, projectName));
+    violations.push(...collectViolationsForFile(ts, checker, sourceFile, relativePath, project.kind));
   }
 
   if (violations.length === 0) {

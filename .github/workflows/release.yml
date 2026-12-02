@@ -28,6 +28,8 @@ jobs:
   ci:
     needs: [plan-release]
     uses: $/.github/workflows/__shared-ci.yml
+    secrets:
+      DHI_TOKEN: ${{ secrets.DHI_TOKEN }}
     with:
       production-image-tag: ${{ needs.plan-release.outputs.tag }}
     permissions:
@@ -43,103 +45,8 @@ jobs:
       security-events: write
       statuses: write
 
-  prepare-release-files:
-    needs: [plan-release, ci]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
-    outputs:
-      release-sha: ${{ steps.generate-docs.outputs.merged-sha || github.sha }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Update chart image defaults
-        uses: hoverkraft-tech/ci-github-container/actions/helm/update-chart-values@b055d6ce0f3a5e223615ad494d88d92e17af11e5 # 4.2.0
-        with:
-          path: charts/application
-          values: >-
-            [
-              {
-                "file":"charts/backend/values.yaml",
-                "path":".image.tag",
-                "value":"${{ fromJSON(needs.ci.outputs.built-prod-images).backend.tags[0] }}"
-              },
-              {
-                "file":"charts/backend/values.yaml",
-                "path":".image.digest",
-                "value":"${{ fromJSON(needs.ci.outputs.built-prod-images).backend.digest }}"
-              },
-              {
-                "file":"charts/frontend/values.yaml",
-                "path":".image.tag",
-                "value":"${{ fromJSON(needs.ci.outputs.built-prod-images).frontend.tags[0] }}"
-              },
-              {
-                "file":"charts/frontend/values.yaml",
-                "path":".image.digest",
-                "value":"${{ fromJSON(needs.ci.outputs.built-prod-images).frontend.digest }}"
-              },
-              {
-                "file":"Chart.yaml",
-                "path":".version",
-                "value":"${{ needs.plan-release.outputs.tag }}"},
-              {
-                "file":"Chart.yaml",
-                "path":".appVersion",
-                "value":"${{ needs.plan-release.outputs.tag }}"},
-              {
-                "file":"Chart.yaml",
-                "path":"(.dependencies[] | select(.repository == \"file://charts/frontend\").version)",
-                "value":"${{ needs.plan-release.outputs.tag }}"
-              },
-              {
-                "file":"Chart.yaml",
-                "path":"(.dependencies[] | select(.repository == \"file://charts/backend\").version)",
-                "value":"${{ needs.plan-release.outputs.tag }}"
-              },
-              {
-                "file":"charts/backend/Chart.yaml",
-                "path":".version",
-                "value":"${{ needs.plan-release.outputs.tag }}"
-                },
-              {
-                "file":"charts/backend/Chart.yaml",
-                "path":".appVersion",
-                "value":"${{ needs.plan-release.outputs.tag }}"
-              },
-              {
-                "file":"charts/frontend/Chart.yaml",
-                "path":".version",
-                "value":"${{ needs.plan-release.outputs.tag }}"
-              },
-              {
-                "file":"charts/frontend/Chart.yaml",
-                "path":".appVersion",
-                "value":"${{ needs.plan-release.outputs.tag }}"
-              }
-            ]
-
-      - name: Set up Helm
-        uses: hoverkraft-tech/ci-github-container/actions/helm/setup@b055d6ce0f3a5e223615ad494d88d92e17af11e5 # 4.2.0
-
-      - name: Refresh umbrella Chart.lock
-        shell: bash
-        run: helm dependency update charts/application
-
-      - name: Regenerate Helm chart documentation
-        id: generate-docs
-        uses: hoverkraft-tech/ci-github-container/actions/helm/generate-docs@b055d6ce0f3a5e223615ad494d88d92e17af11e5 # 4.2.0
-        with:
-          working-directory: ./charts
-          checkout-ref: ""
-          github-app-client-id: ${{ vars.CI_BOT_APP_CLIENT_ID }}
-          github-app-key: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }} # zizmor: ignore[secrets-outside-env] repository automation uses a dedicated app secret without untrusted code execution
-
   draft-release:
-    needs: [plan-release, prepare-release-files]
+    needs: [plan-release, ci]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -151,57 +58,52 @@ jobs:
         uses: hoverkraft-tech/ci-github-publish/actions/release/create@bf24f894f60a3def62a8750f3964d05acb052c11 # 3.1.2
         with:
           tag: ${{ needs.plan-release.outputs.tag }}
-          target-ref: ${{ needs.prepare-release-files.outputs.release-sha }}
+          target-ref: ${{ github.sha }}
           publish: "false"
           changelog-summary: ${{ secrets.CHANGELOG_SUMMARY }}
           github-token: ${{ github.token }}
 
-  validate-release-chart:
-    name: Validate final release chart
-    needs: [plan-release, prepare-release-files]
-    uses: hoverkraft-tech/ci-github-container/.github/workflows/helm-chart-ci.yml@b055d6ce0f3a5e223615ad494d88d92e17af11e5 # 4.2.0
-    permissions:
-      contents: read
-      packages: read
-    with:
-      path: charts/application
-      ref: ${{ needs.prepare-release-files.outputs.release-sha }}
-      name: ${{ github.event.repository.name }}
-      tag: ${{ needs.plan-release.outputs.tag }}
-      helm-repositories: |
-        cloudnative-pg https://cloudnative-pg.github.io/charts
-        valkey https://valkey.io/valkey-helm/
-        bokysan https://bokysan.github.io/docker-postfix/
-      helm-set: |
-        backend.cloudnativepgOperator.enabled=true
-        global.imagePullSecrets[0].name=regcred
-      oci-registry: ${{ vars.OCI_REGISTRY }}
-      oci-registry-username: ${{ github.repository_owner }}
-      upload-artifact: true
-
   publish-release-artifacts:
     name: Publish validated release chart
-    needs: [validate-release-chart, draft-release]
+    needs: [ci, draft-release]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
       group: helm-chart-publication-${{ github.repository_id }}-${{ vars.OCI_REGISTRY }}-${{ github.repository }}/charts/application
       cancel-in-progress: false
     permissions:
-      contents: read
+      actions: read
+      contents: write
       packages: write
       id-token: write
     steps:
       - name: Publish and sign unchanged archive
         uses: hoverkraft-tech/ci-github-container/actions/helm/release-chart@b055d6ce0f3a5e223615ad494d88d92e17af11e5 # 4.2.0
         with:
-          artifact-id: ${{ needs.validate-release-chart.outputs.artifact-id }}
-          archive-name: ${{ needs.validate-release-chart.outputs.archive-name }}
-          checksum: ${{ needs.validate-release-chart.outputs.checksum }}
+          artifact-id: ${{ needs.ci.outputs.chart-artifact-id }}
+          archive-name: ${{ needs.ci.outputs.chart-archive-name }}
+          checksum: ${{ needs.ci.outputs.chart-checksum }}
           oci-registry: ${{ vars.OCI_REGISTRY }}
           oci-registry-username: ${{ github.repository_owner }}
           oci-registry-password: ${{ github.token }}
           oci-repository: ${{ github.repository }}/charts/application
+
+      - name: Download the qualified deployment assets and archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.ci.outputs.release-artifact-id }},${{ needs.ci.outputs.chart-artifact-id }}
+          path: release-assets
+          merge-multiple: true
+      - name: Attach the unchanged qualified release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.draft-release.outputs.tag }}
+          ARCHIVE: ${{ needs.ci.outputs.chart-archive-name }}
+          CHECKSUM: ${{ needs.ci.outputs.chart-checksum }}
+        run: |
+          printf '%s  %s\n' "$CHECKSUM" "release-assets/$ARCHIVE" | sha256sum --check -
+          gh release upload "$RELEASE_TAG" release-assets/*
 
   publish-release:
     needs: [draft-release, publish-release-artifacts]

@@ -15,7 +15,7 @@ export function renderRouteWithProviders({
   routes,
 }: RenderRouteWithProvidersOptions): RenderResult {
   const router = createMemoryRouter(routes, { initialEntries });
-  const container = createAppContainer();
+  const container = createAppContainer({ appVersion: 'test', feedbackUrl: '' });
   const providerFactories = createAppProviderFactories(container);
 
   return render(

@@ -1,6 +1,6 @@
 import { OrganizationPermissionReason } from '@pleey/domain/organization';
+import type { ActionPermission } from '@pleey/domain/permissions';
 import { ProjectPermissionReason } from '@pleey/domain/project';
-import type { ActionPermission } from '@pleey/domain/shared/primitives';
 import { usePresentationTranslation } from '../../../shared/i18n/use-presentation-translation';
 
 export function useWorkspacePermissionReason() {

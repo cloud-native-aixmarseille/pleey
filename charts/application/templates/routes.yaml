@@ -1,0 +1,53 @@
+{{- if .Values.routing.enabled }}
+{{- if and .Values.backend.enabled .Values.backend.roles.http.enabled }}
+{{- $environment := .Values.backend.config.environment }}
+{{- $origin := printf "https://%s" .Values.routing.hostname }}
+{{- if or (ne $origin $environment.FRONTEND_URL) (ne $origin $environment.CORS_ORIGIN) }}
+{{- fail "routing.hostname, backend.config.environment.FRONTEND_URL and CORS_ORIGIN must describe the same HTTPS origin" }}
+{{- end }}
+{{- end }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ include "pleey.name" . }}-pleey
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    app.kubernetes.io/part-of: pleey
+spec:
+  parentRefs:
+    - {{ toYaml .Values.routing.parentRef | nindent 6 | trim }}
+  hostnames: [{{ .Values.routing.hostname | quote }}]
+  rules:
+    {{- if and .Values.backend.enabled .Values.backend.roles.http.enabled }}
+    - matches:
+        - path: {type: PathPrefix, value: /api}
+        - path: {type: PathPrefix, value: /graphql}
+        - path: {type: PathPrefix, value: /socket.io}
+      backendRefs:
+        - name: {{ include "pleey.backend.name" .Subcharts.backend }}-backend-http
+          port: 3001
+    {{- end }}
+    {{- if .Values.routing.media.enabled }}
+    - matches:
+        - method: GET
+          path: {type: PathPrefix, value: "/{{ .Values.routing.media.bucket }}/quiz/"}
+        - method: HEAD
+          path: {type: PathPrefix, value: "/{{ .Values.routing.media.bucket }}/quiz/"}
+      filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set:
+              - {name: Cache-Control, value: "private, no-store"}
+              - {name: X-Content-Type-Options, value: nosniff}
+      backendRefs:
+        - name: {{ required "routing.media.serviceName is required for signed media" .Values.routing.media.serviceName }}
+          port: {{ .Values.routing.media.port }}
+    {{- end }}
+    {{- if index .Values "frontend-web" "enabled" }}
+    - matches:
+        - path: {type: PathPrefix, value: /}
+      backendRefs:
+        - name: {{ include "pleey.frontend.name" (index .Subcharts "frontend-web") }}-frontend-web
+          port: 8080
+    {{- end }}
+{{- end }}

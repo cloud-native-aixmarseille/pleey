@@ -2,10 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const workspaceRoot = path.resolve(import.meta.dirname, "..");
-const packageRootCandidates = [
-  path.join(workspaceRoot, "application/shared"),
-  "/usr/src/shared",
-];
+const packageRootCandidates = [path.join(workspaceRoot, "application/domain"), "/usr/src/shared"];
 const packageRoot = packageRootCandidates.find((candidate) => fs.existsSync(candidate));
 
 if (!packageRoot) {
@@ -13,17 +10,14 @@ if (!packageRoot) {
 }
 
 const { SHARED_ERROR_TRANSLATION_KEYS, SHARED_TRANSLATIONS } = await import(
-  new URL(`file://${path.join(packageRoot, "i18n/index.ts")}`)
+  new URL(`file://${path.join(packageRoot, "src/i18n/index.ts")}`)
 );
 const { PredictionErrorCode, QuizErrorCode } = await import(
-  new URL(`file://${path.join(packageRoot, "errors/index.ts")}`)
+  new URL(`file://${path.join(packageRoot, "src/errors/index.ts")}`)
 );
 const write = process.argv.includes("--write");
 
-const backendRootCandidates = [
-  path.join(workspaceRoot, "application/backend"),
-  "/usr/src/app",
-];
+const backendRootCandidates = [path.join(workspaceRoot, "application/backend/src/modules/games"), "/usr/src/app"];
 const backendRoot = backendRootCandidates.find((candidate) => fs.existsSync(path.join(candidate, "src/i18n")));
 
 if (!backendRoot) {
@@ -70,6 +64,6 @@ for (const locale of localeNames) {
 
 if (mismatches.length > 0) {
   throw new Error(
-    `Generated backend translations are stale: ${mismatches.join(", ")}. Regenerate from application/shared/i18n/index.ts.`,
+    `Generated backend translations are stale: ${mismatches.join(", ")}. Regenerate from application/domain/src/i18n/index.ts.`,
   );
 }

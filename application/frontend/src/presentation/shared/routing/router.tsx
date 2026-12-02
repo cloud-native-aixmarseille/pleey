@@ -4,7 +4,7 @@ import type {
   PresentationParams,
   RoutingPort,
 } from '../../../application/shared/ports/routing.port';
-import { PresentationRoutingProviderRequiredError } from '../../../domains/shared/errors/presentation-context-error-code';
+import { PresentationRoutingProviderRequiredError } from '../../../domains/shared/errors/presentation-routing-provider-required-error.js';
 
 const RoutingContext = createContext<RoutingPort | null>(null);
 

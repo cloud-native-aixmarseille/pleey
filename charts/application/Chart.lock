@@ -1,9 +1,18 @@
 dependencies:
-- name: frontend
-  repository: file://charts/frontend
-  version: 1.1.0
 - name: backend
   repository: file://charts/backend
+  version: 2.0.0
+- name: frontend-web
+  repository: file://charts/frontend-web
+  version: 2.0.0
+- name: cluster
+  repository: oci://ghcr.io/cloudnative-pg/charts
+  version: 0.9.0
+- name: valkey
+  repository: https://valkey.io/valkey-helm/
   version: 1.1.0
-digest: sha256:311edd98283cdce4961003841485a8070fbd31b8250c57024df08754b7092e47
-generated: "2026-11-19T12:30:24.830307322Z"
+- name: seaweedfs
+  repository: https://seaweedfs.github.io/seaweedfs/helm
+  version: 4.56.0
+digest: sha256:bf6667354bf2bbb78d9fa705594c441a6d422495823bbb2c4cf7399fa8216abc
+generated: "2026-12-02T10:14:03.902081251+01:00"

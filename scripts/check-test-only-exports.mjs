@@ -272,7 +272,9 @@ function collectTestOnlyMembers(absRoot, allFiles, contentCache) {
   const fallbackCompilerOptions = {
     allowJs: false,
     jsx: ts.JsxEmit.ReactJSX,
-    module: ts.ModuleKind.ESNext,
+    module: ts.ModuleKind.NodeNext,
+    customConditions: ["pleey-source"],
+    experimentalDecorators: true,
     moduleResolution: ts.ModuleResolutionKind.NodeNext,
     skipLibCheck: true,
     target: ts.ScriptTarget.ESNext,
@@ -324,14 +326,16 @@ function collectTestOnlyMembers(absRoot, allFiles, contentCache) {
   return flaggedMembers;
 }
 
-export function runCheckTestOnlyExports(rootDir) {
+export function runCheckTestOnlyExports(rootDir, consumerRoots = []) {
   if (!rootDir) {
     console.error("Usage: node check-test-only-exports.mjs <rootDir>");
     process.exit(1);
   }
 
   const absRoot = path.resolve(rootDir);
-  const allFiles = getSearchRoots(absRoot).flatMap((directory) => walk(directory));
+  const allFiles = [...getSearchRoots(absRoot), ...consumerRoots.map((root) => path.resolve(root))].flatMap(
+    (directory) => walk(directory),
+  );
 
   const contentCache = new Map();
   for (const file of allFiles) {
@@ -463,5 +467,5 @@ export function runCheckTestOnlyExports(rootDir) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  runCheckTestOnlyExports(process.argv[2]);
+  runCheckTestOnlyExports(process.argv[2], process.argv.slice(3));
 }

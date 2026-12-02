@@ -1,5 +1,5 @@
-import type { PaginatedResult, PaginationQuery } from '@pleey/domain/shared/primitives';
-import { PAGINATION_LIMITS } from '@pleey/domain/shared/primitives';
+import type { PaginatedResult, PaginationQuery } from '@pleey/domain/pagination';
+import { PAGINATION_LIMITS } from '@pleey/domain/pagination';
 import { createDomainError } from '../../../domains/shared/errors/domain-error';
 import { PaginationErrorCode } from '../../../domains/shared/errors/pagination-error-code';
 

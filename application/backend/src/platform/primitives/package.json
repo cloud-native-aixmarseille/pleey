@@ -1,0 +1,65 @@
+{
+  "name": "@pleey/backend-primitives",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Pleey backend primitives",
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "files": [
+    "dist/**",
+    "!dist/**/*.spec.*",
+    "!dist/test-utils/**",
+    "!dist/exports/testing.*",
+    "src/i18n/**"
+  ],
+  "exports": {
+    "./testing": {
+      "pleey-source": "./src/exports/testing.ts"
+    },
+    "./pagination": {
+      "pleey-source": "./src/exports/pagination.ts",
+      "types": "./dist/exports/pagination.d.ts",
+      "default": "./dist/exports/pagination.js"
+    },
+    "./errors": {
+      "pleey-source": "./src/exports/errors.ts",
+      "types": "./dist/exports/errors.d.ts",
+      "default": "./dist/exports/errors.js"
+    },
+    "./identifiers": {
+      "pleey-source": "./src/exports/identifiers.ts",
+      "types": "./dist/exports/identifiers.d.ts",
+      "default": "./dist/exports/identifiers.js"
+    },
+    "./i18n/fr/shared.json": "./src/i18n/fr/shared.json",
+    "./i18n/fr/common.json": "./src/i18n/fr/common.json",
+    "./i18n/en/shared.json": "./src/i18n/en/shared.json",
+    "./i18n/en/common.json": "./src/i18n/en/common.json"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=junit.xml --coverage.enabled --coverage.reporter=lcov --coverage.reporter=text",
+    "test:watch": "vitest --watch",
+    "lint:guards": "node ../../../../../scripts/lint-backend-package.mjs backend-primitives",
+    "lint:ci": "pnpm lint:guards && pnpm typecheck && biome ci --config-path biome.json --error-on-warnings .",
+    "lint:fix": "biome check --config-path biome.json --write --error-on-warnings .",
+    "format": "biome format --config-path biome.json --write ."
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.5.1",
+    "@pleey/domain": "workspace:*",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "@types/node": "^26.6.6",
+    "@vitest/coverage-v8": "^5.1.1",
+    "typescript": "^6.0.3",
+    "uuid": "^14.0.3",
+    "vitest": "^5.1.1"
+  }
+}

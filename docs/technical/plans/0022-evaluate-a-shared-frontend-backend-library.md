@@ -47,7 +47,8 @@ A declaration or policy is extracted only when all criteria hold:
 Create one repository-local private package under `packages/` (name finalized
 during implementation), with explicit feature entry points:
 
-- `shared/primitives`
+- `pagination`
+- `permissions`
 - `identity`
 - `organization`
 - `project`
@@ -89,12 +90,12 @@ Done when:
 
 Primary touchpoints:
 
-- [application/backend/package.json](../../../application/backend/package.json)
+- [Backend package ownership](../architecture/backend.md)
 - [application/frontend/package.json](../../../application/frontend/package.json)
-- [application/backend/tsconfig.json](../../../application/backend/tsconfig.json)
+- [application/backend/tsconfig.json](https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/application/backend/tsconfig.json)
 - [application/frontend/tsconfig.json](../../../application/frontend/tsconfig.json)
-- [application/backend/Dockerfile](../../../application/backend/Dockerfile)
-- [application/frontend/Dockerfile](../../../application/frontend/Dockerfile)
+- [application/backend/Dockerfile](../../../docker/images/Dockerfile)
+- [application/frontend/Dockerfile](../../../docker/images/Dockerfile)
 - [.github/workflows/](../../../.github/workflows)
 
 Done when:

@@ -1,74 +1,21 @@
-import type { GameTypeId } from '@pleey/domain/game';
 import { PLAYABLE_CONTENT_DEFAULTS, PLAYABLE_CONTENT_LIMITS } from '@pleey/domain/game';
-import type { PlayableContentManagementGateway } from '../../../../../application/game/types/shared/gateways/playable-management.gateway';
 import type {
   PlayableChoiceOption,
   PlayableManagementItem,
   PlayableManagementItemInput,
-  PlayableMedia,
 } from '../../../../../domains/game/types/shared/management/playable-management';
+import type {
+  PlayableItemEditorKind,
+  PlayableItemEditorState,
+  PlayableItemKindConfig,
+} from './playable-content-management-types';
+import { resolvePlayableItemKindOption } from './playable-item-kind-option';
 import { playableOutcomeEditorPolicy } from './playable-outcome-editor-policy';
-
-type PlayableItemEditorKind = string | null;
-
-interface PlayableItemKindFixedOption {
-  readonly booleanValue?: boolean;
-  readonly labelKey: string;
-  readonly text: string | null;
-}
-
-interface PlayableItemKindOption<TKind extends string = string> {
-  readonly correctSelectionMode: 'multiple' | 'single';
-  readonly fixedOptions?: readonly PlayableItemKindFixedOption[];
-  readonly labelKey: string;
-  readonly value: TKind;
-}
-
-export interface PlayableItemKindConfig<TKind extends string = string> {
-  readonly defaultKind: TKind;
-  readonly options: readonly PlayableItemKindOption<TKind>[];
-}
-
-export interface PlayableContentManagementScreenProps {
-  readonly allowMedia?: boolean;
-  readonly gameTypeId: GameTypeId;
-  readonly gateway: PlayableContentManagementGateway;
-  readonly itemKindConfig?: PlayableItemKindConfig;
-  readonly translationRoot: string;
-}
-
-export interface ManagementGameTypeIdParser {
-  parseOrNull(value: unknown): GameTypeId | null;
-}
-
-export interface PlayableItemEditorState {
-  readonly id: string | null;
-  readonly text: string;
-  readonly kind: PlayableItemEditorKind;
-  readonly timeLimit: string;
-  readonly points: string;
-  readonly media: PlayableMedia | null;
-  readonly mediaFile: File | null;
-  readonly clearMedia: boolean;
-  readonly correctPositions: readonly string[];
-  readonly optionTexts: readonly string[];
-}
 
 const defaultOptionTexts = Array.from({ length: PLAYABLE_CONTENT_LIMITS.maxOptions }, () => '');
 
 function resolveDefaultEditorKind(itemKindConfig: PlayableItemKindConfig | undefined): PlayableItemEditorKind {
   return itemKindConfig?.defaultKind ?? null;
-}
-
-export function resolvePlayableItemKindOption(
-  itemKindConfig: PlayableItemKindConfig | undefined,
-  kind: PlayableItemEditorKind,
-): PlayableItemKindOption | null {
-  if (!itemKindConfig || kind === null) {
-    return null;
-  }
-
-  return itemKindConfig.options.find((option) => option.value === kind) ?? null;
 }
 
 export function createEmptyPlayableItemEditorState(itemKindConfig?: PlayableItemKindConfig): PlayableItemEditorState {

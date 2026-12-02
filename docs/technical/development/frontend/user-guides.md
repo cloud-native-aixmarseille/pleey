@@ -48,7 +48,7 @@ npm --prefix application/frontend run lint
 ```
 
 Install the frontend, backend and end-to-end package dependencies first. The screenshot
-runner uses the development images built by `docker compose -p pleey build backend frontend`.
+runner uses the development images built by `docker compose -f docker/compose/development.yaml build backend-http frontend-web`.
 It creates a unique Compose project with separate database, cache and media volumes,
 seeds it, captures both locales, and removes its containers and volumes on exit.
 It never resets the existing development stack. Disposable build and tool files live under `.cache/usage-docs/` during the run. The runner's `capture` mode writes PNGs and their provenance

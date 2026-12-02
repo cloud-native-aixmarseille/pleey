@@ -1,0 +1,27 @@
+{
+  "name": "@pleey/workspace",
+  "private": true,
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "scripts": {
+    "build": "pnpm -r --if-present build",
+    "lint:ci": "pnpm lint:architecture && pnpm lint:backend && pnpm lint:knip && node scripts/check-shared-domain-package.mjs && node scripts/check-shared-translations.mjs && pnpm -r --if-present lint:ci",
+    "lint:architecture": "node scripts/check-static-module-loading.mjs && depcruise --config dependency-cruiser.config.cjs --output-type err-long application docker/images scripts .github/actions/determine-pr-checks e2e",
+    "test:ci": "vitest run && pnpm -r --workspace-concurrency=1 --if-present test:ci",
+    "docs:check": "pnpm -r --if-present docs:check",
+    "lint:backend": "node scripts/find-unused-exports.mjs application/backend docker/images && node scripts/check-test-only-exports.mjs application/backend docker/images && node scripts/check-test-conventions.mjs application/backend",
+    "lint:knip": "knip",
+    "format": "biome format --write ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "dependency-cruiser": "18.9.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.1",
+    "graphql": "^17.1.0",
+    "knip": "^6.45.1",
+    "@pleey/backend-configuration": "workspace:*"
+  }
+}

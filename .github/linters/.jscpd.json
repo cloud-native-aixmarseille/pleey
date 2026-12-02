@@ -14,7 +14,7 @@
     "**/playwright-report/**",
     "**/test-results/**",
     "**/package-lock.json",
-    "**/charts/application/crds/**",
+    "**/charts/schemas/**",
     "**/*.spec.ts",
     "**/*.spec.tsx",
     "**/charts/application/charts/**"

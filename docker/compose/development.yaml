@@ -1,0 +1,252 @@
+# Local development only. Production uses production.yaml.
+name: pleey
+services:
+  postgres:
+    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-pleeyapp}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-pleeyapp_password}
+      - POSTGRES_DB=${POSTGRES_DB:-pleeydb}
+      - POSTGRES_TEST_DB=${POSTGRES_TEST_DB:-pleeydb_test}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - application
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U ${POSTGRES_USER:-pleeyapp} -d ${POSTGRES_DB:-pleeydb}
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  valkey:
+    image: valkey/valkey:9.2.1@sha256:169567d6288e5f08aa141847c0c3e0864a32e727682ca6f052a20567c7103ef8
+    restart: unless-stopped
+    networks:
+      - application
+    healthcheck:
+      test:
+        - CMD
+        - valkey-cli
+        - ping
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  mailpit:
+    image: axllent/mailpit:v1.29.0
+    restart: unless-stopped
+    expose:
+      - "8025"
+      - "1025"
+    networks:
+      - application
+    ports:
+      - 127.0.0.1:${PLEEY_MAIL_PORT:-8025}:8025
+  media-storage:
+    image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+    restart: unless-stopped
+    command:
+      - mini
+      - -dir=/data
+      - -s3.config=/etc/seaweedfs/s3.json
+      - -bucket=pleey-media
+      - -webdav=false
+      - -admin.ui=false
+      - -s3.port.iceberg=0
+      - -s3.port.lance=0
+    volumes:
+      - media-data:/data
+      - ./media/s3.json:/etc/seaweedfs/s3.json:ro
+    networks:
+      - application
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - -O
+        - /dev/null
+        - http://localhost:9333/cluster/status
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  media-delivery:
+    build:
+      context: ../..
+      dockerfile: docker/images/Dockerfile
+      target: frontend-web
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    volumes:
+      - ./media/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      media-storage:
+        condition: service_healthy
+    networks:
+      - application
+  backend-migrate:
+    build:
+      context: ../..
+      dockerfile: docker/images/Dockerfile
+      target: backend-migrate
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pleeyapp}:${POSTGRES_PASSWORD:-pleeyapp_password}@postgres:5432/${POSTGRES_DB:-pleeydb}?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - application
+  backend-http:
+    build:
+      context: ../..
+      dockerfile: docker/images/Dockerfile
+      target: dev
+    init: true
+    command:
+      - sh
+      - -ec
+      - pnpm --filter @pleey/image-backend-http... build && pnpm --filter @pleey/image-backend-http
+        start:dev
+    environment:
+      FRONTEND_URL: http://pleey.localhost:${PLEEY_HTTP_PORT:-8080}
+      FRONTEND_REQUIRE_HTTPS: "false"
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_SECURE: "false"
+      SMTP_REQUIRE_TLS: "false"
+      SMTP_FROM: Pleey <noreply@pleey.localhost>
+      PASSWORD_RESET_TOKEN_LIFETIME_MINUTES: "30"
+      NODE_ENV: development
+      APP_VERSION: ${APP_VERSION:-dev}
+      PORT: "3001"
+      GRAPHQL_GRAPHIQL_ENABLED: "true"
+      GRAPHQL_INTROSPECTION_ENABLED: "true"
+      GRAPHQL_SCHEMA_OUTPUT_PATH: /workspace/application/backend/src/runtimes/http/src/schema.gql
+      I18N_WATCH_ENABLED: "true"
+      PARTY_SESSION_RECOVERY_WINDOW_MS: "300000"
+      PLAYABLE_CONTENT_IMPORT_MAX_FILE_SIZE_BYTES: "5242880"
+      MEDIA_STORAGE_ENDPOINT: http://media-storage:8333
+      MEDIA_STORAGE_REGION: us-east-1
+      MEDIA_STORAGE_BUCKET: pleey-media
+      MEDIA_STORAGE_ACCESS_KEY_ID: pleey-media-dev
+      # checkov:skip=CKV_SECRET_6:Public local-development credential, excluded from production delivery.
+      MEDIA_STORAGE_SECRET_ACCESS_KEY: pleey-media-development-secret
+      MEDIA_STORAGE_FORCE_PATH_STYLE: "true"
+      MEDIA_PUBLIC_BASE_URL: http://pleey.localhost:${PLEEY_HTTP_PORT:-8080}/pleey-media
+      MEDIA_REQUIRE_HTTPS: "false"
+      MEDIA_ACCESS_TTL_SECONDS: "300"
+      MEDIA_PROCESSING_TIMEOUT_MS: "120000"
+      MEDIA_PROCESSING_CONCURRENCY: "1"
+      MEDIA_PROCESSING_MEMORY_LIMIT_MB: "1024"
+      JWT_SECRET: ${JWT_SECRET:-your_jwt_secret_change_me}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-your_jwt_refresh_secret_change_me}
+      JWT_ACCESS_EXPIRES_IN_SECONDS: "3600"
+      JWT_REFRESH_EXPIRES_IN_SECONDS: "1209600"
+      CAP_SECRET: ${CAP_SECRET:-pleey-development-cap-secret-change-before-production}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pleeyapp}:${POSTGRES_PASSWORD:-pleeyapp_password}@postgres:5432/${POSTGRES_DB:-pleeydb}?schema=public
+      DATABASE_URL_TEST: postgresql://${POSTGRES_USER:-pleeyapp}:${POSTGRES_PASSWORD:-pleeyapp_password}@postgres:5432/${POSTGRES_TEST_DB:-pleeydb_test}?schema=public
+      VALKEY_URL: redis://valkey:6379
+      CORS_ORIGIN: http://pleey.localhost:${PLEEY_HTTP_PORT:-8080}
+      TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-}
+      OTEL_CONSOLE_DIAGNOSTICS_ENABLED: "false"
+      OTEL_CONSOLE_EXPORTERS_ENABLED: "false"
+      OTEL_CONSOLE_LOGS_ENABLED: "true"
+    depends_on:
+      backend-migrate:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+      media-storage:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    networks:
+      - application
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3001/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 60s
+    develop:
+      watch:
+        - action: rebuild
+          path: ../../application/backend
+        - action: rebuild
+          path: ../../docker/images
+        - action: rebuild
+          path: ../../application/domain
+        - action: rebuild
+          path: ../../pnpm-lock.yaml
+        - action: rebuild
+          path: ../../pnpm-workspace.yaml
+        - action: rebuild
+          path: ../../package.json
+  frontend-web:
+    build:
+      context: ../..
+      dockerfile: docker/images/Dockerfile
+      target: dev
+    init: true
+    command:
+      - sh
+      - -ec
+      - pnpm --filter @pleey/domain build && pnpm --filter @pleey/frontend-web dev
+    environment:
+      VITE_DEV_PROXY_TARGET: http://backend-http:3001
+    depends_on:
+      backend-http:
+        condition: service_healthy
+    networks:
+      - application
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:5173').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    develop:
+      watch:
+        - action: sync
+          path: ../../application/frontend/src
+          target: /workspace/application/frontend/src
+        - action: sync
+          path: ../../application/frontend/public
+          target: /workspace/application/frontend/public
+        - action: rebuild
+          path: ../../application/domain
+        - action: rebuild
+          path: ../../pnpm-lock.yaml
+        - action: rebuild
+          path: ../../application/frontend/package.json
+  gateway:
+    image: traefik:v3.8.0@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
+    command:
+      - --entrypoints.http.address=:8080
+      - --providers.file.filename=/etc/traefik/routes.yaml
+    volumes:
+      - ./traefik/routes.development.yaml:/etc/traefik/routes.yaml:ro
+    ports:
+      - 127.0.0.1:${PLEEY_HTTP_PORT:-8080}:8080
+    networks:
+      - application
+    depends_on:
+      frontend-web:
+        condition: service_healthy
+
+networks:
+  application: {}
+volumes:
+  postgres-data: {}
+  media-data: {}

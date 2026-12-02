@@ -1,0 +1,151 @@
+---
+name: Shared - Helm release qualification
+"on":
+  workflow_call:
+    inputs:
+      images:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+    outputs:
+      validated-images:
+        value: ${{ jobs.validate.outputs.validated-images }}
+      artifact-id:
+        value: ${{ jobs.validate.outputs.artifact-id }}
+      archive-name:
+        value: ${{ jobs.validate.outputs.archive-name }}
+      checksum:
+        value: ${{ jobs.validate.outputs.checksum }}
+      release-artifact-id:
+        value: ${{ jobs.validate.outputs.release-artifact-id }}
+permissions: {}
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      validated-images: ${{ job.status == 'success' && inputs.images || '' }}
+      artifact-id: ${{ steps.chart.outputs.artifact-id }}
+      archive-name: ${{ steps.archive.outputs.name }}
+      checksum: ${{ steps.prepare.outputs.checksum }}
+      release-artifact-id: ${{ steps.release.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
+      - name: Generate coordinated deployment identities
+        env:
+          IMAGES: ${{ inputs.images }}
+          VERSION: ${{ inputs.version }}
+          REVISION: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          mkdir -p .cache/release
+          printf '%s' "$IMAGES" > .cache/release/images.json
+          node scripts/generate-release-manifest.mjs --metadata .cache/release/images.json --version "$VERSION" --revision "$REVISION" --repository "$REPOSITORY" --output .cache/release
+      - name: Read final chart values
+        id: values
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, appendFileSync } from 'node:fs';
+          const values = JSON.parse(readFileSync('.cache/release/chart-image-values.json', 'utf8'));
+          const version = process.env.VERSION.replace(/^v/, '');
+          for (const file of ['Chart.yaml', 'charts/backend/Chart.yaml', 'charts/frontend-web/Chart.yaml']) {
+            for (const path of ['.version', '.appVersion']) values.push({ file, path, value: path === ".version" ? version : process.env.VERSION });
+          }
+          for (const name of ['backend', 'frontend-web']) values.push({ file: 'Chart.yaml', path: `(.dependencies[] | select(.repository == "file://charts/${name}").version)`, value: version });
+          appendFileSync(process.env.GITHUB_OUTPUT, `values=${JSON.stringify(values)}\n`);
+          JS
+        env:
+          VERSION: ${{ inputs.version }}
+      - name: Set final chart metadata and image defaults
+        uses: hoverkraft-tech/ci-github-container/actions/helm/update-chart-values@b055d6ce0f3a5e223615ad494d88d92e17af11e5
+        with:
+          path: charts/application
+          values: ${{ steps.values.outputs.values }}
+      - name: Refresh local dependency metadata and generated documentation
+        run: |
+          helm repo add valkey https://valkey.io/valkey-helm/
+          helm repo add seaweedfs https://seaweedfs.github.io/seaweedfs/helm
+          helm dependency update charts/application
+          helm-docs --chart-search-root charts/application
+      - name: Prepare immutable chart archive
+        id: prepare
+        uses: hoverkraft-tech/ci-github-container/actions/helm/prepare-chart@b055d6ce0f3a5e223615ad494d88d92e17af11e5
+        with:
+          path: charts/application
+      - name: Lint prepared archive with chart-testing
+        uses: hoverkraft-tech/ci-github-container/actions/helm/lint-chart@b055d6ce0f3a5e223615ad494d88d92e17af11e5
+        with:
+          archive: ${{ steps.prepare.outputs.archive }}
+          checksum: ${{ steps.prepare.outputs.checksum }}
+      - name: Select candidates and configure registry pulls
+        env:
+          IMAGES: ${{ inputs.images }}
+          REGISTRY_TOKEN: ${{ github.token }}
+          REGISTRY_USER: ${{ github.repository_owner }}
+        run: |
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$REGISTRY_USER" --password-stdin
+          node --input-type=module <<'JS'
+          import { appendFileSync } from 'node:fs';
+          for (const [name, image] of Object.entries(JSON.parse(process.env.IMAGES))) {
+            if (!['backend-http', 'backend-migrate', 'frontend-web', 'e2e'].includes(name)) continue;
+            appendFileSync(process.env.GITHUB_ENV, `PLEEY_${name.toUpperCase().replaceAll('-', '_')}_IMAGE=${image.registry}/${image.repository}@${image.digest}\n`);
+          }
+          JS
+      - name: Exercise Kubernetes lifecycle and retained data
+        env:
+          ARCHIVE: ${{ steps.prepare.outputs.archive }}
+          CHECKSUM: ${{ steps.prepare.outputs.checksum }}
+          REGISTRY_TOKEN: ${{ github.token }}
+          REGISTRY_USER: ${{ github.repository_owner }}
+        run: ./scripts/test-chart.sh "$ARCHIVE" "$CHECKSUM"
+      - name: Identify qualified archive
+        id: archive
+        env:
+          ARCHIVE: ${{ steps.prepare.outputs.archive }}
+        run: |
+          node --input-type=module <<'JS'
+          import { basename } from 'node:path';
+          import { appendFileSync } from 'node:fs';
+          appendFileSync(process.env.GITHUB_OUTPUT, `name=${basename(process.env.ARCHIVE)}\n`);
+          JS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: chart
+        with:
+          name: qualified-chart-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.prepare.outputs.archive }}
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - name: Package deployment assets
+        run: |
+          tar -czf .cache/release/pleey-deployment.tar.gz docker/compose/production.yaml docker/compose/media/nginx.conf docker/compose/traefik/routes.production.yaml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: release
+        with:
+          name: qualified-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |-
+            .cache/release/release-manifest.json
+            .cache/release/compose.images.env
+            .cache/release/helm-images.json
+            .cache/release/pleey-deployment.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: failure()
+        with:
+          name: chart-diagnostics
+          path: .cache/chart-tests/**/diagnostics.log
+          retention-days: 7
+      - name: Remove prepared archive
+        if: always() && steps.prepare.outputs.archive != ''
+        env:
+          ARCHIVE: ${{ steps.prepare.outputs.archive }}
+        run: rm -f -- "$ARCHIVE"

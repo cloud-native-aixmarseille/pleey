@@ -1,6 +1,6 @@
 import { OrganizationPermissionReason } from '@pleey/domain/organization';
-import type { PaginationQuery } from '@pleey/domain/shared/primitives';
-import { decodeActionPermission } from '@pleey/domain/shared/primitives';
+import type { PaginationQuery } from '@pleey/domain/pagination';
+import { decodeActionPermission } from '@pleey/domain/permissions';
 import type { ThemeId, ThemePermissions } from '@pleey/domain/theme';
 import { inject, injectable } from 'inversify';
 import { OrganizationIdentifier } from '../../application/workspace/shared/services/identifiers/organization-identifier';

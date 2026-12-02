@@ -12,11 +12,9 @@ import { ActionRow, ContentStack, ResponsiveGrid, SplitWrapRow } from '../../../
 import { ElevatedPanel, InsetPanel } from '../../../../shared/ui/layout/panels';
 import { Heading, SummaryText, SupportingText } from '../../../../shared/ui/layout/typography';
 import { useWorkspaceDependencies } from '../../../../workspace/shared/contexts/workspace-dependencies-context';
-import {
-  createPlayableItemEditorStateFromItem,
-  type PlayableItemKindConfig,
-} from './playable-content-management-model';
+import { createPlayableItemEditorStateFromItem } from './playable-content-management-model';
 import { editorLayoutStyle, tabsStyle } from './playable-content-management-screen-sections.styles';
+import { type PlayableItemKindConfig } from './playable-content-management-types.js';
 import {
   type PlayableItemEditorValidator,
   type PlayableManagementValidationIssueCode,

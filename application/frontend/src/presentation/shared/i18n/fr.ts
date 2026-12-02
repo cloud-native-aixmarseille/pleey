@@ -8,6 +8,11 @@ export const sharedFr = {
     },
   },
   shared: {
+    bootstrap: {
+      loading: 'Connexion à Pleey...',
+      unavailable: 'Impossible de charger Pleey. Vérifiez votre connexion et réessayez.',
+      retry: 'Réessayer',
+    },
     guide: {
       docs: {
         setting: 'Paramètre',

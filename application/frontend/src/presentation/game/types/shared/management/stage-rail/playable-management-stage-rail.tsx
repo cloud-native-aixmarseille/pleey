@@ -8,7 +8,7 @@ import { ContentStack, SplitWrapRow } from '../../../../../shared/ui/layout/cont
 import { DashedNoticePanel, ElevatedPanel } from '../../../../../shared/ui/layout/panels';
 import { Heading } from '../../../../../shared/ui/layout/typography';
 import { useWorkspaceDependencies } from '../../../../../workspace/shared/contexts/workspace-dependencies-context';
-import type { PlayableItemKindConfig } from '../playable-content-management-model';
+import type { PlayableItemKindConfig } from '../playable-content-management-types.js';
 import type { PlayableManagementDropPreview } from '../playable-management-drag-placement';
 import { PlayableManagementStageRailItem } from './playable-management-stage-rail-item';
 import { listStyle } from './stage-rail-styles';

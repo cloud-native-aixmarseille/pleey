@@ -20,10 +20,12 @@ jobs:
       packages: write
       pull-requests: read
     with:
-      images: '["backend","frontend","backend-ci","frontend-ci"]'
+      images: '["backend-http","backend-migrate","frontend-web","e2e"]'
 
   ci:
     uses: $/.github/workflows/__shared-ci.yml
+    secrets:
+      DHI_TOKEN: ${{ secrets.DHI_TOKEN }}
     permissions:
       actions: read
       attestations: write

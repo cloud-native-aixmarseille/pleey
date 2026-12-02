@@ -1,0 +1,67 @@
+{
+  "name": "@pleey/backend-telemetry",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Pleey backend telemetry",
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "files": [
+    "dist/**",
+    "!dist/**/*.spec.*",
+    "!dist/test-utils/**",
+    "!dist/exports/testing.*",
+    "src/i18n/**"
+  ],
+  "exports": {
+    "./configuration": {
+      "pleey-source": "./src/exports/configuration.ts",
+      "types": "./dist/exports/configuration.d.ts",
+      "default": "./dist/exports/configuration.js"
+    },
+    "./sdk": {
+      "pleey-source": "./src/exports/sdk.ts",
+      "types": "./dist/exports/sdk.d.ts",
+      "default": "./dist/exports/sdk.js"
+    },
+    "./logger": {
+      "pleey-source": "./src/exports/logger.ts",
+      "types": "./dist/exports/logger.d.ts",
+      "default": "./dist/exports/logger.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=junit.xml --coverage.enabled --coverage.reporter=lcov --coverage.reporter=text",
+    "test:watch": "vitest --watch",
+    "lint:guards": "node ../../../../../scripts/lint-backend-package.mjs backend-telemetry",
+    "lint:ci": "pnpm lint:guards && pnpm typecheck && biome ci --config-path biome.json --error-on-warnings .",
+    "lint:fix": "biome check --config-path biome.json --write --error-on-warnings .",
+    "format": "biome format --config-path biome.json --write ."
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.5.1",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.83.1",
+    "@opentelemetry/exporter-logs-otlp-http": "^0.301.2",
+    "@opentelemetry/exporter-metrics-otlp-http": "^0.301.2",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.301.2",
+    "@opentelemetry/resources": "^3.1.1",
+    "@opentelemetry/sdk-logs": "^3.1.1",
+    "@opentelemetry/sdk-metrics": "^3.1.1",
+    "@opentelemetry/sdk-node": "^0.301.2",
+    "@opentelemetry/semantic-conventions": "^1.45.0",
+    "@pleey/backend-configuration": "workspace:*",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "@types/node": "^26.6.6",
+    "@vitest/coverage-v8": "^5.1.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.1"
+  }
+}

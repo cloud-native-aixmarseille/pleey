@@ -47,8 +47,8 @@ describe('screenshot freshness guard', () => {
     const inputs = [
       'application/frontend/src/presentation/example/guide/example.guide.ts',
       'application/frontend/src/i18n/translation-resource-composer.ts',
-      'application/frontend/package-lock.json', 'e2e/package-lock.json',
-      'e2e/tests/usage/guides.spec.ts', 'e2e/usage.config.ts', 'e2e/playwright.config.ts', 'application/backend/prisma/seed.ts',
+      'pnpm-lock.yaml', 'pnpm-workspace.yaml',
+      'e2e/tests/usage/guides.spec.ts', 'e2e/usage.config.ts', 'e2e/playwright.config.ts', 'application/backend/src/runtimes/migrate/prisma/seed.ts',
     ];
     for (const file of inputs) { fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); fs.writeFileSync(path.join(root, file), ''); }
     fs.writeFileSync(path.join(root, inputs[0]!), `export const guide = ${JSON.stringify(guide)};`);

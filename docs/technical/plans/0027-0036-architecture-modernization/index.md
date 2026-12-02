@@ -1,6 +1,6 @@
 # Architecture modernization
 
-The owner validated the final design in all twelve modernization ADRs on 2026-11-30, approved the revised six-phase boundaries in [ADR 0040](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md), and completed all six detailed phase reviews on 2026-12-01. Implementation has not started. The ADRs remain formally Proposed until repository adoption is recorded; owner approval does not mean runtime qualification has passed.
+The owner validated the final design in all twelve modernization ADRs on 2026-11-30, approved the revised six-phase boundaries in [ADR 0040](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md), and completed all six detailed phase reviews on 2026-12-01. Phase 01 is implemented in [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616), with qualification and merge status tracked there. Phases 02-06 have not started. The ADRs remain formally Proposed until repository adoption is recorded; owner approval does not mean runtime qualification has passed.
 
 Each phase below is one complete, mergeable implementation PR. Its file specifies validated design selections, ordered work, source entrypoints, migrations, deployment, deletion and acceptance outcomes. The [phase map](phase-map.md) summarizes dependencies and lasting ownership; the ADRs remain the canonical product and architecture contracts.
 
@@ -19,16 +19,18 @@ Implement in order against the preceding merged release. Phases 02 and 04 have l
 
 ## Phase validation
 
-All listed design selections were reviewed individually and are owner validated. No planned decision remains pending. If implementation reveals a material new choice, explain its concrete code/deployment consequences and obtain the owner's decision before changing the affected architecture. Do not repeatedly ask for approval of technologies already selected in the ADRs.
+The original design selections were reviewed individually and owner validated. On 2026-12-02, the owner reopened backend source/package structure in [ADR 0042](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md). All B01-B18 decisions are now owner validated, including the package/runtime ownership and [B16 Nest injection-decorator allowance](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md#b16-nest-dependency-injection-boundary-validated-2026-12-02). B16 supersedes P02-A's fully framework-free core and mandatory factory-provider target; both backend domain and application classes may retain Nest injection metadata. No structural decision remains pending. The Phase 01 revision is implemented in PR #616; its current qualification and merge status are tracked there. Later-phase ownership is implemented at its scheduled cutover. Other selected technologies remain in force unless explicitly reopened.
 
-| Phase | Pending review IDs | Owner approval                                                             | Implementation evidence |
-| ----- | ------------------ | -------------------------------------------------------------------------- | ----------------------- |
-| 01    | None               | P01-A/N/B/G/I/R validated 2026-11-30; P01-H/V/C/S/L/Q validated 2026-12-01 | Not started             |
-| 02    | None               | P02-A/T/N/D/C/U validated 2026-11-30; P02-B/E/H validated 2026-12-01       | Not started             |
-| 03    | None               | P03-N/S/Q/R validated 2026-12-01                                           | Not started             |
-| 04    | None               | P04-W/A/N/Q/P validated 2026-12-01                                         | Not started             |
-| 05    | None               | P05-M/P/O validated 2026-12-01                                             | Not started             |
-| 06    | None               | P06-I/U/V validated 2026-12-01                                             | Not started             |
+The owner subsequently validated B08 configurable common startup, B09 bootstrap/image packaging and B10's `docker/{images,compose}` layout on 2026-12-02, replacing the dedicated combined executable and superseding flat image-recipe locations. Use `@pleey/backend-bootstrap`, reusable role modules and private backend image recipes under `docker/images/<image>/`, including the `backend-bundle` artifact introduced in Phase 02. Include the frontend image recipe at `docker/images/frontend-web/`, keeping browser source in `application/frontend/`. Compose definitions and their mounted service configuration belong under `docker/compose/`; Helm remains under `charts/`. B07 selects `modules/`, `platform/` and `runtimes/` beneath `application/backend/`, with independent packages at their leaves. B15 assigns adapters and SDKs at their planned cutovers. Preserve one PGlite owner, native lifecycle safety and the selected separate-image requirement.
+
+| Phase | Pending review IDs | Owner approval                                                                              | Implementation evidence                                                                                                                        |
+| ----- | ------------------ | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 01    | None               | Original P01 choices validated; ADR 0042 B01-B04/B06-B11/B14-B18 validated 2026-12-02       | [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616), structural revision implemented, qualification and merge tracked there |
+| 02    | None               | P02-A revised by ADR 0042 B16, validated 2026-12-02; other P02 choices and B07-B15 retained | Not started                                                                                                                                    |
+| 03    | None               | P03-N/S/Q/R validated 2026-12-01; ADR 0042 B05/B15 validated 2026-12-02                     | Not started                                                                                                                                    |
+| 04    | None               | P04-W/A/N/Q/P validated 2026-12-01; ADR 0042 B15/B16 validated 2026-12-02                   | Not started                                                                                                                                    |
+| 05    | None               | P05-M/P/O validated 2026-12-01                                                              | Not started                                                                                                                                    |
+| 06    | None               | P06-I/U/V validated 2026-12-01                                                              | Not started                                                                                                                                    |
 
 Keep the final agreed plan and its validation dates; use Git/ADR history for superseded discussion instead of retaining temporary proposal/evidence files. Any later owner-approved structural change must update the governing ADR and dependent plans before execution.
 
@@ -50,7 +52,7 @@ The [official Nest module audit](../../architecture/adr/0039-separate-management
 
 ### Implement one complete release
 
-- Apply the shared [Clean Architecture and SOLID contracts](../../architecture/adr/0039-separate-management-and-game-runtimes-in-one-workspace.md#clean-architecture-contracts): framework-free business/use-case code, narrow interfaces, substitutable infrastructure adapters and explicit composition. Each backend role has its own workspace package and shares business implementations. Extend the mandatory architecture linter rules whenever a package or allowed dependency edge is introduced; avoid a generic repository, transport, task or workflow framework.
+- Apply the shared [Clean Architecture and SOLID contracts](../../architecture/adr/0039-separate-management-and-game-runtimes-in-one-workspace.md#clean-architecture-contracts): business/use-case code with the B16 Nest injection-metadata allowance, framework-free contracts, narrow interfaces, substitutable infrastructure adapters and explicit composition. Each backend role has its own workspace package and shares business implementations. Extend the mandatory architecture linter rules whenever a package or allowed dependency edge is introduced; avoid a generic repository, transport, task or workflow framework.
 - Implement each replacing behavior once, switch all consumers and remove its old owner in the same PR. Preserve useful pure rules and historical migration provenance. No empty future-role packages, unused adapters, duplicate runtime mirrors or disabled unfinished path may remain.
 - Complete backend, frontend, generated contracts, database migration, configuration, Compose, Helm, images, CI routing and user/operator documentation for the phase's enabled paths. An installation must not need the next phase to repair its dependency graph.
 - Preserve disabled capability behavior and useful minimal deployments. Settings select providers/capabilities through composition; do not introduce named application profiles or provider branches in business/frontend code.
@@ -121,4 +123,4 @@ New leaderboard downloads and detailed party reports are deferred to a dedicated
 
 [PR #610](https://github.com/cloud-native-aixmarseille/pleey/pull/610) remains open at the owner's request, and [issue #596](https://github.com/cloud-native-aixmarseille/pleey/issues/596) remains open until implementation. ADR 0037 governs any overlapping capability implementation.
 
-This documentation change does not alter production behavior, deploy infrastructure or start Phase 01.
+Phase 02 starts only after the Phase 01 implementation is merged and qualified.

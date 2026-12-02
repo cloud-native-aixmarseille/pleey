@@ -2,8 +2,13 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type BrowserContext, type Page, test } from "@playwright/test";
-import type { UiThemeSeed } from "../../../application/frontend/src/presentation/shared/ui/foundation/ui-theme-contract";
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import {
+  createUiThemeCssVariables,
+  createUiThemeTokens,
+  cyberArcadeThemeSeed,
+  solarGridThemeSeed,
+} from "@pleey/frontend-web/testing/theme";
 import { loginViaApi, resolveGraphqlUrl } from "../helpers/auth";
 
 const root = fs.existsSync("/repository/scripts") ? "/repository" : path.resolve(__dirname, "../../..");
@@ -65,9 +70,7 @@ async function graphql(page: Page, token: string, query: string, variables = {})
 
 test("all user guides resolve real routes, localized copy and targets, with accessible tours", async ({ browser }) => {
   test.setTimeout(120_000);
-  const { loadDataModule, readUsageModel, translate } = await import(
-    path.join(root, "scripts/usage-reference-model.mjs")
-  );
+  const { readUsageModel, translate } = await import(path.join(root, "scripts/usage-reference-model.mjs"));
   const { guides, resources } = readUsageModel(root);
   const { usageScreenshotSourceHash, checkUsageScreenshots } = await import(
     path.join(root, "scripts/check-usage-screenshots.mjs")
@@ -77,6 +80,8 @@ test("all user guides resolve real routes, localized copy and targets, with acce
   fs.mkdirSync(assets, { recursive: true });
   for (const locale of ["en", "fr"]) {
     const context = await browser.newContext({
+      baseURL: process.env.BASE_URL,
+      ignoreHTTPSErrors: process.env.E2E_IGNORE_HTTPS_ERRORS === "true",
       viewport: { width: 1280, height: 900 },
       locale,
       reducedMotion: "reduce",
@@ -133,6 +138,8 @@ test("all user guides resolve real routes, localized copy and targets, with acce
       if (guide.id.startsWith("player-")) {
         if (!playerPage) {
           const playerContext = await browser.newContext({
+            baseURL: process.env.BASE_URL,
+            ignoreHTTPSErrors: process.env.E2E_IGNORE_HTTPS_ERRORS === "true",
             viewport: { width: 1280, height: 900 },
             locale,
             reducedMotion: "reduce",
@@ -165,14 +172,14 @@ test("all user guides resolve real routes, localized copy and targets, with acce
       expect(launchBox?.width).toBeLessThanOrEqual(48);
       expect(launchBox?.height).toBeGreaterThanOrEqual(44);
       for (const step of guide.steps) {
-        if (step.anchor === 'authoring-editor') {
-          if (guide.id === 'quiz-authoring')
-            await targetPage.getByText('What is the capital of France?', { exact: true }).first().click();
-          if (guide.id === 'prediction-authoring')
-            await targetPage.getByText('Which team will win the opening match?', { exact: true }).first().click();
+        if (step.anchor === "authoring-editor") {
+          if (guide.id === "quiz-authoring")
+            await targetPage.getByText("What is the capital of France?", { exact: true }).first().click();
+          if (guide.id === "prediction-authoring")
+            await targetPage.getByText("Which team will win the opening match?", { exact: true }).first().click();
         }
-        if (guide.id === 'dashboard-home' && ['workspace', 'create-party', 'launch'].includes(step.anchor))
-          await targetPage.getByText('General Knowledge - Sample').first().click();
+        if (guide.id === "dashboard-home" && ["workspace", "create-party", "launch"].includes(step.anchor))
+          await targetPage.getByText("General Knowledge - Sample").first().click();
         const target = targetPage.locator(`[data-tour="${step.anchor}"]`);
         await expect(target).toHaveCount(1);
         await expect(target).toBeVisible();
@@ -226,15 +233,9 @@ test("all user guides resolve real routes, localized copy and targets, with acce
     }
     if (locale === "en") {
       // Exercise the overlay's token contract without creating or changing saved themes.
-      const foundation = path.join(root, "application/frontend/src/presentation/shared/ui/foundation");
-      const { createUiThemeTokens, createUiThemeCssVariables } = loadDataModule(
-        path.join(foundation, "ui-theme-tokens.ts"),
-      );
-      for (const theme of ["cyber-arcade", "solar-grid"]) {
-        const seed = Object.values(loadDataModule(path.join(foundation, `${theme}-theme.ts`))).find(
-          (value) => value !== null && typeof value === "object" && "colorScales" in value,
-        ) as UiThemeSeed;
-        for (const scheme of ["dark", "light"]) {
+      for (const seed of [cyberArcadeThemeSeed, solarGridThemeSeed]) {
+        const theme = seed.id;
+        for (const scheme of ["dark", "light"] as const) {
           await test.step(`${theme}, ${scheme}, ${scheme === "light" ? "phone" : "desktop"}`, async () => {
             const viewport = { width: scheme === "light" ? 320 : 1280, height: scheme === "light" ? 740 : 900 };
             await page.setViewportSize(viewport);

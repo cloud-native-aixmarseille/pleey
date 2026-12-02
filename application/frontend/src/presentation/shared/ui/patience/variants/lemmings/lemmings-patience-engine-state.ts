@@ -1,4 +1,5 @@
-import { IDLE_VARIANT_REGISTRY, type IdleVariant } from './lemmings-idle-variant-registry';
+import { type IdleVariant } from './idle-variant-config.js';
+import { IDLE_VARIANT_REGISTRY } from './lemmings-idle-variant-registry';
 import type { LemmingSegment } from './lemmings-platform-service';
 
 type LemmingMode = 'walk' | 'fall' | 'idle';

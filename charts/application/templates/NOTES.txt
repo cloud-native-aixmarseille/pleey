@@ -1,10 +1,18 @@
-Pleey has been installed.
+{{- $tests := list -}}
+{{- if and .Values.backend.enabled .Values.backend.roles.http.enabled .Values.backend.tests.enabled -}}
+{{- $tests = append $tests (printf "name=%s-test-backend" (include "pleey.backend.name" .Subcharts.backend)) -}}
+{{- end -}}
+{{- if and (index .Values "frontend-web" "enabled") (index .Values "frontend-web" "tests" "enabled") -}}
+{{- $tests = append $tests (printf "name=%s-test-frontend" (include "pleey.frontend.name" (index .Subcharts "frontend-web"))) -}}
+{{- end -}}
+Provision the referenced Secrets and shared prerequisites before installation.
+The migration Job must complete before the HTTP workload becomes ready.
+{{ if $tests }}
+Run the Pleey workload tests after readiness:
+helm test {{ .Release.Name }} --namespace {{ .Release.Namespace }} --filter '{{ join "," $tests }}'
 
-Frontend service: {{ include "pleey.frontend.fullname" . }}.{{ include "pleey.namespace" . }}.svc.cluster.local
-Backend service: {{ include "pleey.backend.fullname" . }}.{{ include "pleey.namespace" . }}.svc.cluster.local
-{{- if eq (include "pleey.root.backendDatabaseProvider" .) "cloudnativepg" }}
-PostgreSQL cluster: {{ include "pleey.database.fullname" . }}
-{{- end }}
-{{- if and (eq (include "pleey.backend.valkeyEnabled" .) "true") (eq (include "pleey.backend.valkeyProvider" .) "builtin") }}
-Valkey service: {{ include "pleey.valkey.fullname" . }}.{{ include "pleey.namespace" . }}.svc.cluster.local
-{{- end }}
+Upstream dependency hooks are not part of this test selection. Some upstream
+hooks require root and are incompatible with restricted namespaces.
+{{ end }}
+Installation, Secret rotation, maintenance and retained-data recovery:
+https://github.com/cloud-native-aixmarseille/pleey/blob/main/docs/technical/deployment/index.md

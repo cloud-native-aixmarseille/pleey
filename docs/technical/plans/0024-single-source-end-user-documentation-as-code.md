@@ -44,7 +44,7 @@ the whole path before the rollout phase extends it. The phases are implemented t
 
 ## P3: Generated facts from code
 
-- [x] Enumerate the first facts to generate instead of hand-writing: party and game settings ranges and defaults (from the domain settings definitions under `application/backend/src/domain/game/party/**`), resource-scoped permissions ([ADR 0014](../architecture/adr/0014-unify-resource-scoped-permissions.md)), error codes (the domain error enums validated by `check-domain-errors.mjs`), and game types (`application/backend/src/domain/game/types/{quiz,prediction}`). Done when the source of each fact is identified here.
+- [x] Enumerate the first facts to generate instead of hand-writing: party and game settings ranges and defaults (from the domain settings definitions under `application/domain/src/party/index.ts`), resource-scoped permissions ([ADR 0014](../architecture/adr/0014-unify-resource-scoped-permissions.md)), error codes (the domain error enums validated by `check-domain-errors.mjs`), and game types (`application/backend/src/domain/game/types/{quiz,prediction}`). Done when the source of each fact is identified here.
 - [x] Add a generator `scripts/generate-usage-reference.mjs` (shared) with a frontend/backend wrapper that emits Markdown fragments into `docs/usage/generated/`. Done when running it produces the settings, permissions, error-code, and game-type fragments.
 - [x] Include the generated fragments in `docs/usage/dashboard.md` (and future pages) by reference rather than copy. Done when the settings table in the pilot page is generated output, not hand-typed values.
 

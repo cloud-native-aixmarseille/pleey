@@ -5,7 +5,7 @@ import { PartyIdentifier } from '../../../../application/game/party/shared/servi
 import { PartyManagementErrorCode } from '../../../../domains/game/party/shared/errors/party-management-error-code';
 import type { MediaAccessGrant } from '../../../../domains/media/ports/media-access.port';
 import { createDomainError } from '../../../../domains/shared/errors/domain-error';
-import { SOCKET_URL } from '../../../config/api';
+import { API_URL } from '../../../config/api';
 import type {
   ObservePartyPayload,
   PartyJoinMessage,
@@ -213,7 +213,7 @@ export class SocketIoPartyRealtimeTransport {
       return this.socket;
     }
 
-    const socket = io(SOCKET_URL, {
+    const socket = io(API_URL, {
       autoConnect: false,
       auth: this.buildAuthPayload(),
     });

@@ -10,4 +10,4 @@ initializeI18n({
   translationResourceComposer: new TranslationResourceComposer(),
 });
 
-new AppRenderer().render();
+void new AppRenderer().render();

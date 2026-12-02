@@ -1,0 +1,37 @@
+---
+packages:
+  - application/backend/src/modules/*
+  - application/backend/src/platform/*
+  - application/backend/src/runtimes/*
+  - docker/images/backend-*
+  - application/frontend
+  - application/domain
+  - e2e
+  - .github/actions/determine-pr-checks
+
+storeDir: .cache/pnpm-store
+
+overrides:
+  # Security fixes for transitive packages pinned by current framework tooling.
+  "minimatch@>=11.0.0 <11.0.7": 11.0.10
+  "ws@>=8.0.0 <8.23.0": 8.23.1
+  deepmerge-ts: 8.0.2
+  effect: 3.22.1
+  mysql2: 3.24.4
+  "@graphql-tools/utils": 12.0.2
+  nestjs-i18n>chokidar: 5.0.0
+
+allowBuilds:
+  "@apollo/protobufjs": true
+  "@prisma/engines": true
+  "@scarf/scarf": false
+  prisma: true
+  protobufjs: true
+  esbuild: true
+  sharp: true
+  "@nestjs/core": false
+  "@apollo/client": false
+  skills: false
+
+engineStrict: true
+strictPeerDependencies: true

@@ -15,7 +15,7 @@ export function checkModuleExports(project) {
     const relativePath = toProjectRelative(project, filePath);
     const isPort = /\/ports\//.test(relativePath);
     const isBackendService =
-      project.name === "backend" && /^src\/(?:domain|application)\/.*\/services\//.test(relativePath);
+      (project.kind ?? project.name) === "backend" && /^src\/(?:domain|application)\/.*\/services\//.test(relativePath);
     if (!isPort && !isBackendService) continue;
     const source = ts.createSourceFile(filePath, fs.readFileSync(filePath, "utf8"), ts.ScriptTarget.Latest, true);
     const imports = new Set();

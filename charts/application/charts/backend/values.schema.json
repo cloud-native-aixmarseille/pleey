@@ -1,506 +1,728 @@
 {
-  "$schema": "https://json-schema.org/draft-07/schema#",
   "type": "object",
-  "required": ["passwordRecovery", "smtp", "captcha", "config", "auth", "service", "media"],
+  "additionalProperties": false,
   "properties": {
-    "passwordRecovery": {
-      "type": "object",
-      "required": ["frontendUrl", "requireHttps", "tokenLifetimeMinutes", "smtp"],
-      "properties": {
-        "frontendUrl": {
-          "type": "string",
-          "description": "Required trusted frontend origin; HTTPS is controlled by requireHttps.",
-          "pattern": "^https?://[^/?#@\\s]+/?$"
-        },
-        "tokenLifetimeMinutes": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "smtp": {
-          "type": "object",
-          "required": ["host", "port", "secure", "requireTls", "from", "existingSecret"],
-          "properties": {
-            "host": {
-              "type": "string"
-            },
-            "port": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 65535
-            },
-            "secure": {
-              "type": "boolean"
-            },
-            "from": {
-              "type": "string",
-              "pattern": "\\S"
-            },
-            "existingSecret": {
-              "type": "object",
-              "required": ["name", "userKey", "passwordKey"],
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "userKey": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "passwordKey": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              }
-            },
-            "requireTls": {
-              "type": "boolean"
-            }
-          }
-        },
-        "requireHttps": {
-          "type": "boolean"
-        }
-      },
-      "if": {
+    "enabled": {
+      "type": "boolean"
+    },
+    "nameOverride": {
+      "type": "string",
+      "maxLength": 253,
+      "pattern": "^([a-z0-9]([a-z0-9-]*[a-z0-9])?)?$"
+    },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
         "properties": {
-          "requireHttps": {
-            "const": true
+          "name": {
+            "type": "string",
+            "minLength": 1
           }
-        }
-      },
-      "then": {
-        "properties": {
-          "frontendUrl": {
-            "pattern": "^https://"
-          }
-        }
+        },
+        "required": [
+          "name"
+        ]
       }
     },
-    "smtp": {
-      "type": "object",
-      "required": ["enabled", "tls", "certs", "service", "config", "pod"],
-      "properties": {
-        "enabled": {
-          "type": "boolean"
-        },
-        "tls": {
-          "type": "object",
-          "required": ["existingSecret", "validityDays"],
-          "properties": {
-            "existingSecret": {
-              "type": "string"
-            },
-            "validityDays": {
-              "type": "integer",
-              "minimum": 1
-            }
-          }
-        },
-        "certs": {
-          "type": "object",
-          "required": ["create", "existingSecret"],
-          "properties": {
-            "create": {
-              "const": false
-            },
-            "existingSecret": {
-              "const": "{{ default (printf \"%s-tls\" (include \"mail.fullname\" .)) .Values.tls.existingSecret }}"
-            }
-          }
-        },
-        "service": {
-          "type": "object",
-          "required": ["type", "port"],
-          "properties": {
-            "type": {
-              "const": "ClusterIP"
-            },
-            "port": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 65535
-            }
-          }
-        },
-        "config": {
-          "type": "object",
-          "required": ["general", "postfix"],
-          "properties": {
-            "general": {
-              "type": "object",
-              "properties": {
-                "ALLOWED_SENDER_DOMAINS": {
-                  "type": "string"
-                }
-              }
-            },
-            "postfix": {
-              "type": "object",
-              "required": ["smtpd_tls_security_level"],
-              "properties": {
-                "smtpd_tls_security_level": {
-                  "const": "encrypt"
-                }
-              }
-            }
-          }
-        },
-        "pod": {
-          "type": "object",
-          "required": ["labels"],
-          "properties": {
-            "labels": {
-              "type": "object",
-              "required": ["app.kubernetes.io/component"],
-              "properties": {
-                "app.kubernetes.io/component": {
-                  "const": "smtp"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "captcha": {
-      "type": "object",
-      "required": ["existingSecret"],
-      "properties": {
-        "existingSecret": {
-          "type": "object",
-          "required": ["name", "key"],
-          "properties": {
-            "name": {
-              "type": "string"
-            },
-            "key": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "if": {
-            "properties": {
-              "name": {
-                "const": ""
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "key": {
-                "const": "CAP_SECRET"
-              }
-            }
-          }
-        }
-      }
+    "global": {
+      "type": "object"
     },
     "config": {
       "type": "object",
-      "required": ["nodeEnv", "corsOrigin", "appVersion", "apiBaseUrl", "trustedProxyCidrs", "otelExporterOtlpEndpoint", "otelExporterOtlpHeaders", "otelConsoleDiagnosticsEnabled", "otelConsoleExportersEnabled", "otelConsoleLogsEnabled", "graphiqlEnabled", "graphqlIntrospectionEnabled", "graphqlSchemaOutputPath", "i18nWatchEnabled", "partySessionRecoveryWindowMs", "playableContentImportMaxFileSizeBytes"],
+      "additionalProperties": false,
       "properties": {
-        "nodeEnv": {
-          "type": "string",
-          "pattern": "\\S"
-        },
-        "corsOrigin": {
-          "type": "string",
-          "pattern": "\\S"
-        },
-        "appVersion": {
-          "type": "string"
-        },
-        "apiBaseUrl": {
-          "type": "string"
-        },
-        "trustedProxyCidrs": {
-          "type": "string"
-        },
-        "otelExporterOtlpEndpoint": {
-          "type": "string"
-        },
-        "otelExporterOtlpHeaders": {
-          "type": "string"
-        },
-        "otelConsoleDiagnosticsEnabled": {
-          "type": "boolean"
-        },
-        "otelConsoleExportersEnabled": {
-          "type": "boolean"
-        },
-        "otelConsoleLogsEnabled": {
-          "type": "boolean"
-        },
-        "graphiqlEnabled": {
-          "type": "boolean"
-        },
-        "graphqlIntrospectionEnabled": {
-          "type": "boolean"
-        },
-        "graphqlSchemaOutputPath": {
-          "type": "string"
-        },
-        "i18nWatchEnabled": {
-          "type": "boolean"
-        },
-        "partySessionRecoveryWindowMs": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "playableContentImportMaxFileSizeBytes": {
-          "type": "integer",
-          "minimum": 1
-        }
-      }
-    },
-    "auth": {
-      "type": "object",
-      "required": ["jwtSecret", "accessTokenLifetimeSeconds", "refreshTokenLifetimeSeconds", "existingSecret"],
-      "properties": {
-        "jwtSecret": {
-          "type": "string"
-        },
-        "accessTokenLifetimeSeconds": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "refreshTokenLifetimeSeconds": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "existingSecret": {
+        "environment": {
           "type": "object",
-          "required": ["name", "jwtSecretKey"],
+          "additionalProperties": false,
           "properties": {
-            "name": {
+            "NODE_ENV": {
               "type": "string"
             },
-            "jwtSecretKey": {
-              "type": "string",
-              "minLength": 1
-            }
-          }
-        }
-      }
-    },
-    "service": {
-      "type": "object",
-      "required": ["targetPort"],
-      "properties": {
-        "targetPort": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 65535
-        }
-      }
-    },
-    "media": {
-      "type": "object",
-      "required": ["endpoint", "region", "bucket", "publicBaseUrl", "accessTtlSeconds", "requireHttps", "forcePathStyle", "accessKeyId", "secretAccessKey", "existingSecret", "processing"],
-      "properties": {
-        "endpoint": {
-          "type": "string",
-          "pattern": "^https?://[^/?#@\\s]+(?:/[^?#\\s]*)?$"
-        },
-        "region": {
-          "type": "string",
-          "minLength": 1
-        },
-        "bucket": {
-          "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$"
-        },
-        "accessTtlSeconds": {
-          "type": "integer",
-          "minimum": 60,
-          "maximum": 900
-        },
-        "publicBaseUrl": {
-          "type": "string",
-          "pattern": "^https?://[^/?#@\\s]+(?:/[^?#\\s]*)?$"
-        },
-        "requireHttps": {
-          "type": "boolean"
-        },
-        "forcePathStyle": {
-          "type": "boolean"
-        },
-        "accessKeyId": {
-          "type": "string"
-        },
-        "secretAccessKey": {
-          "type": "string"
-        },
-        "existingSecret": {
-          "type": "object",
-          "required": ["name", "accessKeyIdKey", "secretAccessKeyKey"],
-          "properties": {
-            "name": {
+            "JWT_ACCESS_EXPIRES_IN_SECONDS": {
               "type": "string"
             },
-            "accessKeyIdKey": {
-              "type": "string",
-              "minLength": 1
+            "JWT_REFRESH_EXPIRES_IN_SECONDS": {
+              "type": "string"
             },
-            "secretAccessKeyKey": {
+            "MEDIA_STORAGE_ENDPOINT": {
+              "type": "string"
+            },
+            "MEDIA_STORAGE_REGION": {
+              "type": "string"
+            },
+            "MEDIA_STORAGE_BUCKET": {
+              "type": "string"
+            },
+            "MEDIA_STORAGE_FORCE_PATH_STYLE": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "MEDIA_PUBLIC_BASE_URL": {
+              "type": "string"
+            },
+            "MEDIA_REQUIRE_HTTPS": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "MEDIA_ACCESS_TTL_SECONDS": {
+              "type": "string"
+            },
+            "MEDIA_PROCESSING_TIMEOUT_MS": {
+              "type": "string"
+            },
+            "MEDIA_PROCESSING_CONCURRENCY": {
+              "type": "string"
+            },
+            "MEDIA_PROCESSING_MEMORY_LIMIT_MB": {
+              "type": "string"
+            },
+            "FRONTEND_URL": {
+              "type": "string"
+            },
+            "FRONTEND_REQUIRE_HTTPS": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "SMTP_HOST": {
+              "type": "string"
+            },
+            "SMTP_PORT": {
+              "type": "string"
+            },
+            "SMTP_FROM": {
+              "type": "string"
+            },
+            "SMTP_SECURE": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "SMTP_REQUIRE_TLS": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "PASSWORD_RESET_TOKEN_LIFETIME_MINUTES": {
+              "type": "string"
+            },
+            "CORS_ORIGIN": {
+              "type": "string"
+            },
+            "TRUSTED_PROXY_CIDRS": {
+              "type": "string"
+            },
+            "PORT": {
+              "type": "string"
+            },
+            "PARTY_SESSION_RECOVERY_WINDOW_MS": {
+              "type": "string"
+            },
+            "PLAYABLE_CONTENT_IMPORT_MAX_FILE_SIZE_BYTES": {
+              "type": "string"
+            },
+            "GRAPHQL_GRAPHIQL_ENABLED": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "GRAPHQL_INTROSPECTION_ENABLED": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "OTEL_CONSOLE_DIAGNOSTICS_ENABLED": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "OTEL_CONSOLE_EXPORTERS_ENABLED": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "OTEL_CONSOLE_LOGS_ENABLED": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "FEEDBACK_URL": {
+              "type": "string"
+            },
+            "OTEL_EXPORTER_OTLP_ENDPOINT": {
+              "type": "string"
+            },
+            "API_BASE_URL": {
+              "type": "string"
+            },
+            "I18N_WATCH_ENABLED": {
               "type": "string",
-              "minLength": 1
+              "enum": [
+                "false"
+              ]
             }
-          }
+          },
+          "required": [
+            "NODE_ENV",
+            "JWT_ACCESS_EXPIRES_IN_SECONDS",
+            "JWT_REFRESH_EXPIRES_IN_SECONDS",
+            "MEDIA_STORAGE_ENDPOINT",
+            "MEDIA_STORAGE_REGION",
+            "MEDIA_STORAGE_BUCKET",
+            "MEDIA_STORAGE_FORCE_PATH_STYLE",
+            "MEDIA_PUBLIC_BASE_URL",
+            "MEDIA_REQUIRE_HTTPS",
+            "MEDIA_ACCESS_TTL_SECONDS",
+            "MEDIA_PROCESSING_TIMEOUT_MS",
+            "MEDIA_PROCESSING_CONCURRENCY",
+            "MEDIA_PROCESSING_MEMORY_LIMIT_MB",
+            "FRONTEND_URL",
+            "FRONTEND_REQUIRE_HTTPS",
+            "SMTP_HOST",
+            "SMTP_PORT",
+            "SMTP_FROM",
+            "SMTP_SECURE",
+            "SMTP_REQUIRE_TLS",
+            "PASSWORD_RESET_TOKEN_LIFETIME_MINUTES",
+            "CORS_ORIGIN",
+            "TRUSTED_PROXY_CIDRS",
+            "PORT",
+            "PARTY_SESSION_RECOVERY_WINDOW_MS",
+            "PLAYABLE_CONTENT_IMPORT_MAX_FILE_SIZE_BYTES",
+            "GRAPHQL_GRAPHIQL_ENABLED",
+            "GRAPHQL_INTROSPECTION_ENABLED",
+            "OTEL_CONSOLE_DIAGNOSTICS_ENABLED",
+            "OTEL_CONSOLE_EXPORTERS_ENABLED",
+            "OTEL_CONSOLE_LOGS_ENABLED"
+          ]
         },
-        "processing": {
+        "secrets": {
           "type": "object",
-          "required": ["timeoutMs", "concurrency", "memoryLimitMb"],
+          "additionalProperties": false,
           "properties": {
-            "timeoutMs": {
-              "type": "integer",
-              "minimum": 1000,
-              "maximum": 300000
+            "DATABASE_URL": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
             },
-            "concurrency": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 8
+            "JWT_SECRET": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
             },
-            "memoryLimitMb": {
-              "type": "integer",
-              "minimum": 256,
-              "maximum": 4096
+            "JWT_REFRESH_SECRET": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            },
+            "CAP_SECRET": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            },
+            "VALKEY_URL": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            },
+            "MEDIA_STORAGE_ACCESS_KEY_ID": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            },
+            "MEDIA_STORAGE_SECRET_ACCESS_KEY": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            },
+            "SMTP_USER": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            },
+            "SMTP_PASSWORD": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            },
+            "OTEL_EXPORTER_OTLP_HEADERS": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
             }
-          }
+          },
+          "required": [
+            "DATABASE_URL",
+            "JWT_SECRET",
+            "JWT_REFRESH_SECRET",
+            "CAP_SECRET",
+            "VALKEY_URL",
+            "MEDIA_STORAGE_ACCESS_KEY_ID",
+            "MEDIA_STORAGE_SECRET_ACCESS_KEY"
+          ]
+        },
+        "secretRevision": {
+          "type": "string"
+        },
+        "caBundleSecret": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            }
+          ]
         }
       },
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "requireHttps": {
-                "const": true
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "endpoint": {
-                "pattern": "^https://"
-              },
-              "publicBaseUrl": {
-                "pattern": "^https://"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "existingSecret": {
-                "properties": {
-                  "name": {
-                    "const": ""
-                  }
-                }
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "accessKeyId": {
-                "type": "string",
-                "minLength": 1
-              },
-              "secretAccessKey": {
-                "type": "string",
-                "minLength": 1
-              }
-            }
-          }
-        }
+      "required": [
+        "environment",
+        "secrets",
+        "secretRevision"
       ]
     },
-    "waitForDatabase": {
+    "roles": {
       "type": "object",
-      "required": [
-        "enabled",
-        "timeoutSeconds",
-        "resources"
-      ],
+      "additionalProperties": false,
       "properties": {
-        "enabled": {
-          "type": "boolean"
-        },
-        "timeoutSeconds": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 3600
-        },
-        "resources": {
-          "type": "object"
-        }
-      },
-      "additionalProperties": false
-    }
-  },
-  "allOf": [
-    {
-      "if": {
-        "properties": {
-          "smtp": {
-            "properties": {
-              "enabled": {
-                "const": true
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "smtp": {
-            "properties": {
-              "config": {
-                "properties": {
-                  "general": {
-                    "required": ["ALLOWED_SENDER_DOMAINS"],
-                    "properties": {
-                      "ALLOWED_SENDER_DOMAINS": {
-                        "pattern": "\\S"
-                      }
+        "http": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "image": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tag": {
+                  "type": "string"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^(sha256:[a-f0-9]{64})?$"
+                },
+                "pullPolicy": {
+                  "enum": [
+                    "IfNotPresent",
+                    "Always",
+                    "Never"
+                  ]
+                }
+              },
+              "required": [
+                "repository",
+                "tag",
+                "digest",
+                "pullPolicy"
+              ],
+              "anyOf": [
+                {
+                  "properties": {
+                    "tag": {
+                      "minLength": 1
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "digest": {
+                      "minLength": 1
                     }
                   }
                 }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "smtp": {
-            "properties": {
-              "enabled": {
-                "const": false
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "passwordRecovery": {
-            "properties": {
-              "smtp": {
-                "properties": {
-                  "host": {
-                    "pattern": "\\S"
+              ]
+            },
+            "replicas": {
+              "const": 1
+            },
+            "resources": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requests": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "limits": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
                   }
                 }
+              },
+              "required": [
+                "requests",
+                "limits"
+              ]
+            },
+            "podAnnotations": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
               }
+            },
+            "nodeSelector": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "tolerations": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "affinity": {
+              "type": "object"
+            },
+            "topologySpreadConstraints": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "terminationGracePeriodSeconds": {
+              "type": "integer",
+              "minimum": 15,
+              "maximum": 300
             }
-          }
+          },
+          "required": [
+            "enabled",
+            "image",
+            "replicas",
+            "resources",
+            "podAnnotations",
+            "nodeSelector",
+            "tolerations",
+            "affinity",
+            "topologySpreadConstraints",
+            "terminationGracePeriodSeconds"
+          ]
+        },
+        "migrate": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "image": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tag": {
+                  "type": "string"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^(sha256:[a-f0-9]{64})?$"
+                },
+                "pullPolicy": {
+                  "enum": [
+                    "IfNotPresent",
+                    "Always",
+                    "Never"
+                  ]
+                }
+              },
+              "required": [
+                "repository",
+                "tag",
+                "digest",
+                "pullPolicy"
+              ],
+              "anyOf": [
+                {
+                  "properties": {
+                    "tag": {
+                      "minLength": 1
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "digest": {
+                      "minLength": 1
+                    }
+                  }
+                }
+              ]
+            },
+            "resources": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requests": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "limits": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "requests",
+                "limits"
+              ]
+            },
+            "podAnnotations": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "nodeSelector": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "tolerations": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "affinity": {
+              "type": "object"
+            },
+            "backoffLimit": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "activeDeadlineSeconds": {
+              "type": "integer",
+              "minimum": 150,
+              "maximum": 1800
+            }
+          },
+          "required": [
+            "enabled",
+            "image",
+            "resources",
+            "podAnnotations",
+            "nodeSelector",
+            "tolerations",
+            "affinity",
+            "backoffLimit",
+            "activeDeadlineSeconds"
+          ]
         }
-      }
+      },
+      "required": [
+        "http",
+        "migrate"
+      ]
+    },
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled"
+      ]
     }
-  ]
+  },
+  "required": [
+    "enabled",
+    "nameOverride",
+    "imagePullSecrets",
+    "config",
+    "roles",
+    "tests"
+  ],
+  "$schema": "https://json-schema.org/draft-07/schema#"
 }

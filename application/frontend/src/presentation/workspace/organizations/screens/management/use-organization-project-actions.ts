@@ -2,10 +2,8 @@ import type { PartySettings } from '@pleey/domain/party';
 import type { ThemeId } from '@pleey/domain/theme';
 import { type RefObject, useEffect, useState } from 'react';
 import type { Project, ProjectId } from '../../../../../domains/project/entities/project';
-import {
-  ProjectCreateFailedError,
-  ProjectUpdateFailedError,
-} from '../../../../../domains/project/errors/project-error-code';
+import { ProjectCreateFailedError } from '../../../../../domains/project/errors/project-create-failed-error.js';
+import { ProjectUpdateFailedError } from '../../../../../domains/project/errors/project-update-failed-error.js';
 import type {
   CreateProjectCommand,
   DeleteProjectCommand,

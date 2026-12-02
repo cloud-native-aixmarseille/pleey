@@ -2,6 +2,9 @@
 exit-code: 1
 exit-on-eol: 2
 ignorefile: .github/linters/.trivyignore.yaml
+misconfiguration:
+  helm:
+    kube-version: "1.37.3"
 db:
   repository:
     - ghcr.io/aquasecurity/trivy-db:2
@@ -15,13 +18,8 @@ scan:
     - vuln
     - misconfig
     - secret
-  skip-files:
-    # Vendored backend subchart tarballs are third-party dependencies.
-    - charts/application/charts/backend/charts/*.tgz
   skip-dirs:
     - .cache
     - .cache/**
     - charts/dist
     - charts/dist/**
-    - charts/application/charts/backend/charts
-    - charts/application/charts/backend/charts/**

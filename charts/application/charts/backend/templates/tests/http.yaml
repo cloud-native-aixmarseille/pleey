@@ -1,0 +1,35 @@
+{{- if and .Values.tests.enabled .Values.roles.http.enabled }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "pleey.backend.name" . }}-test-backend
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    app.kubernetes.io/name: pleey-test
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    {{- include "pleey.backend.security" . | nindent 4 }}
+  containers:
+    - name: http
+      image: {{ include "pleey.backend.image" .Values.roles.http.image | quote }}
+      command:
+        - node
+        - -e
+        - >-
+          fetch('http://{{ include "pleey.backend.name" . }}-backend-http:3001/api/runtime-config',
+          {signal:AbortSignal.timeout(10000)}).then(async r=>{
+          if(!r.ok||r.headers.get('cache-control')!=='no-store')throw Error('response');
+          const b=await r.json();if(b.contractVersion!==1||typeof b.appVersion!=='string'||
+          Object.keys(b).sort().join(',')!=='appVersion,contractVersion,feedbackUrl')throw Error('contract');
+          }).catch(()=>process.exit(1))
+      securityContext:
+        {{- include "pleey.backend.containerSecurity" . | nindent 8 }}
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {cpu: 100m, memory: 64Mi}
+{{- end }}

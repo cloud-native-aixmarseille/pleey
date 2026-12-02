@@ -2,43 +2,26 @@
 
 ## Runtime Configuration
 
-Runtime configuration has no fallback values and does not select behavior from `NODE_ENV`; see the [configuration decision in ADR 0009](../../architecture/adr/0009-harden-identity-recovery-and-sessions.md#explicit-runtime-configuration). Missing required settings fail startup. Supply values through [Compose](../../../../compose.yaml), the [backend chart](../../../../charts/application/charts/backend/README.md), or an explicitly loaded environment based on [`.env.example`](../../../../application/backend/.env.example). Updating an existing deployment requires supplying the settings that previously relied on application defaults.
+Runtime configuration has no fallback values and does not select behavior from `NODE_ENV`; see the [configuration decision in ADR 0009](../../architecture/adr/0009-harden-identity-recovery-and-sessions.md#explicit-runtime-configuration). Missing required settings fail startup. Supply values through [Compose](../../../../docker/compose/development.yaml), the [backend chart](../../../../charts/application/charts/backend/README.md), or an explicitly loaded environment based on [`.env.example`](../../../../application/backend/.env.example). Updating an existing deployment requires supplying the settings that previously relied on application defaults.
 
 Required settings cover the application version and environment name, server port and CORS origins, both JWT signing secrets and lifetimes, database and Valkey URLs, CAPTCHA signing secret, recovery settings below, `PARTY_SESSION_RECOVERY_WINDOW_MS`, and `PLAYABLE_CONTENT_IMPORT_MAX_FILE_SIZE_BYTES`. Set `TRUSTED_PROXY_CIDRS` explicitly, using an empty value when there are no trusted proxies.
 
 Set each behavior flag to `true` or `false`: `GRAPHQL_GRAPHIQL_ENABLED`, `GRAPHQL_INTROSPECTION_ENABLED`, `I18N_WATCH_ENABLED`, `OTEL_CONSOLE_DIAGNOSTICS_ENABLED`, `OTEL_CONSOLE_EXPORTERS_ENABLED`, and `OTEL_CONSOLE_LOGS_ENABLED`. The optional `GRAPHQL_SCHEMA_OUTPUT_PATH` enables writing the generated schema to a file; omitting it keeps the schema in memory. Translation assets resolve relative to the application module in source and compiled builds.
 
-`API_BASE_URL`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`, and paired SMTP credentials are genuinely optional. Secrets support the existing `NAME_FILE` convention. `JWT_REFRESH_SECRET` must be supplied explicitly; the chart explicitly mounts its JWT key for both signing settings to preserve existing installations.
+`API_BASE_URL`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`, and paired SMTP credentials are genuinely optional. Secrets support the existing `NAME_FILE` convention. `JWT_REFRESH_SECRET` must be supplied explicitly, independently of the access-token signing key.
 
 ## Database Readiness
 
-The backend Deployment and migration Job require the configured database secret
-and key before Kubernetes starts their containers, including when CloudNativePG
-creates the secret. Missing secrets or keys leave the pod waiting at volume setup;
-inspect its events to diagnose that prerequisite.
+HTTP startup validates the exact committed migration names and checksums from
+its packaged release before creating Nest. The dedicated migration role waits
+for an authenticated database connection, then runs the native Prisma command.
+Both checks are bounded to 120 seconds, use one connection and at most five
+seconds per attempt, and log sanitized diagnostics. Kubernetes Secret mounting
+is an earlier prerequisite with its own Pod events.
 
-Both workloads use the backend image for their database init container. It reads
-the mounted secret file, then runs an authenticated
-`SELECT 1` through the production Prisma adapter without starting Nest. The complete
-URI is preserved, including external database and TLS settings.
-Custom database certificate mounts and environment settings supplied through
-`extraVolumes`, `extraVolumeMounts`, `extraEnv` and `extraEnvFrom` are also available
-to both readiness checks and the migration container.
-
-`backend.waitForDatabase.timeoutSeconds` starts when the init command runs and bounds
-its file reads, connection, query and cleanup waiting. It does not bound Kubernetes'
-wait to mount the secret; Helm's installation timeout still applies to that wait.
-Connection and query attempts use at most five seconds and one connection;
-failed attempts disconnect before retrying. Logs contain attempt counts, elapsed
-time and sanitized codes. Credentials and connection URLs are never logged.
-`backend.waitForDatabase.enabled: false` omits both init containers. Resource limits
-remain configurable under `backend.waitForDatabase.resources`; the default memory
-limit is 128 MiB.
-
-Migration commands and retries still apply after readiness succeeds. A readiness
-failure does not authorize skipping migrations or increasing the Helm timeout.
-See the [chart values](../../../../charts/application/charts/backend/values.yaml) and
-[ADR 0023](../../architecture/adr/0023-optimize-ci-execution-and-caching.md).
+Configure the database URI under `backend.config.secrets.DATABASE_URL` and any
+private CA through `backend.config.caBundleSecret`. The migration Job and HTTP
+role share those references. See [deployment and recovery](../../deployment/index.md).
 
 ## Identity Recovery and Deployment
 
@@ -54,88 +37,18 @@ Recovery requires the following values in every environment:
 - `SMTP_USER` and `SMTP_PASSWORD` together when authentication is required. `SMTP_PASSWORD_FILE` is also supported through the existing environment reader.
 - `PASSWORD_RESET_TOKEN_LIFETIME_MINUTES`: a required positive integer. Compose and Helm supply `30`.
 
-Configure recovery through the [backend chart](../../../../charts/application/charts/backend/README.md) under `backend.passwordRecovery`. The chart enables `passwordRecovery.requireHttps` and external SMTP `passwordRecovery.smtp.requireTls`; its bundled relay always requires STARTTLS. [ADR 0009](../../architecture/adr/0009-harden-identity-recovery-and-sessions.md) also specifies the bundled relay and external SMTP opt-out.
-
-### Bundled SMTP Relay
-
-The chart enables the upstream Postfix relay under `backend.smtp` by default. It provides a ClusterIP submission service, STARTTLS, and a persistent outgoing queue. Configure the public origin, sender mailbox, and permitted sender domains:
-
-```yaml
-backend:
-  passwordRecovery:
-    frontendUrl: https://play.example.com
-    smtp:
-      from: Pleey <noreply@example.com>
-  smtp:
-    config:
-      general:
-        ALLOWED_SENDER_DOMAINS: example.com
-```
-
-The backend automatically uses this service on port `587` with STARTTLS and trusts its chart-managed CA through `NODE_EXTRA_CA_CERTS`. A NetworkPolicy restricts SMTP ingress to backend pods in the release. The relay keeps its queue on a `1Gi` persistent volume by default; configure `backend.smtp.persistence` for your storage class and capacity. Postfix requires a root master process and runs workers with separate privileges, so namespaces that enforce non-root containers need an external SMTP service instead.
-
-Without an upstream relay, Postfix attempts direct delivery to recipients' mail servers. This requires outbound port `25`, an appropriate public sending IP, and sender DNS such as SPF, DKIM, and reverse DNS. Installing the chart does not provision these prerequisites or guarantee mailbox acceptance. Consult the [upstream delivery guidance](https://github.com/bokysan/docker-postfix/tree/v5.1.0#sending-messages-directly).
-
-To send through an existing provider while retaining the local queue, add its relay settings. Keep the provider's `RELAYHOST_USERNAME` and `RELAYHOST_PASSWORD` in an existing Secret in the release namespace:
-
-```yaml
-backend:
-  smtp:
-    existingSecret: pleey-upstream-smtp-credentials
-    config:
-      general:
-        ALLOWED_SENDER_DOMAINS: example.com
-        RELAYHOST: "[smtp.provider.example]:587"
-      postfix:
-        smtp_tls_security_level: verify
-```
-
-The upstream chart exposes that Secret to Postfix as environment variables. Omit `existingSecret` when the provider authorizes delivery without credentials. These are relay-to-provider credentials; `passwordRecovery.smtp.existingSecret` belongs to the external SMTP mode below. See the [upstream configuration reference](https://github.com/bokysan/docker-postfix/tree/v5.1.0#configuration-options) for additional delivery and DKIM settings.
-
-### SMTP Certificates and Rotation
-
-The chart creates a CA and server certificate in `<smtp-service-name>-tls`, reusing that Secret across upgrades. Its default certificate lifetime is `365` days, configurable with `backend.smtp.tls.validityDays` when generating a new Secret. Helm does not renew existing certificates automatically. Monitor expiry and renew before the certificate expires.
-
-For operator-managed certificates, set `backend.smtp.tls.existingSecret` to a Secret in the release namespace containing `tls.crt`, `tls.key`, and `ca.crt`. The server certificate must cover the SMTP Service DNS name used by the backend, and `ca.crt` must contain the issuing CA chain. Only the CA certificate is mounted into the backend. Keep the upstream `certs` settings at their chart-managed defaults.
-
-To renew a generated certificate, delete only the generated TLS Secret and upgrade the release with its existing values so Helm creates a replacement. Restart both the backend Deployment and SMTP StatefulSet after renewal. For an operator-managed Secret, update its contents and restart both workloads. Node reads additional trusted CAs at process startup. Restart the SMTP StatefulSet after rotating upstream credentials, and the backend Deployment after rotating external SMTP credentials.
-
-### External SMTP Service
-
-Disable the bundled relay with `backend.smtp.enabled: false` and configure the external server under `backend.passwordRecovery.smtp`. Keep any SMTP credentials in an existing Kubernetes Secret in the release namespace:
-
-```yaml
-backend:
-  smtp:
-    enabled: false
-  passwordRecovery:
-    frontendUrl: https://play.example.com
-    tokenLifetimeMinutes: 30
-    smtp:
-      host: smtp.example.com
-      port: 587
-      secure: false
-      requireTls: true
-      from: Pleey <noreply@example.com>
-      existingSecret:
-        name: pleey-smtp-credentials
-        userKey: SMTP_USER
-        passwordKey: SMTP_PASSWORD
-```
-
-The chart mounts the two Secret keys as files and provides their paths through `SMTP_USER_FILE` and `SMTP_PASSWORD_FILE`. Omit the Secret name only when the SMTP server allows unauthenticated delivery. Keep TLS enabled for public deployments: the example explicitly requires STARTTLS; use `secure: true` with the appropriate port for implicit TLS.
-
-Changing chart recovery configuration restarts backend pods through the ConfigMap checksum. Recovery delivery runs inside the backend; no additional application worker Deployment is needed.
-
-Session IP addresses and CAPTCHA request limits use Express's resolved client address. Configure trusted ingress addresses as described below when running behind a proxy.
+Configure SMTP runtime settings under `backend.config.environment` and paired
+credentials under `backend.config.secrets`. Provision or reuse the SMTP service
+outside the application chart. Private CAs belong in the explicit CA bundle.
+Changing a credential requires advancing `backend.config.secretRevision` and
+rolling the workload. TLS certificates must cover the configured SMTP hostname.
 
 ### Development Mail Capture
 
-Docker Compose sends mail to `mailpit:1025` over `pleey-network`. `make setup` starts Mailpit and Traefik; read captured mail at `http://mailpit.pleey.localhost`. Mailpit captures messages without delivering them externally. Its web UI uses the existing Traefik HTTP entrypoint, and neither Mailpit port is published on the host. The UI inherits Traefik's network exposure and is not restricted to loopback by its hostname.
-
-For a backend running directly on the host, use a separately reachable SMTP service or explicitly publish Mailpit SMTP with `127.0.0.1:1025:1025` in a local Compose override. The host-only settings are illustrated in `application/backend/.env.example`.
-
-The chart's [development values](../../../../charts/application/values-dev.yaml) disable the bundled relay and use HTTP and an unauthenticated Mailpit service on port `1025`. Deploy Mailpit separately in the release namespace or override its host with a server reachable from the backend pod; the chart does not install Mailpit. The [CI values](../../../../charts/application/ci/recovery-values.yaml) keep the bundled relay enabled with a test-only sender domain. Chart smoke tests check application health and do not send recovery email.
+Development Compose sends mail to `mailpit:1025`. Its UI is bound to
+`127.0.0.1:8025` on the host. This service captures mail without delivering it.
+Production Compose uses the explicitly configured external SMTP provider.
+The isolated production tests use TLS-enabled Mailpit to verify actual delivery.
 
 ## Signup and Recovery CAPTCHA
 
@@ -143,17 +56,13 @@ The chart's [development values](../../../../charts/application/values-dev.yaml)
 
 Configure `CAP_SECRET` (at least 32 random bytes) or `CAP_SECRET_FILE`, consistently across backend replicas. `VALKEY_URL` or `VALKEY_URL_FILE` supplies the shared Redis-compatible store and is required in every environment. Valkey holds expiring challenge nonces, hashed verification token keys, and pseudonymized request counters. Unavailable storage rejects CAPTCHA operations; it never bypasses verification.
 
-The backend chart generates a 64-character signing secret and preserves it during connected Helm upgrades. For operator-managed secrets or deterministic GitOps rendering, configure an existing Secret:
-
-```yaml
-backend:
-  captcha:
-    existingSecret:
-      name: pleey-captcha
-      key: CAP_SECRET
-```
-
-The chart mounts this as `CAP_SECRET_FILE`. Restart all backend replicas after rotating the signing key. Rotation invalidates outstanding challenges; short-lived issued verification tokens expire independently in Valkey. Compose supplies an explicitly development-only default key. Direct backend deployments require an explicitly configured signing key.
+Provision the signing key in a Kubernetes Secret and reference it through
+`backend.config.secrets.CAP_SECRET`, using the documented Secret name and key.
+The chart mounts it as `CAP_SECRET_FILE`. Advance
+`backend.config.secretRevision` when rotating it so all backend replicas restart.
+Rotation invalidates outstanding challenges; short-lived issued verification
+tokens expire independently in Valkey. Development Compose supplies an explicitly
+development-only default key. Production installations supply their own key.
 
 ### Endpoints and Limits
 
@@ -163,11 +72,11 @@ Per action and client address, the backend permits 30 challenge requests per min
 
 ### Trusted Ingress Addresses
 
-`TRUSTED_PROXY_CIDRS` is required and accepts a comma-separated list of trusted proxy IP addresses or CIDR ranges. The chart exposes it as `backend.config.trustedProxyCidrs`. Set it explicitly to an empty value for direct access. When behind ingress, set only the actual ingress addresses or controlled network ranges; the ingress must sanitize forwarded headers. The backend rejects universal CIDR ranges and blanket trust values.
+`TRUSTED_PROXY_CIDRS` is required and accepts a comma-separated list of trusted proxy IP addresses or CIDR ranges. The chart exposes it as `backend.config.environment.TRUSTED_PROXY_CIDRS`. Set it explicitly to an empty value for direct access. When behind ingress, set only the actual ingress addresses or controlled network ranges; the ingress must sanitize forwarded headers. The backend rejects universal CIDR ranges and blanket trust values.
 
 With an explicitly empty trusted-proxy list, forwarded headers are ignored and clients behind the same proxy share its request limits. This prevents arbitrary client headers from selecting the rate-limit identity. The setting also affects session IP display and Express's forwarded protocol/hostname resolution.
 
-## Quiz Media Storage, Processing, and Delivery
+## Quiz Media Operations
 
 [ADR 0018](../../architecture/adr/0018-support-media-on-quiz-questions.md) defines the accepted formats, transformation budgets, publication semantics, and retention windows. Quiz assets use an existing private S3-compatible bucket and signed delivery URLs; avatars retain their existing storage.
 
@@ -179,11 +88,11 @@ Processing runs synchronously with a per-process concurrency limit (1–8), a de
 
 ### Development Media Services
 
-Compose starts SeaweedFS with a persistent `media-data` volume, authenticated S3 reads and writes, and development-only credentials in `docker/media/s3.json`. Its S3 API is available on the private Compose network at `http://media-storage:8333` and on host loopback at `http://localhost:8333`. The `pleey-media` bucket is created at startup. Use the [example environment](../../../../application/backend/.env.example) for a backend started on the host.
+Compose starts SeaweedFS with a persistent `media-data` volume, authenticated S3 reads and writes, and development-only credentials in `docker/compose/media/s3.json`. Its S3 API is available on the private Compose network at `http://media-storage:8333` (not published on the host). The `pleey-media` bucket is created at startup. Use the [example environment](../../../../application/backend/.env.example) for a backend started on the host.
 
-The separate `media-delivery` proxy exposes `http://media.pleey.localhost/pleey-media/quiz/…` through Traefik. It preserves the signed browser-visible Host, escaped path, and complete query string so SeaweedFS validates every read. Response caching is disabled and every response uses `Cache-Control: private, no-store`. Unsigned, expired, and tampered URLs fail at the private origin. The proxy permits GET, HEAD, and OPTIONS, exposes browser CORS headers, and forwards byte ranges. Grants sign GET: use GET with a Range header to inspect or seek media; replaying a GET grant as HEAD fails signature verification. OPTIONS carries no media bytes and remains available for CORS. Bucket listing and public writes are unavailable.
+The separate `media-delivery` proxy exposes `http://pleey.localhost:8080/pleey-media/quiz/...` through Traefik. It preserves the signed browser-visible Host, escaped path, and complete query string so SeaweedFS validates every read. Response caching is disabled and every response uses `Cache-Control: private, no-store`. Unsigned, expired, and tampered URLs fail at the private origin. The proxy permits GET, HEAD, and OPTIONS, exposes browser CORS headers, and forwards byte ranges. Grants sign GET: use GET with a Range header to inspect or seek media; replaying a GET grant as HEAD fails signature verification. OPTIONS carries no media bytes and remains available for CORS. Bucket listing and public writes are unavailable.
 
-After `docker compose up -d media-storage media-delivery`, run `node docker/media/verify-signed-delivery.cjs` from the repository root to check private origin access, signed GETs/ranges, expiry, tampering, HEAD replay, no-store headers, and CORS. This development-only check needs backend dependencies and access to the Compose container network; it uploads and removes one random probe object.
+After `docker compose -f docker/compose/development.yaml up -d media-storage media-delivery`, build the media package with `pnpm --filter @pleey/backend-media... build`, then run `node docker/compose/media/verify-signed-delivery.cjs` from the repository root to check private origin access, signed GETs/ranges, expiry, tampering, HEAD replay, no-store headers, and CORS. This development-only check needs backend dependencies and access to the Compose container network; it uploads and removes one random probe object.
 
 ### Production Media Configuration
 
@@ -192,29 +101,17 @@ Provision a private bucket and a signed-read delivery route before deploying. Di
 Disable response caching on the entire media route, including existing cached objects and errors. Every read and range request must reach origin signature validation; `private, no-store` alone does not secure a CDN configured to ignore that header. Do not configure a CDN to replace viewer authorization with its own unrestricted origin credentials. This provider-neutral adapter does not implement CloudFront signed URLs or cookies. Cached delivery requires a separate CDN-native signer and viewer authorization before every cache hit, as described in ADR 0018.
 
 Configure CORS for browser GET requests, allow the `Range` header, and expose `Content-Length`, `Content-Range`, `Accept-Ranges`, and `ETag`. Preserve object `Content-Type`, enforce `Cache-Control: private, no-store`, and forward `Range`/`If-Range` requests and `206 Partial Content` responses for seeking. Redact signature query strings from access logs. Verify valid GETs and byte ranges succeed while unsigned, expired, tampered, and HEAD replays of GET grants fail.
-The Helm chart supplies runtime settings and mounts credentials from an existing Secret. It does not install object storage or provision a CDN:
+The Helm umbrella optionally installs SeaweedFS. Set runtime storage fields
+under `backend.config.environment` and credentials under `backend.config.secrets`.
+External S3-compatible providers use the same runtime adapter. Preserve signed
+Host/path/query values through the configured delivery route and provision the
+private bucket before accepting uploads.
 
-```yaml
-backend:
-  media:
-    endpoint: https://s3.example.com
-    region: eu-west-1
-    bucket: pleey-media
-    publicBaseUrl: https://pleey-media.s3.eu-west-1.amazonaws.com
-    accessTtlSeconds: 300
-    requireHttps: true
-    forcePathStyle: false
-    existingSecret:
-      name: pleey-media
-      accessKeyIdKey: MEDIA_STORAGE_ACCESS_KEY_ID
-      secretAccessKeyKey: MEDIA_STORAGE_SECRET_ACCESS_KEY
-    processing:
-      timeoutMs: 120000
-      concurrency: 1
-      memoryLimitMb: 1024
-```
-
-Restart backend replicas after rotating credential Secret contents. Configuration changes restart pods through the existing ConfigMap checksum. The chart defaults reserve 2 GiB of memory for one processing worker plus the application; tune CPU, memory, concurrency, and deadlines together. Its writable `/tmp` volume holds private transient files. Chart CI values use explicit dummy credentials and endpoints because health checks do not upload media. Development chart values require separately deployed storage/delivery services and a `pleey-media` Secret.
+The image includes FFmpeg, FFprobe, Sharp and native resource limits. The default
+HTTP memory limit is 2 GiB for one processing worker plus the application;
+change concurrency and memory budgets together. `/tmp` is explicitly writable
+and bounded. Follow [deployment](../../deployment/index.md) for storage ownership,
+secret rotation and restore.
 
 ### Failure Recovery and Existing Quiz Uploads
 

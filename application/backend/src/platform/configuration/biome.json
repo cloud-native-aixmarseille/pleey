@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../node_modules/@biomejs/biome/configuration_schema.json",
+  "root": false,
+  "extends": [
+    "../../../biome.json"
+  ],
+  "overrides": [
+    {
+      "includes": [
+        "src/app-environment.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noProcessEnv": "off"
+          }
+        }
+      }
+    }
+  ]
+}

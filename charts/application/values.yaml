@@ -1,97 +1,227 @@
----
-# global configures values shared with every local subchart.
-global:
-  applicationName: pleey-app
-  fullnameOverride: ""
-  imageRegistry: ""
-  imagePullPolicy: Always
-  imagePullSecrets: []
-  storageClass: ""
-
-# backend configures the backend local subchart and its runtime dependencies.
 backend:
   enabled: true
-
-# frontend configures the frontend local subchart.
-frontend:
+frontend-web:
   enabled: true
-  config:
-    feedbackUrl: https://github.com/cloud-native-aixmarseille/pleey/issues/new/choose
-
-# gateway configures how users reach the frontend and backend API.
-gateway:
-  provider: ingress
-  ingress:
-    className: ""
-    annotations: {}
-    host: pleey.localhost
-    tls: []
-    pathType: Prefix
-    frontendPath: /
-    graphqlPath: /graphql
-    apiPath: /api
-    socketPath: /socket.io
-
-# networkPolicy configures the baseline release NetworkPolicy and optional extra rules.
+routing:
+  enabled: true
+  hostname: pleey.example.com
+  parentRef:
+    name: pleey
+    namespace: traefik
+    sectionName: https
+  media:
+    enabled: true
+    serviceName: pleey-seaweedfs-s3
+    port: 8333
+    bucket: pleey-media
 networkPolicy:
   enabled: true
-  ingress: []
-  egress: []
-
-# podDisruptionBudget optionally creates disruption budgets for replicated workloads.
-podDisruptionBudget:
-  enabled: false
-  minAvailable: 1
-
-# tests configures optional Helm-native smoke tests for frontend and backend services.
-tests:
+  gatewayPeers:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: traefik
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: traefik
+  databaseEgress:
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: pleey-postgresql
+      ports:
+        - protocol: TCP
+          port: 5432
+  backendEgress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: valkey
+      ports:
+        - protocol: TCP
+          port: 6379
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: seaweedfs
+      ports:
+        - protocol: TCP
+          port: 8333
+  externalEgress: []
+postgresql:
+  enabled: true
+  nameOverride: postgresql
+  version:
+    postgresql: "19"
+  cluster:
+    instances: 1
+    imageName: ghcr.io/cloudnative-pg/postgresql:19.0-system-trixie@sha256:1af62b4632729943943c9cbb1735ad9616b590c34e31c7cbf40a93078f2c2abd
+    enableSuperuserAccess: false
+    initdb:
+      database: pleey
+      owner: pleey
+      secret:
+        name: pleey-postgresql-bootstrap
+    storage:
+      size: 10Gi
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: "2"
+        memory: 1Gi
+    annotations:
+      helm.sh/resource-policy: keep
+    postgresql:
+      parameters:
+        max_connections: "100"
+valkey:
   enabled: true
   image:
-    registry: docker.io
-    repository: busybox
-    tag: "1.37.0"
-    digest: sha256:b8d1827e38a1d49cd17217efd7b07d689e4ea1744e39c7dcbb95533d175bea65
-    pullPolicy: ""
+    tag: 9.2.1@sha256:169567d6288e5f08aa141847c0c3e0864a32e727682ca6f052a20567c7103ef8
+  auth:
+    enabled: true
+    usersExistingSecret: pleey-valkey
+    aclUsers:
+      default:
+        permissions: ~* &* +@all
+        passwordKey: password
   resources:
-    limits:
-      cpu: 50m
-      memory: 32Mi
     requests:
-      cpu: 10m
-      memory: 16Mi
-  podSecurityContext:
-    runAsNonRoot: true
-    runAsUser: 10001
-    runAsGroup: 10001
-    fsGroup: 10001
-    seccompProfile:
-      type: RuntimeDefault
-  securityContext:
-    runAsNonRoot: true
-    runAsUser: 10001
-    runAsGroup: 10001
-    allowPrivilegeEscalation: false
-    readOnlyRootFilesystem: true
-    capabilities:
-      drop:
-        - ALL
-  livenessProbe:
-    exec:
-      command:
-        - sh
-        - -ec
-        - ps -o pid= 1 >/dev/null
-    initialDelaySeconds: 1
-    periodSeconds: 10
-    timeoutSeconds: 5
-    failureThreshold: 3
-  readinessProbe:
-    exec:
-      command:
-        - sh
-        - -ec
-        - ps -o pid= 1 >/dev/null
-    initialDelaySeconds: 1
-    periodSeconds: 10
-    timeoutSeconds: 5
-    failureThreshold: 3
+      cpu: 25m
+      memory: 32Mi
+    limits:
+      cpu: "1"
+      memory: 256Mi
+  initResources:
+    requests: {cpu: 25m, memory: 32Mi}
+    limits: {cpu: "1", memory: 128Mi}
+  workloadAnnotations:
+    checkov.io/skip1: "CKV_K8S_35=Native Valkey authenticated probes require their Secret-backed environment variable."
+  networkPolicy:
+    enabled: true
+    allowExternal: false
+    allowExternalEgress: false
+    extraIngress:
+      - from:
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/name: backend-http
+        ports: [{protocol: TCP, port: 6379}]
+  persistence:
+    enabled: false
+  deploymentStrategy: RollingUpdate
+seaweedfs:
+  enabled: true
+  networkPolicy:
+    enabled: true
+    egress:
+      enabled: true
+    extraIngress:
+      - from:
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/name: backend-http
+        ports: [{protocol: TCP, port: 8333}]
+      - from:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: traefik
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: traefik
+        ports: [{protocol: TCP, port: 8333}]
+  global:
+    seaweedfs:
+      automountServiceAccountToken: false
+      createClusterRole: false
+  master:
+    enabled: true
+    replicas: 1
+    annotations:
+      checkov.io/skip1: "CKV_K8S_38=Token automount is disabled on the dedicated SeaweedFS ServiceAccount; live Pods are checked in CI."
+    imageOverride: docker.io/chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+    podSecurityContext: &id001
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+      seccompProfile:
+        type: RuntimeDefault
+      enabled: true
+    containerSecurityContext: &id002
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+      enabled: true
+      readOnlyRootFilesystem: true
+    resources: &id003
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        cpu: "1"
+        memory: 512Mi
+    data: &id004
+      type: persistentVolumeClaim
+      size: 1Gi
+      annotations:
+        helm.sh/resource-policy: keep
+    logs:
+      type: emptyDir
+  volume:
+    enabled: true
+    replicas: 1
+    annotations:
+      checkov.io/skip1: "CKV_K8S_38=Token automount is disabled on the dedicated SeaweedFS ServiceAccount; live Pods are checked in CI."
+    imageOverride: docker.io/chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+    podSecurityContext: *id001
+    containerSecurityContext: *id002
+    resources: *id003
+    dataDirs:
+      - name: data
+        type: persistentVolumeClaim
+        size: 10Gi
+        annotations:
+          helm.sh/resource-policy: keep
+        maxVolumes: 0
+    resizeHook:
+      enabled: false
+    logs:
+      type: emptyDir
+    idx: {}
+  filer:
+    enabled: true
+    replicas: 1
+    annotations:
+      checkov.io/skip1: "CKV_K8S_38=Token automount is disabled on the dedicated SeaweedFS ServiceAccount; live Pods are checked in CI."
+    imageOverride: docker.io/chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+    podSecurityContext: *id001
+    containerSecurityContext: *id002
+    resources: *id003
+    data: *id004
+    logs:
+      type: emptyDir
+    s3:
+      enabled: false
+  s3:
+    serviceAccountName: seaweedfs
+    enabled: true
+    replicas: 1
+    annotations:
+      checkov.io/skip1: "CKV_K8S_38=Token automount is disabled on the dedicated SeaweedFS ServiceAccount; live Pods are checked in CI."
+    imageOverride: docker.io/chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+    podSecurityContext: *id001
+    containerSecurityContext: *id002
+    resources: *id003
+    enableAuth: true
+    # checkov:skip=CKV_SECRET_6:Kubernetes Secret name, never a credential value.
+    existingConfigSecret: pleey-storage
+    createBuckets: []
+    logs:
+      type: emptyDir
+  allInOne:
+    enabled: false
+  sftp:
+    enabled: false

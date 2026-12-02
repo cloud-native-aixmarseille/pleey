@@ -12,8 +12,14 @@ import {
 const metadata = ["totalCount", "overallCount", "page", "pageSize", "totalPages"];
 // ADR 0011: complete internal aggregate reads, never public collection endpoints.
 const completeReads = new Map([
-  ["LegacyQuestionMediaMigrator.onModuleInit", "Converts legacy assets in batches of 10 before accepting traffic; consumed rows leave the work queue."],
-  ["MediaAssetCleanupWorker.sweep", "Claims bounded batches of 100 expired/orphan assets for background cleanup; no public list or total count."],
+  [
+    "LegacyQuestionMediaMigrator.onModuleInit",
+    "Converts legacy assets in batches of 10 before accepting traffic; consumed rows leave the work queue.",
+  ],
+  [
+    "MediaAssetCleanupWorker.sweep",
+    "Claims bounded batches of 100 expired/orphan assets for background cleanup; no public list or total count.",
+  ],
   ["PrismaOrganizationRepository.findByIds", "Hydrates organization IDs from one bounded membership page."],
   [
     "PrismaPartyManagementAdapter.findActivePartiesByHostId",
@@ -258,13 +264,27 @@ export function checkPaginationOperations(schemaText, documents, graphql) {
 export function runProject(projectName) {
   const project = resolveAppProject(projectName);
   let failures;
-  if (projectName === "backend") failures = checkBackendPagination(project.root);
-  else {
+  if (project.kind === "backend") {
+    const owners = {
+      LegacyQuestionMediaMigrator: "media",
+      MediaAssetCleanupWorker: "media",
+      PrismaOrganizationRepository: "workspaces",
+      PrismaPartyManagementAdapter: "parties",
+      PrismaQuizQuestionRepository: "games",
+      QuizPartyStageCatalogEntryResolver: "parties",
+      PredictionPartyStageCatalogEntryResolver: "parties",
+      PrismaHostPartyRuntimeControlAdapter: "parties",
+      PrismaPlayerPartyRuntimeAdapter: "parties",
+    };
+    const exceptions = new Map(
+      [...completeReads].filter(([method]) => `backend-${owners[method.split(".")[0]]}` === projectName),
+    );
+    failures = checkBackendPagination(project.root, exceptions);
+  } else {
     const require = createRequire(path.join(project.root, "package.json"));
     const schemaPath = [
       process.env.CODEGEN_SCHEMA,
-      path.resolve(project.root, "../backend/src/schema.gql"),
-      "/usr/src/backend/src/schema.gql",
+      path.resolve(project.root, "../backend/src/runtimes/http/src/schema.gql"),
     ]
       .filter(Boolean)
       .find((file) => fs.existsSync(file));

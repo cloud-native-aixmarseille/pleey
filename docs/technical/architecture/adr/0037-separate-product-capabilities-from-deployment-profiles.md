@@ -36,6 +36,8 @@ A single realtime installation accepts restart and maintenance interruptions wit
 
 Use `@openfeature/server-sdk`, its compatible core dependency and `@openfeature/env-var-provider`, bound through ordinary Nest DI. Resolve validated capabilities once at startup after provider readiness. Expose a narrow framework-free application capability port and a safe frontend projection. Do not introduce a Nest wrapper, flagd, live file watching, user targeting, a toggle administration UI or a custom feature platform.
 
+[ADR 0042 B12](./0042-review-backend-feature-and-runtime-boundaries.md#b12-capability-package-ownership-validated-2026-12-02), validated on 2026-12-02, assigns this capability contract, immutable snapshot and provider integration to `@pleey/backend-capabilities` at `application/backend/src/platform/capabilities/`, introduced in Phase 02. Shared input reading stays in `backend-configuration`; composition selects the required modules from the resolved snapshot. Keep contract exports framework-free and native provider exports in infrastructure. The frontend consumes the existing public projection and browser-safe vocabulary, never the backend package.
+
 Use one typed capability vocabulary with the following environment mapping, validated in P02-C on 2026-11-30:
 
 | Application/public key | Environment name                       |
@@ -59,6 +61,8 @@ An enabled service outage is an unavailable dependency, not an automatic configu
 ### Storage interface and delivery
 
 Use Apache OpenDAL's official Node binding inside infrastructure, behind framework-free file/object ports. Storage selection is configuration; application workflows, reference identities, management contracts and public media URLs stay the same.
+
+[ADR 0042 B05](./0042-review-backend-feature-and-runtime-boundaries.md#b05-file-storage-package-ownership-validated-2026-12-02), validated on 2026-12-02, assigns the shared file contract and provider integration to `@pleey/backend-file-storage`, introduced with the complete Phase 03 storage implementation. Business modules retain their narrow access ports, authorization, processing and lifecycle rules. The contract entry point loads no provider SDK; infrastructure alone imports provider implementation exports.
 
 Use one framework-free `FileStorage` interface and opaque `FileReference` identifiers across all supported providers, validated in P03-S on 2026-12-01. Narrow application ports distinguish authorized media delivery from private import-input access while using the same configured storage adapter. Import inputs must not expose browser download grants or depend on processed-media types. Keep provider clients, keys, credentials, signing and native errors inside infrastructure; neither business code nor frontend payloads branch on a storage provider. A reference identifies a file, not permission to access it: enforce current audience/scope/readiness checks through the appropriate use case. Do not duplicate storage implementations for the two access paths or add a generic provider router.
 

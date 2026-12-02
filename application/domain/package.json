@@ -1,0 +1,90 @@
+{
+  "name": "@pleey/domain",
+  "version": "0.0.0",
+  "description": "Pleey shared frontend/backend domain contracts",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "files": [
+    "dist/**",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "pleey-source": "./src/empty.ts",
+      "types": "./dist/empty.d.ts",
+      "default": "./dist/empty.js"
+    },
+    "./identifier": {
+      "pleey-source": "./src/identifier/index.ts",
+      "types": "./dist/identifier/index.d.ts",
+      "default": "./dist/identifier/index.js"
+    },
+    "./identity": {
+      "pleey-source": "./src/identity/index.ts",
+      "types": "./dist/identity/index.d.ts",
+      "default": "./dist/identity/index.js"
+    },
+    "./organization": {
+      "pleey-source": "./src/organization/index.ts",
+      "types": "./dist/organization/index.d.ts",
+      "default": "./dist/organization/index.js"
+    },
+    "./project": {
+      "pleey-source": "./src/project/index.ts",
+      "types": "./dist/project/index.d.ts",
+      "default": "./dist/project/index.js"
+    },
+    "./game": {
+      "pleey-source": "./src/game/index.ts",
+      "types": "./dist/game/index.d.ts",
+      "default": "./dist/game/index.js"
+    },
+    "./i18n": {
+      "pleey-source": "./src/i18n/index.ts",
+      "types": "./dist/i18n/index.d.ts",
+      "default": "./dist/i18n/index.js"
+    },
+    "./party": {
+      "pleey-source": "./src/party/index.ts",
+      "types": "./dist/party/index.d.ts",
+      "default": "./dist/party/index.js"
+    },
+    "./theme": {
+      "pleey-source": "./src/theme/index.ts",
+      "types": "./dist/theme/index.d.ts",
+      "default": "./dist/theme/index.js"
+    },
+    "./media": {
+      "pleey-source": "./src/media/index.ts",
+      "types": "./dist/media/index.d.ts",
+      "default": "./dist/media/index.js"
+    },
+    "./errors": {
+      "pleey-source": "./src/errors/index.ts",
+      "types": "./dist/errors/index.d.ts",
+      "default": "./dist/errors/index.js"
+    },
+    "./package.json": "./package.json",
+    "./pagination": {
+      "pleey-source": "./src/pagination/index.ts",
+      "types": "./dist/pagination/index.d.ts",
+      "default": "./dist/pagination/index.js"
+    },
+    "./permissions": {
+      "pleey-source": "./src/permissions/index.ts",
+      "types": "./dist/permissions/index.d.ts",
+      "default": "./dist/permissions/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
+}
