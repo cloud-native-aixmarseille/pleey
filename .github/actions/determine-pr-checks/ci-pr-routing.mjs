@@ -1,13 +1,9 @@
 const CI_JOBS = [
   "linter",
   "check-user-guides",
-  "check-ci-routing",
-  "build-backend-ci-image",
-  "check-backend",
-  "build-frontend-ci-image",
-  "check-frontend",
-  "build-backend-candidate",
-  "build-frontend-candidate",
+  "check-workspace",
+  "build-candidates",
+  "tests-production",
   "tests-charts",
   "promote-images",
 ];

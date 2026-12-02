@@ -1,0 +1,45 @@
+{
+  "name": "@pleey/backend-configuration",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Pleey backend configuration",
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "files": [
+    "dist/**",
+    "!dist/**/*.spec.*",
+    "!dist/test-utils/**",
+    "!dist/exports/testing.*",
+    "src/i18n/**"
+  ],
+  "exports": {
+    "./testing": {
+      "pleey-source": "./src/exports/testing.ts"
+    },
+    ".": {
+      "pleey-source": "./src/exports/index.ts",
+      "types": "./dist/exports/index.d.ts",
+      "default": "./dist/exports/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=junit.xml --coverage.enabled --coverage.reporter=lcov --coverage.reporter=text",
+    "test:watch": "vitest --watch",
+    "lint:guards": "node ../../../../../scripts/lint-backend-package.mjs backend-configuration",
+    "lint:ci": "pnpm lint:guards && pnpm typecheck && biome ci --config-path biome.json --error-on-warnings .",
+    "lint:fix": "biome check --config-path biome.json --write --error-on-warnings .",
+    "format": "biome format --config-path biome.json --write ."
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "@types/node": "^26.6.6",
+    "@vitest/coverage-v8": "^5.1.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.1"
+  }
+}

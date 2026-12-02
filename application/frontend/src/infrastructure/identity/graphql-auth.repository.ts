@@ -1,5 +1,5 @@
 import type { AuthSession } from '@pleey/domain/identity';
-import type { PaginationQuery } from '@pleey/domain/shared/primitives';
+import type { PaginationQuery } from '@pleey/domain/pagination';
 import { inject, injectable } from 'inversify';
 import type { User } from '../../domains/identity/entities/user';
 import type { UserSessionOverview } from '../../domains/identity/entities/user-session-details';

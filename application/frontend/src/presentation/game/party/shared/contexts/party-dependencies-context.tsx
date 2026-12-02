@@ -1,4 +1,3 @@
-import type { PartyId, PartyPin, PartyStageId } from '@pleey/domain/party';
 import { createContext, createElement, type ReactElement, type ReactNode, useContext } from 'react';
 import type { PartyLobbyGateway } from '../../../../../application/game/party/shared/facades/party-lobby.facade';
 import type { PartyHostControlPort } from '../../../../../domains/game/party/host/ports/party-host-control.port';
@@ -8,22 +7,11 @@ import type { PartyGuestSessionPort } from '../../../../../domains/game/party/pl
 import type { PartyPlayerPort } from '../../../../../domains/game/party/player/ports/party-player.port';
 import type { PartyObservationPort } from '../../../../../domains/game/party/shared/ports/party-observation.port';
 import type { PrivatePartyPasswordGeneratorPort } from '../../../../../domains/game/party/shared/ports/private-party-password-generator.port';
-import { PresentationRuntimeDependencyProviderRequiredError } from '../../../../../domains/shared/errors/presentation-context-error-code';
+import { PresentationRuntimeDependencyProviderRequiredError } from '../../../../../domains/shared/errors/presentation-runtime-dependency-provider-required-error.js';
 import { PlayerRuntimeNoticeMessageResolver } from '../../player/screens/components/player-runtime-notice-message-resolver';
 import { GuestPartyEntryDraftFactory } from '../../player/screens/guest-party-entry-draft-factory';
 import { PartyLobbyRuntimeRedirectResolver } from '../screens/party-lobby-runtime-redirect-resolver';
-
-export interface PartyIdParser {
-  parseOrNull(value: unknown): PartyId | null;
-}
-
-export interface PartyPinParser {
-  parseOrNull(value: unknown): PartyPin | null;
-}
-
-export interface PartyStageIdParser {
-  parseOrNull(value: unknown): PartyStageId | null;
-}
+import type { PartyIdParser, PartyPinParser, PartyStageIdParser } from './party-identifier-parsers';
 
 export interface PartyDependencies {
   readonly guestPartyEntryDraftFactory: GuestPartyEntryDraftFactory;

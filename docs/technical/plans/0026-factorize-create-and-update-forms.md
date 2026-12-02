@@ -357,7 +357,7 @@ applicable create/edit form pairs outside already-covered surfaces.
   - result: matches limited to organization and project management forms and the
     shared mode-copy helper.
 - backend create/edit form scan:
-  - `rg "mode:\\s*'create'\\s*\\|\\s*'edit'|create-.*form|edit-.*form|update-.*form|Create[A-Za-z]+Form|Edit[A-Za-z]+Form" application/backend/src --glob "*.{ts,tsx}"`
+  - `rg "mode:\\s*'create'\\s*\\|\\s*'edit'|create-.*form|edit-.*form|update-.*form|Create[A-Za-z]+Form|Edit[A-Za-z]+Form" application/backend --glob "*.{ts,tsx}"`
   - result: no matches.
 - frontend guardrail:
   - `node ./scripts/check-create-edit-form-factorization.mjs` (from

@@ -1,8 +1,8 @@
 import type { PredictionPromptId } from '@pleey/domain/game';
 import type { PlayableContentManagementGateway } from '../../../../../../application/game/types/shared/gateways/playable-management.gateway';
 import { PresentationRedirect, usePresentationParams } from '../../../../../shared/routing/router';
-import type { ManagementGameTypeIdParser } from '../../../shared/management/playable-content-management-model';
 import { PlayableContentManagementScreen } from '../../../shared/management/playable-content-management-screen';
+import type { ManagementGameTypeIdParser } from '../../../shared/management/playable-content-management-types.js';
 
 interface PredictionManagementScreenProps {
   readonly gateway: PlayableContentManagementGateway<PredictionPromptId>;

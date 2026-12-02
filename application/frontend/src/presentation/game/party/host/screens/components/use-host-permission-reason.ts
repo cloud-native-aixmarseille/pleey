@@ -1,4 +1,4 @@
-import type { ActionPermission } from '@pleey/domain/shared/primitives';
+import type { ActionPermission } from '@pleey/domain/permissions';
 import { HostPartyDisabledReason } from '../../../../../../domains/game/party/host/value-objects/host-party-permissions';
 import { usePresentationTranslation } from '../../../../../shared/i18n/use-presentation-translation';
 

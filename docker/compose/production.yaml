@@ -1,0 +1,250 @@
+# Use the image references shipped in the release's compose.images.env.
+# Configuration and credentials are provisioned outside the release.
+name: pleey
+
+x-runtime: &runtime
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  stop_grace_period: 45s
+  networks: [application]
+  tmpfs: ["/tmp:rw,nosuid,nodev,size=256m"]
+
+services:
+  backend-http:
+    <<: *runtime
+    image: ${PLEEY_BACKEND_HTTP_IMAGE:?Use the release compose.images.env}
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      FRONTEND_URL: ${PLEEY_PUBLIC_ORIGIN:?Set the public HTTPS origin}
+      FRONTEND_REQUIRE_HTTPS: "true"
+      CORS_ORIGIN: ${PLEEY_PUBLIC_ORIGIN}
+      TRUSTED_PROXY_CIDRS: ${PLEEY_TRUSTED_PROXY_CIDRS:?Set the dedicated proxy network CIDR}
+      FEEDBACK_URL: ${PLEEY_FEEDBACK_URL:-}
+      DATABASE_URL_FILE: /run/secrets/database-url
+      JWT_SECRET_FILE: /run/secrets/jwt-secret
+      JWT_REFRESH_SECRET_FILE: /run/secrets/jwt-refresh-secret
+      JWT_ACCESS_EXPIRES_IN_SECONDS: "3600"
+      JWT_REFRESH_EXPIRES_IN_SECONDS: "1209600"
+      CAP_SECRET_FILE: /run/secrets/cap-secret
+      VALKEY_URL_FILE: /run/secrets/valkey-url
+      SMTP_HOST: ${PLEEY_SMTP_HOST:?Set the SMTP host}
+      SMTP_PORT: ${PLEEY_SMTP_PORT:-587}
+      SMTP_SECURE: ${PLEEY_SMTP_SECURE:-false}
+      SMTP_REQUIRE_TLS: "true"
+      SMTP_USER_FILE: /run/secrets/smtp-user
+      SMTP_PASSWORD_FILE: /run/secrets/smtp-password
+      SMTP_FROM: ${PLEEY_SMTP_FROM:?Set the sender address}
+      PASSWORD_RESET_TOKEN_LIFETIME_MINUTES: "30"
+      MEDIA_STORAGE_ENDPOINT: http://media-storage:8333
+      MEDIA_STORAGE_REGION: us-east-1
+      MEDIA_STORAGE_BUCKET: pleey-media
+      MEDIA_STORAGE_ACCESS_KEY_ID_FILE: /run/secrets/storage-access-key
+      MEDIA_STORAGE_SECRET_ACCESS_KEY_FILE: /run/secrets/storage-secret-key
+      MEDIA_STORAGE_FORCE_PATH_STYLE: "true"
+      MEDIA_PUBLIC_BASE_URL: ${PLEEY_PUBLIC_ORIGIN}/pleey-media
+      MEDIA_REQUIRE_HTTPS: "false"
+      MEDIA_ACCESS_TTL_SECONDS: "300"
+      MEDIA_PROCESSING_TIMEOUT_MS: "120000"
+      MEDIA_PROCESSING_CONCURRENCY: "1"
+      MEDIA_PROCESSING_MEMORY_LIMIT_MB: "1024"
+      PARTY_SESSION_RECOVERY_WINDOW_MS: "300000"
+      PLAYABLE_CONTENT_IMPORT_MAX_FILE_SIZE_BYTES: "5242880"
+      GRAPHQL_GRAPHIQL_ENABLED: "false"
+      GRAPHQL_INTROSPECTION_ENABLED: "false"
+      I18N_WATCH_ENABLED: "false"
+      OTEL_CONSOLE_DIAGNOSTICS_ENABLED: "false"
+      OTEL_CONSOLE_EXPORTERS_ENABLED: "false"
+      OTEL_CONSOLE_LOGS_ENABLED: "true"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${PLEEY_OTLP_ENDPOINT:-}
+    secrets:
+      - database-url
+      - jwt-secret
+      - jwt-refresh-secret
+      - cap-secret
+      - valkey-url
+      - smtp-user
+      - smtp-password
+      - storage-access-key
+      - storage-secret-key
+    depends_on:
+      backend-migrate: { condition: service_completed_successfully }
+      valkey: { condition: service_healthy }
+      media-storage: { condition: service_healthy }
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 256
+    networks: [application, proxy]
+
+  backend-migrate:
+    <<: *runtime
+    image: ${PLEEY_BACKEND_MIGRATE_IMAGE:?Use the release compose.images.env}
+    restart: "no"
+    environment:
+      DATABASE_URL_FILE: /run/secrets/database-url
+    secrets: [database-url]
+    depends_on:
+      postgres: { condition: service_healthy }
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 64
+
+  frontend-web:
+    <<: *runtime
+    image: ${PLEEY_FRONTEND_WEB_IMAGE:?Use the release compose.images.env}
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    networks: [proxy]
+
+  postgres:
+    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pleey
+      POSTGRES_DB: pleey
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres-password
+      POSTGRES_INITDB_ARGS: --data-checksums
+    secrets: [postgres-password]
+    volumes: [postgres-data:/var/lib/postgresql]
+    networks: [application]
+    security_opt: [no-new-privileges:true]
+    shm_size: 256m
+    stop_grace_period: 60s
+    healthcheck:
+      test: [CMD, pg_isready, -U, pleey, -d, pleey]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  valkey:
+    <<: *runtime
+    image: valkey/valkey:9.2.1@sha256:169567d6288e5f08aa141847c0c3e0864a32e727682ca6f052a20567c7103ef8
+    user: "999:999"
+    command: [valkey-server, /run/secrets/valkey.conf]
+    secrets: [valkey.conf]
+    healthcheck:
+      # The provisioned default Valkey user permits PING only.
+      test: [CMD, valkey-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  media-storage:
+    <<: *runtime
+    image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+    user: "1000:1000"
+    command:
+      - mini
+      - -dir=/data
+      - -s3.config=/run/secrets/storage.json
+      - -bucket=pleey-media
+      - -webdav=false
+      - -admin.ui=false
+      - -s3.port.iceberg=0
+      - -s3.port.lance=0
+    secrets: [storage.json]
+    volumes:
+      - type: bind
+        source: ${PLEEY_STORAGE_DIRECTORY:?Create a persistent directory owned by UID 1000}
+        target: /data
+        bind: { create_host_path: false }
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:9333/cluster/status]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  media-delivery:
+    <<: *runtime
+    image: ${PLEEY_FRONTEND_WEB_IMAGE:?Set the qualified frontend image digest}
+    user: "101:101"
+    entrypoint: [nginx]
+    command: [-g, "daemon off;"]
+    configs:
+      - source: media-delivery
+        target: /etc/nginx/nginx.conf
+    networks: [application, proxy]
+    depends_on:
+      media-storage: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, wget, -q, --spider, http://127.0.0.1:8080/healthz]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  gateway:
+    <<: *runtime
+    image: traefik:v3.8.0@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
+    user: "65532:65532"
+    command:
+      - --entrypoints.web.address=:8080
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:8443
+      - --providers.file.filename=/etc/traefik/routes.yaml
+      - --ping=true
+      - --entrypoints.traefik.address=:8082
+      - --ping.entrypoint=traefik
+    environment:
+      PLEEY_HOST: ${PLEEY_HOST:?Set the public hostname}
+    configs:
+      - source: gateway-routes
+        target: /etc/traefik/routes.yaml
+    secrets: [tls.crt, tls.key]
+    ports:
+      - ${PLEEY_HTTP_PORT:-80}:8080
+      - ${PLEEY_HTTPS_PORT:-443}:8443
+    networks: [proxy]
+    depends_on:
+      backend-http: { condition: service_healthy }
+      frontend-web: { condition: service_healthy }
+      media-delivery: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          CMD,
+          traefik,
+          healthcheck,
+          --ping,
+          --ping.entrypoint=traefik,
+          --entrypoints.traefik.address=:8082,
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+configs:
+  gateway-routes: { file: ./traefik/routes.production.yaml }
+  media-delivery: { file: ./media/nginx.conf }
+
+secrets:
+  database-url:
+    {
+      file: "${PLEEY_SECRETS_DIRECTORY:?Set the protected credentials directory}/database-url",
+    }
+  postgres-password: { file: "${PLEEY_SECRETS_DIRECTORY}/postgres-password" }
+  jwt-secret: { file: "${PLEEY_SECRETS_DIRECTORY}/jwt-secret" }
+  jwt-refresh-secret: { file: "${PLEEY_SECRETS_DIRECTORY}/jwt-refresh-secret" }
+  cap-secret: { file: "${PLEEY_SECRETS_DIRECTORY}/cap-secret" }
+  valkey-url: { file: "${PLEEY_SECRETS_DIRECTORY}/valkey-url" }
+  valkey.conf: { file: "${PLEEY_SECRETS_DIRECTORY}/valkey.conf" }
+  smtp-user: { file: "${PLEEY_SECRETS_DIRECTORY}/smtp-user" }
+  smtp-password: { file: "${PLEEY_SECRETS_DIRECTORY}/smtp-password" }
+  storage-access-key: { file: "${PLEEY_SECRETS_DIRECTORY}/storage-access-key" }
+  storage-secret-key: { file: "${PLEEY_SECRETS_DIRECTORY}/storage-secret-key" }
+  storage.json: { file: "${PLEEY_SECRETS_DIRECTORY}/storage.json" }
+  tls.crt: { file: "${PLEEY_SECRETS_DIRECTORY}/tls.crt" }
+  tls.key: { file: "${PLEEY_SECRETS_DIRECTORY}/tls.key" }
+
+networks:
+  application:
+  proxy:
+    ipam:
+      config:
+        - subnet: ${PLEEY_TRUSTED_PROXY_CIDRS}
+
+volumes:
+  postgres-data:

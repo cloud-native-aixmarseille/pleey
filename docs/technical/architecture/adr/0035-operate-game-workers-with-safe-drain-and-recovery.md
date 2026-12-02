@@ -16,7 +16,7 @@ One realtime process hosts several parties. Adding processes supplies capacity b
 
 ### Responsibilities and capacity
 
-Application/runtime code owns party identity, committed state, exclusive ownership, handover, reconstruction and authorized reattachment. Infrastructure owns worker lifecycle, desired counts, resources, routes, shutdown budgets and autoscaling. Connect them through framework-free lifecycle operations with instance identity, admission state, capacity, operation progress and completion evidence.
+Application/runtime code owns party identity, committed state, exclusive ownership, handover, reconstruction and authorized reattachment. Infrastructure owns worker lifecycle, desired counts, resources, routes, shutdown budgets and autoscaling. Connect them through lifecycle operations with framework-free input/result contracts carrying instance identity, admission state, capacity, operation progress and completion evidence. Backend implementation classes may use Nest injection metadata under [ADR 0042 B16](./0042-review-backend-feature-and-runtime-boundaries.md#b16-nest-dependency-injection-boundary-validated-2026-12-02); platform and workflow SDK behavior stays in adapters.
 
 Use native Colyseus placement/discovery, [ADR 0032's durable ownership and fencing](./0032-persist-game-commands-and-fence-runtime-ownership.md#ownership-and-fencing), and Temporal for distributed operation progression. Keep stable party/session identity; a browser WebSocket may close and reconnect when its owner changes. No separate realtime gateway is required to preserve the socket itself.
 

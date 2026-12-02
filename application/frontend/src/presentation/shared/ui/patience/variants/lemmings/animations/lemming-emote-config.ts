@@ -1,4 +1,4 @@
-import type { IdleVariantConfig } from '../lemmings-idle-variant-registry';
+import type { IdleVariantConfig } from '../idle-variant-config.js';
 
 export const emoteIdleConfig: IdleVariantConfig = {
   variant: 'emote',

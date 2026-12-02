@@ -9,7 +9,7 @@ import { Badge } from '../../../../../shared/ui/feedback/badge';
 import { AppIcon } from '../../../../../shared/ui/icons/app-icon';
 import { ActionRow, SplitWrapRow, WrapRow } from '../../../../../shared/ui/layout/containers';
 import { SummaryText, SupportingText } from '../../../../../shared/ui/layout/typography';
-import type { PlayableItemKindConfig } from '../playable-content-management-model';
+import type { PlayableItemKindConfig } from '../playable-content-management-types.js';
 import type { PlayableItemEditorValidator } from '../playable-item-editor-validator';
 import { type PlayableManagementDropPreview } from '../playable-management-drag-placement';
 import { PlayableManagementIconActionButton } from '../playable-management-icon-action-button';

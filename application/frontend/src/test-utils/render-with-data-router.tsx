@@ -6,7 +6,7 @@ import { AppProviders } from '../app/bootstrap/app-providers';
 import { createAppContainer } from '../app/bootstrap/create-app-container';
 
 export function renderWithDataRouter(ui: ReactElement, { initialPath = '/' } = {}) {
-  const providerFactories = createAppProviderFactories(createAppContainer());
+  const providerFactories = createAppProviderFactories(createAppContainer({ appVersion: 'test', feedbackUrl: '' }));
   const router = createMemoryRouter(
     [{ path: '*', element: <AppProviders providerFactories={providerFactories}>{ui}</AppProviders> }],
     { initialEntries: [initialPath] },

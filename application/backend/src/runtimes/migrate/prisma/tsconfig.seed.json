@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "outDir": "../dist/seed",
+    "declaration": false,
+    "sourceMap": false,
+    "incremental": false,
+    "customConditions": []
+  },
+  "include": ["seed.ts"]
+}

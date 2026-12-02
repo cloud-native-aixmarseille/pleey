@@ -1,6 +1,6 @@
 import { GameType } from '@pleey/domain/game';
 import { PartyJoinReceiptStatus, PartyPlayerKind } from '@pleey/domain/party';
-import { decodeActionPermission } from '@pleey/domain/shared/primitives';
+import { decodeActionPermission } from '@pleey/domain/permissions';
 import { inject, injectable } from 'inversify';
 import { PartyActionIdentifier } from '../../../../application/game/party/shared/services/identifiers/party-action-identifier';
 import { PartyIdentifier } from '../../../../application/game/party/shared/services/identifiers/party-identifier';

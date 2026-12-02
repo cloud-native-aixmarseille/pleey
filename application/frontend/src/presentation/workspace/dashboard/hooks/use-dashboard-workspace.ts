@@ -1,4 +1,4 @@
-import type { PaginatedResult } from '@pleey/domain/shared/primitives';
+import type { PaginatedResult } from '@pleey/domain/pagination';
 import { useEffect, useRef, useState } from 'react';
 import type { DashboardWorkspaceGateway } from '../../../../application/workspace/dashboard/facades/dashboard-workspace.facade';
 import type { Organization, OrganizationId } from '../../../../domains/organization/entities/organization';

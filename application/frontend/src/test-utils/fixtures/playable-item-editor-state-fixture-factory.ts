@@ -1,4 +1,4 @@
-import type { PlayableItemEditorState } from '../../presentation/game/types/shared/management/playable-content-management-model';
+import type { PlayableItemEditorState } from '../../presentation/game/types/shared/management/playable-content-management-types.js';
 
 export class PlayableItemEditorStateFixtureFactory {
   create(overrides: Partial<PlayableItemEditorState> = {}): PlayableItemEditorState {

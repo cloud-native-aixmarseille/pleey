@@ -21,7 +21,8 @@ import {
   type PartyGameTypeRuntimeView,
   usePartyGameTypeRuntimeRegistry,
 } from '../../contexts/party-game-type-runtime-registry-context';
-import { PartyLobbyRouteKind, type PartyLobbyScreenState, PartyScreenSection } from '../use-party-lobby-screen-state';
+import { PartyLobbyRouteKind, PartyScreenSection } from '../party-lobby-screen-route-utils.js';
+import { type PartyLobbyScreenState } from '../use-party-lobby-screen-state';
 import { usePartyScreenWakeLock } from '../use-party-screen-wake-lock';
 import { PartyFinalSummaryPanel } from './party-final-summary-panel';
 import { mobilePlayerSurfaceBackdropStyle } from './party-screen-content.styles';

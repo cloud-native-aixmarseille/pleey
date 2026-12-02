@@ -1,8 +1,5 @@
-import {
-  type PlayableItemEditorState,
-  type PlayableItemKindConfig,
-  resolvePlayableItemKindOption,
-} from './playable-content-management-model';
+import { type PlayableItemEditorState, type PlayableItemKindConfig } from './playable-content-management-types.js';
+import { resolvePlayableItemKindOption } from './playable-item-kind-option.js';
 
 export const MAX_PLAYABLE_OUTCOME_COUNT = 8;
 

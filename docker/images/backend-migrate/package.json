@@ -1,0 +1,25 @@
+{
+  "name": "@pleey/image-backend-migrate",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Pleey migrate image assembly",
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "files": [
+    "dist/**"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint:ci": "pnpm typecheck && biome ci --error-on-warnings ."
+  },
+  "dependencies": {
+    "@pleey/backend-migrate": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "@types/node": "^26.6.6",
+    "@biomejs/biome": "^2.6.8"
+  }
+}

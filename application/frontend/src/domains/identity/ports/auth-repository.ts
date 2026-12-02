@@ -1,5 +1,5 @@
 import type { AuthSession } from '@pleey/domain/identity';
-import type { PaginatedResult, PaginationQuery } from '@pleey/domain/shared/primitives';
+import type { PaginatedResult, PaginationQuery } from '@pleey/domain/pagination';
 import type { User } from '../entities/user';
 import type { UserSessionOverview } from '../entities/user-session-details';
 

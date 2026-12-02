@@ -1,14 +1,15 @@
 import fs from "node:fs";
-import path from "node:path";
 import { createRequire } from "node:module";
+import path from "node:path";
+import workspaceDiscovery from "./backend-workspaces.cjs";
 
 const workspaceRoot = path.resolve(import.meta.dirname, "..", "..");
 const DEFAULT_SOURCE_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx"];
 const DEFAULT_IGNORED_DIRECTORIES = new Set(["node_modules", "dist", "coverage"]);
 const typeScriptCache = new Map();
 
-function defaultShouldCheckAppFile(relativePath) {
-  if (relativePath.startsWith("src/app/")) {
+function defaultShouldCheckAppFile(relativePath, compositionPaths) {
+  if (compositionPaths.some((prefix) => relativePath.startsWith(prefix)) || relativePath === "src/main.ts") {
     return false;
   }
 
@@ -25,17 +26,24 @@ function defaultShouldCheckAppFile(relativePath) {
 
 const DEFAULT_APP_PROJECT_DEFINITIONS = {
   frontend: {
+    kind: "frontend",
     rootCandidates: [path.join(workspaceRoot, "application/frontend"), "/usr/src/app"],
     sourceRootRelativePath: "src",
     label: "Frontend",
-    shouldCheckFile: defaultShouldCheckAppFile,
+    shouldCheckFile: (relativePath) => defaultShouldCheckAppFile(relativePath, ["src/app/"]),
   },
-  backend: {
-    rootCandidates: [path.join(workspaceRoot, "application/backend"), "/usr/src/app"],
-    sourceRootRelativePath: "src",
-    label: "Backend",
-    shouldCheckFile: defaultShouldCheckAppFile,
-  },
+  ...Object.fromEntries(
+    workspaceDiscovery.backendWorkspaces(workspaceRoot).map(({ name, directory }) => [
+      name.slice("@pleey/".length),
+      {
+        kind: "backend",
+        rootCandidates: [path.join(workspaceRoot, directory)],
+        sourceRootRelativePath: "src",
+        label: name,
+        shouldCheckFile: (relativePath) => defaultShouldCheckAppFile(relativePath, ["src/composition/", "src/configuration/"]),
+      },
+    ]),
+  ),
 };
 
 function resolveProjectRoot(project) {
@@ -203,6 +211,7 @@ function createTypeScriptLanguageService(ts, options) {
   const host = {
     directoryExists: ts.sys.directoryExists?.bind(ts.sys),
     fileExists: ts.sys.fileExists,
+    realpath: ts.sys.realpath,
     getCompilationSettings: () => compilerOptions,
     getCurrentDirectory: () => currentDirectory,
     getDefaultLibFileName: (settings) => ts.getDefaultLibFilePath(settings),
@@ -224,7 +233,6 @@ function createTypeScriptLanguageService(ts, options) {
 }
 
 export {
-  DEFAULT_APP_PROJECT_DEFINITIONS,
   createTypeScriptCompilerOptions,
   createTypeScriptLanguageService,
   loadTsConfigProgram,

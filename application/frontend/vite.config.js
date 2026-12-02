@@ -25,7 +25,7 @@ export default defineConfig(() => {
     server: {
       port: 5173,
       host: true,
-      allowedHosts: ['frontend', 'pleey.localhost'],
+      allowedHosts: ['frontend-web', 'gateway', 'pleey.localhost'],
       proxy: {
         '/api': {
           target: proxyTarget,

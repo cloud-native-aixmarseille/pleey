@@ -1,4 +1,4 @@
-import type { PaginatedResult } from '@pleey/domain/shared/primitives';
+import type { PaginatedResult } from '@pleey/domain/pagination';
 import { inject, injectable } from 'inversify';
 import type { Project } from '../../../../domains/project/entities/project';
 import {

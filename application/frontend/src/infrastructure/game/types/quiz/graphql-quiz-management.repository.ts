@@ -1,5 +1,5 @@
 import type { GameTypeId, QuizQuestionId, QuizQuestionKind } from '@pleey/domain/game';
-import { PAGINATION_LIMITS } from '@pleey/domain/shared/primitives';
+import { PAGINATION_LIMITS } from '@pleey/domain/pagination';
 import { inject, injectable } from 'inversify';
 import { GameIdentifier } from '../../../../application/game/shared/services/identifiers/game-identifier';
 import { QuizQuestionIdentifier } from '../../../../application/game/types/quiz/services/quiz-question-identifier';

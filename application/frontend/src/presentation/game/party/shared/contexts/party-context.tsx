@@ -7,7 +7,7 @@ import type {
   PartyObservationPort,
   PartyRuntimeNotice,
 } from '../../../../../domains/game/party/shared/ports/party-observation.port';
-import { PartyProviderRequiredError } from '../../../../../domains/shared/errors/presentation-context-error-code';
+import { PartyProviderRequiredError } from '../../../../../domains/shared/errors/party-provider-required-error.js';
 import { usePartyDependencies } from './party-dependencies-context';
 import { type PartyStageScoreboardSnapshot, updatePartyStageScoreboard } from './party-stage-scoreboard.model';
 import { PartyStageScoreboardContext } from './party-stage-scoreboard-context';

@@ -5,10 +5,7 @@ import { ContentStack, PageContainer, SectionContainer } from '../../../../share
 import { InsetPanel } from '../../../../shared/ui/layout/panels';
 import { ConfirmDialog } from '../../../../shared/ui/overlay/confirm-dialog';
 import { useWorkspaceDependencies } from '../../../../workspace/shared/contexts/workspace-dependencies-context';
-import {
-  createPlayableItemEditorStateFromItem,
-  type PlayableContentManagementScreenProps,
-} from './playable-content-management-model';
+import { createPlayableItemEditorStateFromItem } from './playable-content-management-model';
 import {
   MetadataPanel,
   PlayableManagementEditorLayout,
@@ -17,6 +14,7 @@ import {
   PlayableManagementTabs,
   ReviewPanel,
 } from './playable-content-management-screen-sections';
+import { type PlayableContentManagementScreenProps } from './playable-content-management-types.js';
 import { PlayableManagementHeader } from './playable-management-header';
 import { PlayableManagementPromptEditor } from './playable-management-prompt-editor';
 import { PlayableManagementStageRail } from './stage-rail';

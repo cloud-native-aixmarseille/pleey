@@ -13,9 +13,11 @@ import {
   createEmptyPlayableItemEditorState,
   createPlayableItemEditorStateFromItem,
   createPlayableItemInput,
+} from './playable-content-management-model';
+import {
   type PlayableContentManagementScreenProps,
   type PlayableItemEditorState,
-} from './playable-content-management-model';
+} from './playable-content-management-types.js';
 
 type ConfirmRequest =
   | { readonly kind: 'deleteGame'; readonly title: string }

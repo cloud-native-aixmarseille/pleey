@@ -1,4 +1,4 @@
-import type { PaginatedResult } from '@pleey/domain/shared/primitives';
+import type { PaginatedResult } from '@pleey/domain/pagination';
 
 export interface UserSessionDetails {
   readonly id: string;

@@ -5,7 +5,7 @@ import { PartyRuntimePhase } from '../../../../../domains/game/party/shared/enti
 import { PartyFixtureFactory } from '../../../../../test-utils/fixtures/party-fixture-factory';
 import { StageIdentifierMockFactory } from '../../../../../test-utils/mocks/stage-identifier-mock-factory';
 import { PartyLobbyRuntimeRedirectResolver } from './party-lobby-runtime-redirect-resolver';
-import { PartyScreenSection } from './use-party-lobby-screen-state';
+import { PartyScreenSection } from './party-lobby-screen-route-utils.js';
 
 const partyFixtureFactory = new PartyFixtureFactory();
 const resolver = new PartyLobbyRuntimeRedirectResolver();

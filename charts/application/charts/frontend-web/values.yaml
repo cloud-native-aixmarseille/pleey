@@ -1,0 +1,23 @@
+enabled: true
+nameOverride: ''
+imagePullSecrets: []
+image:
+  repository: ghcr.io/cloud-native-aixmarseille/pleey/frontend-web
+  tag: 2.0.0
+  digest: ''
+  pullPolicy: IfNotPresent
+replicas: 1
+resources:
+  requests:
+    cpu: 25m
+    memory: 32Mi
+  limits:
+    cpu: 500m
+    memory: 128Mi
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []
+tests:
+  enabled: true

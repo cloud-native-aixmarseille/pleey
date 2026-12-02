@@ -26,7 +26,7 @@ P05-M's [source review and alternatives](../../architecture/adr/0035-operate-gam
 
 ## Starting points
 
-Extend Phase 02's native job handlers/shutdown, Phase 03's processing pools, Phase 04's HPA/Prometheus Adapter integration and the existing [telemetry setup](../../../../application/backend/src/infrastructure/telemetry/otel.config.ts). Reuse [Helm values/schema](../../../../charts/application/values.yaml), existing CI/deployment test harnesses and the complete release/recovery procedures. Do not create another platform lifecycle interface.
+Extend Phase 02's native job handlers/shutdown, Phase 03's processing pools, Phase 04's HPA/Prometheus Adapter integration and the [B11-selected telemetry package](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md#b11-telemetry-ownership-and-lifecycle-validated-2026-12-02) at `application/backend/src/platform/telemetry/`. Reuse [Helm values/schema](../../../../charts/application/values.yaml), existing CI/deployment test harnesses and the complete release/recovery procedures. Do not create another platform lifecycle interface.
 
 ## Ordered implementation
 

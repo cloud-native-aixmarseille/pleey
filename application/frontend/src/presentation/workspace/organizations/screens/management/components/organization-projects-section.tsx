@@ -1,4 +1,4 @@
-import type { ActionPermission } from '@pleey/domain/shared/primitives';
+import type { ActionPermission } from '@pleey/domain/permissions';
 import type { Project, ProjectId } from '../../../../../../domains/project/entities/project';
 import { Button } from '../../../../../shared/ui/actions/button';
 import { StatusBanner } from '../../../../../shared/ui/feedback/status-banner';

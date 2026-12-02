@@ -1,0 +1,14 @@
+import { GameErrorCode } from '@pleey/domain/errors';
+import type { ActionPermission } from '@pleey/domain/permissions';
+
+export class PartyObservationPolicy {
+  decide(facts: {
+    readonly isPrivate: boolean;
+    readonly isHost: boolean;
+    readonly isVerifiedParticipant: boolean;
+  }): ActionPermission<GameErrorCode> {
+    return facts.isPrivate === false || facts.isHost || facts.isVerifiedParticipant
+      ? { allowed: true, reason: null }
+      : { allowed: false, reason: GameErrorCode.PARTY_NOT_FOUND };
+  }
+}

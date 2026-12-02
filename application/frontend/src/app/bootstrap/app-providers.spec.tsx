@@ -4,7 +4,7 @@ import { createAppProviderFactories } from './app-provider-factory';
 import { AppProviders } from './app-providers';
 import { createAppContainer } from './create-app-container';
 
-const container = createAppContainer();
+const container = createAppContainer({ appVersion: 'test', feedbackUrl: '' });
 const providerFactories = createAppProviderFactories(container);
 
 describe('AppProviders', () => {

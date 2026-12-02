@@ -1,4 +1,4 @@
-import type { PartyActionId, PartyId, PartyPin, PartyStageId } from '@pleey/domain/party';
+import type { PartyActionId, PartyId } from '@pleey/domain/party';
 import { useEffect, useRef, useState } from 'react';
 import { HostPartyRuntimeCommand } from '../../../../../domains/game/party/host/ports/party-host-runtime-controls.port';
 import type { PartyObservation } from '../../../../../domains/game/party/shared/entities/party-observation';
@@ -7,6 +7,7 @@ import { usePartyLobbyHostRuntime } from '../../host/screens/use-party-lobby-hos
 import { usePartyLobbyJoinSession } from '../../player/screens/use-party-lobby-join-session';
 import { usePartyLobbyPlayerSession } from '../../player/screens/use-party-lobby-player-session';
 import { usePartyDependencies } from '../contexts/party-dependencies-context';
+import type { PartyLobbyScreenProps } from './party-lobby-screen-props';
 import {
   defaultResolveDashboardRoute,
   defaultResolveHomeRoute,
@@ -20,27 +21,6 @@ import {
 } from './party-lobby-screen-route-utils';
 import { usePartyLobbyScreenViewState } from './use-party-lobby-screen-view-state';
 import { usePartySessionRecovery } from './use-party-session-recovery';
-
-export {
-  PartyLobbyRouteKind,
-  PartyScreenSection,
-  resolveDefaultPartyAbsoluteUrl,
-} from './party-lobby-screen-route-utils';
-
-export interface PartyLobbyScreenProps {
-  readonly routeKind?: PartyLobbyRouteKind;
-  readonly normalizePin?: (pin: string | undefined) => PartyPin | null;
-  readonly normalizePartyId?: (partyId: string | undefined) => PartyId | null;
-  readonly resolveDashboardRoute?: () => string;
-  readonly resolveHomeRoute?: () => string;
-  readonly resolvePartyAbsoluteUrl?: (pin: PartyPin) => string;
-  readonly resolvePartyLobbyRoute?: (partyId: PartyId) => string;
-  readonly resolvePartyLeaderboardRoute?: (partyId: PartyId) => string;
-  readonly resolvePartyResultRoute?: (partyId: PartyId, stageId: PartyStageId) => string;
-  readonly resolvePartyStageRoute?: (partyId: PartyId, stageId: PartyStageId) => string;
-  readonly resolveJoinPartyRoute?: (pin: PartyPin) => string;
-  readonly screenSection?: PartyScreenSection;
-}
 
 export interface PartyLobbyScreenState {
   readonly advanceStage: () => Promise<void>;

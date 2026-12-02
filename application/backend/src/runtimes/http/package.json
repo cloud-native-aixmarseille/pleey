@@ -1,0 +1,96 @@
+{
+  "name": "@pleey/backend-http",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Pleey backend http",
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "files": [
+    "dist/**",
+    "!dist/**/*.spec.*",
+    "!dist/test-utils/**",
+    "!dist/exports/testing.*",
+    "src/i18n/**"
+  ],
+  "exports": {
+    "./testing": {
+      "pleey-source": "./src/exports/testing.ts"
+    },
+    "./runtime": {
+      "pleey-source": "./src/runtime.ts",
+      "types": "./dist/runtime.d.ts",
+      "default": "./dist/runtime.js"
+    },
+    "./configuration": {
+      "pleey-source": "./src/configuration.ts",
+      "types": "./dist/configuration.d.ts",
+      "default": "./dist/configuration.js"
+    },
+    "./i18n/en/auth.json": "./dist/i18n/en/auth.json"
+  },
+  "scripts": {
+    "build": "nest build && node ../../../../../scripts/assemble-backend-translations.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node ../../../../../scripts/assemble-backend-translations.mjs && vitest run",
+    "test:ci": "node ../../../../../scripts/assemble-backend-translations.mjs && vitest run --reporter=default --reporter=junit --outputFile.junit=junit.xml --coverage.enabled --coverage.reporter=lcov --coverage.reporter=text",
+    "test:watch": "node ../../../../../scripts/assemble-backend-translations.mjs && vitest --watch",
+    "lint:guards": "node ../../../../../scripts/lint-backend-package.mjs backend-http",
+    "lint:ci": "pnpm lint:guards && pnpm typecheck && biome ci --config-path biome.json --error-on-warnings .",
+    "lint:fix": "biome check --config-path biome.json --write --error-on-warnings .",
+    "format": "biome format --config-path biome.json --write .",
+    "test:e2e": "node ../../../../../scripts/assemble-backend-translations.mjs && vitest run --config test/vitest.config.e2e.mts"
+  },
+  "dependencies": {
+    "@nestjs/apollo": "^14.2.1",
+    "@nestjs/common": "^12.5.1",
+    "@nestjs/core": "^12.5.1",
+    "@nestjs/graphql": "^14.2.1",
+    "@nestjs/jwt": "^12.0.5",
+    "@nestjs/passport": "^12.0.2",
+    "@nestjs/platform-express": "^12.5.1",
+    "@nestjs/platform-socket.io": "^12.5.1",
+    "@nestjs/terminus": "^12.2.0",
+    "@nestjs/websockets": "^12.5.1",
+    "@pleey/backend-bootstrap": "workspace:*",
+    "@pleey/backend-configuration": "workspace:*",
+    "@pleey/backend-database": "workspace:*",
+    "@pleey/backend-games": "workspace:*",
+    "@pleey/backend-identity": "workspace:*",
+    "@pleey/backend-media": "workspace:*",
+    "@pleey/backend-parties": "workspace:*",
+    "@pleey/backend-primitives": "workspace:*",
+    "@pleey/backend-telemetry": "workspace:*",
+    "@pleey/backend-themes": "workspace:*",
+    "@pleey/backend-workspaces": "workspace:*",
+    "@pleey/domain": "workspace:*",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "express": "5.3.0",
+    "graphql": "^16.15.0",
+    "graphql-upload-minimal": "^1.6.5",
+    "nestjs-i18n": "^10.8.5",
+    "passport-jwt": "^4.0.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "socket.io": "^4.8.4",
+    "zod": "^4.6.7",
+    "@as-integrations/express5": "^1.1.2",
+    "graphql-ws": "^6.4.3",
+    "passport": "^0.7.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "@nestjs/cli": "^12.0.13",
+    "@nestjs/schematics": "^12.0.13",
+    "@nestjs/testing": "^12.5.1",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.6",
+    "@types/passport-jwt": "^4.0.1",
+    "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.1.1",
+    "supertest": "^7.3.2",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.1"
+  }
+}

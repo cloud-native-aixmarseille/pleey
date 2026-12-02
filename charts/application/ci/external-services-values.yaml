@@ -1,0 +1,16 @@
+postgresql:
+  enabled: false
+valkey:
+  enabled: false
+seaweedfs:
+  enabled: false
+routing:
+  media:
+    enabled: false
+backend:
+  config:
+    environment:
+      MEDIA_STORAGE_ENDPOINT: https://storage.example.com
+      MEDIA_PUBLIC_BASE_URL: https://storage.example.com/pleey-media
+      MEDIA_REQUIRE_HTTPS: "true"
+  # DATABASE_URL, VALKEY_URL and storage credentials remain external Secret references.

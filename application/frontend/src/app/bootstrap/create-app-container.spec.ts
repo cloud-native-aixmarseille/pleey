@@ -15,7 +15,7 @@ describe('createAppContainer', () => {
   describe('create()', () => {
     it('returns an Inversify Container', () => {
       // Arrange + Act
-      const container = createAppContainer();
+      const container = createAppContainer({ appVersion: 'test', feedbackUrl: '' });
 
       // Assert
       expect(container).toBeInstanceOf(Container);
@@ -23,7 +23,7 @@ describe('createAppContainer', () => {
 
     it('resolves the routeRegistry token to a RouteRegistry instance', () => {
       // Arrange + Act
-      const container = createAppContainer();
+      const container = createAppContainer({ appVersion: 'test', feedbackUrl: '' });
 
       // Assert
       expect(container.get<RouteRegistry>(ROUTE_REGISTRY)).toBeInstanceOf(RouteRegistry);
@@ -31,7 +31,7 @@ describe('createAppContainer', () => {
 
     it('resolves the gameTypeCatalogGateway token to a gateway with listCatalog', () => {
       // Arrange
-      const container = createAppContainer();
+      const container = createAppContainer({ appVersion: 'test', feedbackUrl: '' });
 
       // Act
       const gateway = container.get<GameTypeCatalogGateway>(GAME_TYPE_CATALOG_GATEWAY);
@@ -41,7 +41,7 @@ describe('createAppContainer', () => {
 
     it.each(Object.values(GameType))('registers a party runtime view for %s', (gameType) => {
       // Arrange
-      const container = createAppContainer();
+      const container = createAppContainer({ appVersion: 'test', feedbackUrl: '' });
       const registry = container.get(AppPartyGameTypeRuntimeRegistry);
 
       // Act
@@ -53,7 +53,7 @@ describe('createAppContainer', () => {
 
     it('returns the same RouteRegistry singleton on repeated resolution', () => {
       // Arrange
-      const container = createAppContainer();
+      const container = createAppContainer({ appVersion: 'test', feedbackUrl: '' });
 
       const first = container.get<RouteRegistry>(ROUTE_REGISTRY);
       // Act
@@ -65,7 +65,7 @@ describe('createAppContainer', () => {
 
     it('resolves the normalized app provider factories from bootstrap modules', () => {
       // Arrange
-      const container = createAppContainer();
+      const container = createAppContainer({ appVersion: 'test', feedbackUrl: '' });
 
       // Act
       const providerFactories = createAppProviderFactories(container);

@@ -41,7 +41,7 @@ import { PlayerRuntimeNoticeMessageResolver } from '../../player/screens/compone
 import { GuestPartyEntryDraftFactory } from '../../player/screens/guest-party-entry-draft-factory';
 import { PartyLobbyRuntimeRedirectResolver } from './party-lobby-runtime-redirect-resolver';
 import { PartyLobbyScreen } from './party-lobby-screen';
-import { PartyLobbyRouteKind, PartyScreenSection } from './use-party-lobby-screen-state';
+import { PartyLobbyRouteKind, PartyScreenSection } from './party-lobby-screen-route-utils.js';
 
 vi.mock('../../../../shared/guide/guide-context', () => ({
   useGuide: () => ({ isCompleted: () => false, startTour: () => false, stopTour: () => undefined }),

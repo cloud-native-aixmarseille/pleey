@@ -14,5 +14,3 @@ export const GAME_TYPE_REGISTRY_ERROR_DEFINITIONS: Readonly<
     messageKey: MISSING_GAME_TYPE_CONTRIBUTOR_ERROR_CODE,
   },
 };
-
-export { MissingGameTypeContributorError } from './missing-game-type-contributor-error';

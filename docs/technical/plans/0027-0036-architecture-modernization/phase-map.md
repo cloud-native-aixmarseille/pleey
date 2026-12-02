@@ -1,6 +1,6 @@
 # Six production releases
 
-The owner approved these revised boundaries in [ADR 0040](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md) and completed all six detailed phase reviews on 2026-12-01. Each row is one complete implementation PR, merged only after its acceptance checks. No implementation has started.
+The owner approved these revised boundaries in [ADR 0040](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md) and completed all six detailed phase reviews on 2026-12-01. Each row is one complete implementation PR, merged only after its acceptance checks. Phase 01 is implemented in [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616), including the structural revision from [ADR 0042](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md), with qualification and merge tracked in that PR. Phases 02-06 have not started; implementation and qualification evidence is tracked in the [plan index](index.md).
 
 | Phase | Implementation plan                                                                | PR outcome                                                                  | Prerequisite                       |
 | ----- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------- |

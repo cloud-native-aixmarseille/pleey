@@ -32,6 +32,8 @@ jobs:
   ci:
     needs: scope
     uses: $/.github/workflows/__shared-ci.yml
+    secrets:
+      DHI_TOKEN: ${{ secrets.DHI_TOKEN }}
     with:
       documentation-only: ${{ needs.scope.outputs.scope == 'documentation' }}
     permissions:

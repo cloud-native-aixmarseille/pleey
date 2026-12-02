@@ -31,7 +31,7 @@ export const UserRepositoryProvider = Symbol('UserRepository');
 export abstract class GameCatalogPort { abstract listGames(...): Promise<...>; }
 ```
 
-Bind in `app/modules/`:
+Bind in `runtimes/http/src/composition/modules/`:
 
 ```typescript
 { provide: UserRepositoryProvider, useExisting: PrismaUserRepository }
@@ -52,7 +52,7 @@ export class GameManagementResolver {
 
 Each GraphQL query, mutation, and subscription must delegate application behavior to a use-case `execute()` method. Resolvers must not inject or call repositories, infrastructure adapters, or business services directly. Use cases own authorization, orchestration, and port access; shared business services are dependencies of use cases.
 
-Resolvers may parse identifiers, extract authentication context, adapt upload streams, and present results with transport helpers. Field resolvers may project already-loaded values directly; fetching additional data requires a use case. The `_lint:resolvers` guard checks these boundaries, including import aliases and reexports. See [ADR 0002](../../architecture/adr/0002-use-clean-architecture-with-strict-boundaries.md).
+Resolvers may parse identifiers, extract authentication context, adapt upload streams, and present results with transport helpers. Field resolvers may project already-loaded values directly; fetching additional data requires a use case. The HTTP package's `lint:guards` checks these boundaries, including import aliases and reexports. See [ADR 0002](../../architecture/adr/0002-use-clean-architecture-with-strict-boundaries.md).
 
 Controllers and gateways also stay thin; keep their orchestration in application use cases.
 
@@ -91,7 +91,7 @@ Use-cases and runtime services throw domain errors, and `I18nHttpExceptionFilter
 
 ## Runtime Config
 
-Read `process.env` only in `src/app/config/`. Runtime code receives config via DI tokens such as `APP_SERVER_CONFIG` and `GAME_SOCKET_CORS_OPTIONS`.
+Read `process.env` only in `application/backend/src/platform/configuration/src/`. Runtime code receives config via DI tokens such as `APP_SERVER_CONFIG` and `GAME_SOCKET_CORS_OPTIONS`.
 
 ## Scoped event themes
 

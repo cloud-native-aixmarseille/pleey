@@ -5,7 +5,9 @@
     "ghcr.io/devcontainers/features/common-utils:2": {
       "configureZshAsDefaultShell": true
     },
-    "ghcr.io/devcontainers/features/node:2": {},
+    "ghcr.io/devcontainers/features/node:2": {
+      "version": "26.14.0"
+    },
     "ghcr.io/devcontainers/features/docker-in-docker:4": {
       "moby": false
     },
@@ -20,10 +22,8 @@
         "eamodio.gitlens",
         "github.vscode-github-actions",
         "ms-vscode.makefile-tools",
-        "dbaeumer.vscode-eslint",
-        "esbenp.prettier-vscode",
-        "bradlc.vscode-tailwindcss",
-        "vitest.explorer"
+        "vitest.explorer",
+        "biomejs.biome"
       ],
       "mcp": {
         "servers": {
@@ -42,5 +42,6 @@
         }
       }
     }
-  }
+  },
+  "postCreateCommand": "corepack enable && pnpm install --frozen-lockfile"
 }

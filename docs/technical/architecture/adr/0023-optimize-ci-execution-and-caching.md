@@ -206,9 +206,9 @@ using `tag@sha256:digest`. Registry inspection verified OCI image-index digests,
 including Linux amd64 and arm64 manifests; selecting the index preserves platform
 selection for local builds. The chosen Nginx input is the successfully validated
 image from the discarded fourth attempt. Keep the readable version tag alongside
-the digest. The exact references are maintained in the
-[backend](../../../../application/backend/Dockerfile) and
-[frontend](../../../../application/frontend/Dockerfile) Dockerfiles.
+the digest. The historical references are preserved in the
+[backend](https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/application/backend/Dockerfile) and
+[frontend](https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/application/frontend/Dockerfile) Dockerfiles from the pre-workspace implementation.
 
 This is an additional accepted P0 decision: mutable base tags invalidated the
 measurement, so fixed application base inputs are a prerequisite to the restarted

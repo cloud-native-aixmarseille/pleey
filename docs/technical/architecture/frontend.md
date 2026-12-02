@@ -69,7 +69,7 @@ Facades in `application/*/facades/` aggregate multiple use-cases for coarse-grai
 
 ## Framework Abstractions
 
-All third-party UI/routing/form/i18n frameworks are hidden behind port interfaces in `application/shared/ports/`:
+All third-party UI/routing/form/i18n frameworks are hidden behind port interfaces in `application/frontend/src/application/shared/ports/`:
 
 | Port              | Adapter                          | Library              |
 | ----------------- | -------------------------------- | -------------------- |

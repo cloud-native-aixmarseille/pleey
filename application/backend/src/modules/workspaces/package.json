@@ -1,0 +1,74 @@
+{
+  "name": "@pleey/backend-workspaces",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Pleey backend workspaces",
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "files": [
+    "dist/**",
+    "!dist/**/*.spec.*",
+    "!dist/test-utils/**",
+    "!dist/exports/testing.*",
+    "src/i18n/**"
+  ],
+  "exports": {
+    "./application": {
+      "pleey-source": "./src/exports/application.ts",
+      "types": "./dist/exports/application.d.ts",
+      "default": "./dist/exports/application.js"
+    },
+    "./domain": {
+      "pleey-source": "./src/exports/domain.ts",
+      "types": "./dist/exports/domain.d.ts",
+      "default": "./dist/exports/domain.js"
+    },
+    "./infrastructure": {
+      "pleey-source": "./src/exports/infrastructure.ts",
+      "types": "./dist/exports/infrastructure.d.ts",
+      "default": "./dist/exports/infrastructure.js"
+    },
+    "./testing": {
+      "pleey-source": "./src/exports/testing.ts"
+    },
+    "./i18n/fr/organization.json": "./src/i18n/fr/organization.json",
+    "./i18n/fr/project.json": "./src/i18n/fr/project.json",
+    "./i18n/en/organization.json": "./src/i18n/en/organization.json",
+    "./i18n/en/project.json": "./src/i18n/en/project.json",
+    "./api": {
+      "pleey-source": "./src/exports/api.ts",
+      "types": "./dist/exports/api.d.ts",
+      "default": "./dist/exports/api.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=junit.xml --coverage.enabled --coverage.reporter=lcov --coverage.reporter=text",
+    "test:watch": "vitest --watch",
+    "lint:guards": "node ../../../../../scripts/lint-backend-package.mjs backend-workspaces",
+    "lint:ci": "pnpm lint:guards && pnpm typecheck && biome ci --config-path biome.json --error-on-warnings .",
+    "lint:fix": "biome check --config-path biome.json --write --error-on-warnings .",
+    "format": "biome format --config-path biome.json --write ."
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.5.1",
+    "@pleey/backend-database": "workspace:*",
+    "@pleey/backend-identity": "workspace:*",
+    "@pleey/backend-primitives": "workspace:*",
+    "@pleey/backend-themes": "workspace:*",
+    "@pleey/domain": "workspace:*",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "@types/node": "^26.6.6",
+    "@vitest/coverage-v8": "^5.1.1",
+    "typescript": "^6.0.3",
+    "uuid": "^14.0.3",
+    "vitest": "^5.1.1"
+  }
+}

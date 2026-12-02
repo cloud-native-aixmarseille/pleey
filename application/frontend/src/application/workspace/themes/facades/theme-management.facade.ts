@@ -1,4 +1,4 @@
-import type { PaginationQuery } from '@pleey/domain/shared/primitives';
+import type { PaginationQuery } from '@pleey/domain/pagination';
 import type { ThemeDocument, ThemeId } from '@pleey/domain/theme';
 import { inject, injectable } from 'inversify';
 import type { OrganizationId } from '../../../../domains/organization/entities/organization';

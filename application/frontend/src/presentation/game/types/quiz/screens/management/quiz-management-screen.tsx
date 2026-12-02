@@ -1,11 +1,11 @@
 import type { QuizQuestionId, QuizQuestionKind } from '@pleey/domain/game';
 import type { PlayableContentManagementGateway } from '../../../../../../application/game/types/shared/gateways/playable-management.gateway';
 import { PresentationRedirect, usePresentationParams } from '../../../../../shared/routing/router';
+import { PlayableContentManagementScreen } from '../../../shared/management/playable-content-management-screen';
 import type {
   ManagementGameTypeIdParser,
   PlayableItemKindConfig,
-} from '../../../shared/management/playable-content-management-model';
-import { PlayableContentManagementScreen } from '../../../shared/management/playable-content-management-screen';
+} from '../../../shared/management/playable-content-management-types.js';
 
 const quizItemKindConfig: PlayableItemKindConfig<QuizQuestionKind> = {
   defaultKind: 'multiple',

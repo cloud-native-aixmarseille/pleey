@@ -1,6 +1,6 @@
 import type { MotionProps, Transition } from 'motion/react';
 import { motion } from 'motion/react';
-import type { IdleVariantConfig } from '../lemmings-idle-variant-registry';
+import type { IdleVariantConfig } from '../idle-variant-config.js';
 
 interface PortalRingProps {
   readonly animate: MotionProps['animate'];

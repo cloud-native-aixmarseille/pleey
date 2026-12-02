@@ -1,5 +1,5 @@
 {
-  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "$schema": "../../node_modules/@biomejs/biome/configuration_schema.json",
   "root": false,
   "files": {
     "includes": [
@@ -12,13 +12,23 @@
       "!dist",
       "!dist-types",
       "!coverage",
-      "!lcov-report"
+      "!lcov-report",
+      "!src/generated"
     ]
   },
-  "assist": { "actions": { "source": { "organizeImports": "on" } } },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
   "linter": {
     "enabled": true,
-    "includes": ["**", "!src/schema.gql"],
+    "includes": [
+      "**",
+      "!src/schema.gql"
+    ],
     "rules": {
       "preset": "recommended",
       "suspicious": {
@@ -41,24 +51,16 @@
         "useConst": "error",
         "noNonNullAssertion": "error",
         "noProcessEnv": "error",
-        "noRestrictedImports": {
-          "level": "error",
-          "options": {
-            "patterns": [
-              {
-                "group": ["**/app/config", "**/app/config/**", "src/app/config", "src/app/config/**"],
-                "message": "Only the app layer may import app config readers. Inject derived configuration values into other layers via providers."
-              }
-            ]
-          }
-        },
         "useImportType": "off"
       }
     }
   },
   "formatter": {
     "enabled": true,
-    "includes": ["**", "!src/schema.gql"],
+    "includes": [
+      "**",
+      "!src/schema.gql"
+    ],
     "formatWithErrors": false,
     "indentStyle": "space",
     "indentWidth": 2,
@@ -77,47 +79,7 @@
   },
   "overrides": [
     {
-      "includes": ["src/**/*.{ts,tsx,js,jsx}"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": [
-                      "**/game/party/*/**",
-                      "!**/game/party/enums/**",
-                      "!**/game/party/errors/**",
-                      "!**/game/party/host/**",
-                      "!**/game/party/player/**",
-                      "!**/game/party/shared/**",
-                      "!**/presentation/game/party/realtime/**"
-                    ],
-                    "message": "Only **/game/party/{host,player,shared}/** is allowed under game/party."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/app/**/*.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": "off"
-          }
-        }
-      }
-    },
-    {
       "includes": [
-        "src/app/config/**/*.ts",
-        "src/domain/**/services/*identifier.ts",
         "src/**/*.spec.ts",
         "src/**/*.int.spec.ts",
         "test/**/*.ts",
@@ -141,7 +103,9 @@
       }
     },
     {
-      "includes": ["src/presentation/game/types/shared/**/*.{ts,tsx,js,jsx}"],
+      "includes": [
+        "src/presentation/game/types/shared/**/*.{ts,tsx,js,jsx}"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -150,7 +114,10 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/game/types/quiz/**", "**/game/types/prediction/**"],
+                    "group": [
+                      "**/game/types/quiz/**",
+                      "**/game/types/prediction/**"
+                    ],
                     "message": "Game types shared layer must not import from game-type specific layers (quiz/, prediction/)."
                   }
                 ]
@@ -173,7 +140,10 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/game/party/host/**", "**/game/party/player/**"],
+                    "group": [
+                      "**/game/party/host/**",
+                      "**/game/party/player/**"
+                    ],
                     "message": "Party shared layer must not import from host/ or player/ layers. Shared must stay role-agnostic."
                   }
                 ]
@@ -184,8 +154,15 @@
       }
     },
     {
-      "includes": ["src/application/**/*.ts", "src/domain/**/*.ts"],
-      "plugins": ["./biome/plugins/application-domain-boundaries.grit"]
+      "includes": [
+        "src/application/**/*.ts",
+        "src/domain/**/*.ts",
+        "!!src/**/*.spec.ts",
+        "!!src/**/*.test.ts"
+      ],
+      "plugins": [
+        "../../../biome/plugins/application-domain-boundaries.grit"
+      ]
     },
     {
       "includes": [
@@ -197,7 +174,9 @@
         "!!src/**/*.test.ts",
         "!!src/**/*.int.spec.ts"
       ],
-      "plugins": ["./biome/plugins/domain-error-throw-shape.grit"]
+      "plugins": [
+        "../../../biome/plugins/domain-error-throw-shape.grit"
+      ]
     },
     {
       "includes": [
@@ -206,35 +185,70 @@
         "src/infrastructure/**/*.ts",
         "src/presentation/**/*.ts"
       ],
-      "plugins": ["./biome/plugins/identifier-boundaries.grit"]
+      "plugins": [
+        "../../../biome/plugins/identifier-boundaries.grit"
+      ]
     },
     {
-      "includes": ["src/presentation/**/*.ts"],
-      "plugins": ["./biome/plugins/presentation-boundaries.grit"]
+      "includes": [
+        "src/presentation/**/*.ts"
+      ],
+      "plugins": [
+        "../../../biome/plugins/presentation-boundaries.grit"
+      ]
     },
     {
-      "includes": ["src/infrastructure/telemetry/**/*.ts"],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "noConsole": "off"
-          }
-        }
-      }
+      "includes": [
+        "src/application/dashboard/**/*.ts"
+      ],
+      "plugins": [
+        "../../../biome/plugins/dashboard-application-boundaries.grit"
+      ]
     },
     {
-      "includes": ["src/domain/**/*.ts"],
+      "includes": [
+        "src/domain/**/*.ts",
+        "src/application/**/*.ts",
+        "!src/**/*.spec.ts"
+      ],
       "linter": {
         "rules": {
           "style": {
             "noRestrictedImports": {
               "level": "error",
               "options": {
+                "paths": {
+                  "@nestjs/common": {
+                    "allowImportNames": [
+                      "Inject",
+                      "Injectable"
+                    ],
+                    "message": "Core code may use Nest injection metadata only. Keep framework behavior in adapters."
+                  }
+                },
                 "patterns": [
                   {
-                    "group": ["@nestjs/common"],
-                    "importNamePattern": "Exception",
-                    "message": "Domain layer must not import NestJS exceptions. Throw domain errors and translate them in the application/presentation layer."
+                    "group": [
+                      "@nestjs/*",
+                      "!@nestjs/common"
+                    ],
+                    "message": "Core code must not import framework integrations."
+                  },
+                  {
+                    "group": [
+                      "@pleey/backend-database/*",
+                      "@prisma/*",
+                      "prisma",
+                      "bcryptjs",
+                      "redis",
+                      "sharp",
+                      "nodemailer",
+                      "@aws-sdk/*",
+                      "@opentelemetry/*",
+                      "class-validator",
+                      "class-transformer"
+                    ],
+                    "message": "Inject a business port instead of using an SDK in core code."
                   }
                 ]
               }
@@ -242,31 +256,6 @@
           }
         }
       }
-    },
-    {
-      "includes": ["src/application/**/use-cases/**/*.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["@nestjs/common"],
-                    "importNamePattern": "Exception",
-                    "message": "Use cases must not import framework-specific exceptions. Throw ApplicationError/domain errors and map them in infrastructure filters."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/application/workspace/dashboard/**/*.ts"],
-      "plugins": ["./biome/plugins/dashboard-application-boundaries.grit"]
     }
   ]
 }

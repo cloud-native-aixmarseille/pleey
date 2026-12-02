@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import workspaceDiscovery from "./shared/backend-workspaces.cjs";
 
 const workspaceRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 
@@ -129,11 +130,11 @@ const PROJECT_DEFINITIONS = {
     roots: ["src", "test"],
     label: "Frontend",
   },
-  backend: {
-    directory: "application/backend",
-    roots: ["src", "test"],
-    label: "Backend",
-  },
+  ...Object.fromEntries(
+    workspaceDiscovery
+      .backendWorkspaces(workspaceRoot)
+      .map(({ name, directory }) => [name.slice("@pleey/".length), { directory, roots: ["src", "test"], label: name }]),
+  ),
 };
 
 const PROJECTS = Object.fromEntries(
@@ -263,7 +264,7 @@ function hasSideBySideTest(sourceFilePath) {
 }
 
 function requiresFrontendSideBySideTest(relativePath, filePath, symbol, content) {
-  if (/^src\/infrastructure\/graphql\/generated\//.test(relativePath)) {
+  if (/^src\/infrastructure\/(graphql|database)\/generated\//.test(relativePath)) {
     return false;
   }
 
@@ -313,6 +314,7 @@ export function runProject(projectName) {
 
   for (const filePath of files) {
     const relativePath = toWorkspaceRelative(project.root, filePath);
+    if (/^src\/(?:generated|infrastructure\/(graphql|database)\/generated)\//.test(relativePath)) continue;
 
     if (projectName === "frontend" && violatesFrontendAppServiceNaming(relativePath)) {
       failures.push(

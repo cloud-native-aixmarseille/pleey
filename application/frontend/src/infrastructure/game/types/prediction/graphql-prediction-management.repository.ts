@@ -1,5 +1,5 @@
 import type { GameTypeId, PredictionPromptId } from '@pleey/domain/game';
-import { PAGINATION_LIMITS } from '@pleey/domain/shared/primitives';
+import { PAGINATION_LIMITS } from '@pleey/domain/pagination';
 import { inject, injectable } from 'inversify';
 import { GameIdentifier } from '../../../../application/game/shared/services/identifiers/game-identifier';
 import { PredictionPromptIdentifier } from '../../../../application/game/types/prediction/services/prediction-prompt-identifier';

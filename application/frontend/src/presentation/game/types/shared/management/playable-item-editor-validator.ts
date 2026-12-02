@@ -1,10 +1,7 @@
 import { PLAYABLE_CONTENT_LIMITS } from '@pleey/domain/game';
 import { injectable } from 'inversify';
-import {
-  type PlayableItemEditorState,
-  type PlayableItemKindConfig,
-  resolvePlayableItemKindOption,
-} from './playable-content-management-model';
+import { type PlayableItemEditorState, type PlayableItemKindConfig } from './playable-content-management-types.js';
+import { resolvePlayableItemKindOption } from './playable-item-kind-option.js';
 import { playableMediaUploadPolicy } from './playable-media-upload-policy';
 
 export type PlayableManagementValidationIssueCode =

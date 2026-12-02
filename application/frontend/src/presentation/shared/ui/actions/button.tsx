@@ -1,6 +1,6 @@
 import type { ButtonProps as MantineButtonProps } from '@mantine/core';
 import { Button as MantineButton } from '@mantine/core';
-import type { ActionPermission } from '@pleey/domain/shared/primitives';
+import type { ActionPermission } from '@pleey/domain/permissions';
 import type { ButtonHTMLAttributes, ComponentPropsWithoutRef, ReactNode } from 'react';
 import { useId } from 'react';
 import { usePresentationTranslation } from '../../i18n/use-presentation-translation';

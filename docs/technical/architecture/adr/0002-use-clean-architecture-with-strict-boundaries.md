@@ -3,6 +3,7 @@
 - Status: Accepted
 - Proposed date: 2026-08-15
 - Accepted date: 2025-11-17
+- Backend DI refinement: [ADR 0042 B16](./0042-review-backend-feature-and-runtime-boundaries.md#b16-nest-dependency-injection-boundary-validated-2026-12-02), owner validated on 2026-12-02, permits Nest injection decorators in backend domain/application classes. It supersedes strict framework independence for those implementation classes; the remaining dependency boundaries and framework-free shared contracts are retained.
 
 ## Context
 

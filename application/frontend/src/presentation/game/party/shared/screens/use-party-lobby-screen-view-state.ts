@@ -3,7 +3,8 @@ import type { PartyLobbyGateway } from '../../../../../application/game/party/sh
 import { useAuth } from '../../../../identity/contexts/auth-context';
 import { usePresentationParams, usePresentationPathname } from '../../../../shared/routing/router';
 import { useParty } from '../contexts/party-context';
-import type { PartyIdParser, PartyPinParser, PartyStageIdParser } from '../contexts/party-dependencies-context';
+import type { PartyIdParser, PartyPinParser, PartyStageIdParser } from '../contexts/party-identifier-parsers';
+import type { PartyLobbyScreenProps } from './party-lobby-screen-props';
 import {
   defaultNormalizePartyId,
   defaultNormalizePartyStageId,
@@ -13,7 +14,6 @@ import {
 } from './party-lobby-screen-route-utils';
 import { resolvePartyLobbyScreenViewModel } from './party-lobby-screen-view-model';
 import { usePartyLobbyRouteContext } from './use-party-lobby-route-context';
-import type { PartyLobbyScreenProps } from './use-party-lobby-screen-state';
 
 interface UsePartyLobbyScreenViewStateParams {
   readonly isJoinSubmitting: boolean;

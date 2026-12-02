@@ -5,7 +5,7 @@ import { ProjectFormFacade } from '../../../../application/workspace/projects/fa
 import { ThemeManagementFacade } from '../../../../application/workspace/themes/facades/theme-management.facade';
 import type { OrganizationId } from '../../../../domains/organization/entities/organization';
 import type { ProjectId } from '../../../../domains/project/entities/project';
-import { PresentationRuntimeDependencyProviderRequiredError } from '../../../../domains/shared/errors/presentation-context-error-code';
+import { PresentationRuntimeDependencyProviderRequiredError } from '../../../../domains/shared/errors/presentation-runtime-dependency-provider-required-error.js';
 import { PlayableItemEditorValidator } from '../../../game/types/shared/management/playable-item-editor-validator';
 
 interface OrganizationIdentifierParser {

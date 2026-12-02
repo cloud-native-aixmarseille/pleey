@@ -1,2 +1,2 @@
-# Prisma migration SQL is generated; don't enforce SQLFluff style rules here.
-application/backend/prisma/migrations/**
+# Applied Prisma migrations are immutable, including their recorded checksums.
+application/backend/src/platform/database/prisma/migrations/

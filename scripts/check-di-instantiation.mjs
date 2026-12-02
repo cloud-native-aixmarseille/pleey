@@ -286,7 +286,8 @@ function collectViolations(project, filePath) {
 }
 
 export function runProject(projectName) {
-  const project = resolveAppProject(projectName, PROJECT_OVERRIDES[projectName]);
+  const project = resolveAppProject(projectName);
+  Object.assign(project, PROJECT_OVERRIDES[project.kind]);
   ts = loadTypeScriptFromDirectory(project.root);
   compilerOptions = createTypeScriptCompilerOptions(ts, { allowJs: true });
   const violations = [];
@@ -318,7 +319,7 @@ export function runProject(projectName) {
         : `instantiates ${violation.className} directly`;
 
     console.error(
-      `- ${toProjectRelative(project, violation.filePath)}:${violation.line} ${directUsageDescription}. Resolve project-local classes through dependency injection outside src/app/**.`,
+      `- ${toProjectRelative(project, violation.filePath)}:${violation.line} ${directUsageDescription}. Resolve project-local classes through dependency injection outside the composition boundary.`,
     );
   }
 

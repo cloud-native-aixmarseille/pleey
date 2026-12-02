@@ -1,6 +1,6 @@
 import type { MotionProps, Transition } from 'motion/react';
 import { motion } from 'motion/react';
-import type { IdleVariantConfig } from '../lemmings-idle-variant-registry';
+import type { IdleVariantConfig } from '../idle-variant-config.js';
 
 const trumpetOscillation: MotionProps['animate'] = { rotate: [-4, 4, -4] };
 const trumpetOriginStyle = { originX: '14px', originY: '8px' } as const;

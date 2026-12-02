@@ -1,59 +1,35 @@
 # Development Reference
 
-## Prerequisites
+## Prerequisites and setup
 
-- Docker & Docker Compose V2
-- Node.js 22.22.3+, 24.15+, or 26+ for NestJS CLI workflows
-- Git
+Install Docker Compose and the tools pinned in [`mise.toml`](../../../mise.toml).
+The workspace uses one pnpm lockfile. Builders need a free Docker account and
+`docker login dhi.io`; people installing published Pleey images do not.
 
-## Setup
-
-```bash
-make setup    # builds images, prepares DB, starts stack, seeds DB, generates GraphQL types
+```sh
+pnpm install --frozen-lockfile
+make setup
 ```
 
-Access points:
+Open `http://pleey.localhost:8080`. Development fixtures create
+`admin@pleey.com` / `admin123` and `player@pleey.com` / `player123`.
+Never seed a production installation. See the [deployment guide](../deployment/index.md).
 
-- Frontend: `http://pleey.localhost`
-- Backend API: `http://pleey.localhost/api`
-- Traefik dashboard: `http://traefik.localhost`
+## Available commands
 
-Default accounts:
+Run `make help` for the maintained entrypoints. `make dev` uses Compose watch.
+`pnpm build`, `pnpm lint:ci`, `pnpm test:ci` and `pnpm docs:check` are the root
+contracts. They preserve per-package scripts and use native pnpm filtering.
+`make test-e2e` creates an isolated production installation and removes its data
+on completion; it does not reset a developer database.
 
-- Admin: `admin@pleey.com` / `admin123`
-- Player: `player@pleey.com` / `player123`
-
-## Available Commands
-
-Run `make help` for the full list of make targets (stack, database, lint, test, etc.).
-
-Per-app npm scripts are in each `package.json`. Key entrypoints:
-
-- `make setup` - full stack bootstrap
-- `make ci` - npm-audit-fix (non-blocking) + lint-fix + test (pre-push check). Use `MODE=ci` for backend/frontend tests with coverage; the default also runs end-to-end tests, which reset the development database and session state.
-- `make test` - all tests (supports `SCOPE` and `MODE` args)
-- `make npm-update` - interactively select npm dependency upgrades in containers for the backend, frontend, and end-to-end projects, sequentially. Use `SCOPE=backend|frontend|e2e` to select one project.
-- `make npm-audit-fix` - run `npm audit fix` in containers for all three projects, sequentially. Use `SCOPE=backend|frontend|e2e` to select one project.
-
-Both dependency commands require Docker Compose, registry access, and the development
-networks (`make setup-traefik`). They use temporary
-containers for the `backend`, `frontend`, and `e2e-tests` services without starting
-their dependencies. They use the host user's UID/GID and a writable temporary npm
-cache. The existing source mounts persist manifest and lockfile changes on the host.
-
-`make npm-update` requires an interactive terminal. Inside each container, npx runs
-the latest npm-check-updates, then npm install runs after confirmed upgrades. Major
-upgrades are included in the selection.
-
-`make npm-audit-fix` runs without an interactive terminal and applies the compatible
-updates available through [npm audit fix](https://docs.npmjs.com/cli/commands/npm-audit/).
-It does not pass `--force`. All selected projects are attempted even if one fails;
-the target fails if any invocation fails, including when vulnerabilities remain.
-Review dependency changes and run the affected project's checks after either command.
+Use `make dependencies-update` to review upgrades and `make dependencies-audit`
+to inspect advisories. Review manifest and lockfile changes and run affected checks.
+Do not add another package manager, per-package lockfile or task orchestrator.
 
 ## Shared domain package
 
-[`application/shared/`](../../../application/shared) is the private repository
+[`application/domain/`](../../../application/domain) is the private repository
 package `@pleey/domain` for contracts and deterministic policies
 consumed by backend and frontend. [ADR 0022](../architecture/adr/0022-evaluate-a-shared-frontend-backend-library.md)
 owns the decision and eligibility scope.
@@ -74,8 +50,11 @@ reexport wrapper for a shared declaration. Preserve an application adapter only
 when its runtime representation or enum vocabulary intentionally differs from
 the shared public contract.
 
-Shared source is TypeScript-only and must remain erasable by the supported Node
-runtime without a package-specific build step. Update both applications to
+Shared source lives under `application/domain/src/` and remains framework-free TypeScript.
+Use `@pleey/domain/pagination` for pagination contracts and limits, and
+`@pleey/domain/permissions` for permission results and their deterministic decoder. Its native TypeScript build emits
+JavaScript and declarations before dependent packages build; production exports
+resolve those compiled files. The explicit `pleey-source` condition is for tooling and tests. Update both applications to
 consume a moved contract before deleting the superseded local file. A runtime
 projection must be mapped at its infrastructure or presentation boundary;
 importing a shared type does not grant the frontend access and does not
@@ -85,7 +64,7 @@ Identifier parsing is shared through `@pleey/domain/identifier`. Application
 adapters provide the local `DomainError` strategy so runtime-specific error
 construction and `instanceof` behavior remain owned by each application.
 
-[`@pleey/domain/i18n`](../../../application/shared/i18n) owns localized
+[`@pleey/domain/i18n`](../../../application/domain/src/i18n) owns localized
 meaning only for exported public business error codes. Screen labels,
 accessibility copy, email content and application-local errors remain in their
 application catalogs. Add a shared message only when the same error code is
@@ -101,171 +80,63 @@ For package, lockfile, policy or API-surface changes, run:
 ```bash
 node scripts/check-shared-domain-package.mjs
 node scripts/check-shared-translations.mjs
-npm --prefix application/backend run lint:ci
-npm --prefix application/frontend run lint:ci
-npm --prefix application/backend run test
-npm --prefix application/frontend run test
+pnpm --filter '@pleey/backend-*' lint:ci
+pnpm --filter @pleey/frontend-web lint:ci
+pnpm --filter '@pleey/backend-*' --if-present test
+pnpm --filter @pleey/frontend-web test
 ```
 
-After changing `application/shared/i18n/index.ts`, regenerate generated
+After changing `application/domain/src/i18n/index.ts`, regenerate generated
 backend namespaces with:
 
 ```bash
 node scripts/check-shared-translations.mjs --write
 ```
 
-Changes under `application/shared/` and to the shared guard take the full PR CI
-route. [P7 contract tests](../../../.github/actions/determine-pr-checks/shared-package-docker.spec.js)
-also verify Docker build, production, CI, Compose and lockfile wiring. Use a cold
-Docker build when changing package layout or Docker inputs, then verify a warm
-build reuses the expected layers:
+Changes to package boundaries require the actual dependency-cruiser checks and
+fixtures under `scripts/architecture.spec.ts`. Biome and distinct resolver,
+naming, module-export, pagination and DI guards remain blocking checks.
 
-```bash
-docker compose --env-file /dev/null build --no-cache backend frontend
-docker compose --env-file /dev/null build backend frontend
-```
+## Application images and CI
 
-## Application base images
+[`docker/images/Dockerfile`](../../../docker/images/Dockerfile) owns the build, development,
+test and production stages. DHI Node references are pinned by version and
+multi-platform digest. Maintainer CI uses `vars.DHI_USERNAME` and
+`secrets.DHI_TOKEN`; tokens never enter build arguments or image layers.
+Published HTTP, migration and frontend images are separate artifacts.
 
-The [backend](../../../application/backend/Dockerfile) and
-[frontend](../../../application/frontend/Dockerfile) use base-image tags pinned to
-multi-platform index digests. Keep the two Node references aligned when updating
-them, using the full Node version and distribution variant alongside the digest
-(`node:<major>.<minor>.<patch>-bookworm-slim@sha256:<digest>`). Verify that the
-version tag matches the pinned image. Weekly Docker
-[Dependabot checks](../../../.github/dependabot.yml) cover both files; review
-version and digest updates to receive base-image fixes. Validate updates with
-the application image builds, application checks and chart installation in CI.
-See [ADR 0023](../architecture/adr/0023-optimize-ci-execution-and-caching.md#p0-input-pinning-and-restarted-baseline-2026-11-05)
-for the decision and measurement constraints.
+The [shared workflow](../../../.github/workflows/__shared-ci.yml) runs the shared
+repository linter, workspace checks, CodeQL, dependency review, native AMD64 and
+ARM64 image tests, isolated production browser journeys and Helm qualification.
+The [routing action](../../../.github/actions/determine-pr-checks/action.yml)
+selects documentation-only checks only when every changed path qualifies.
+Its fail-closed final gate verifies actual job results for the selected route.
 
-## Repository Static Linting
+Image candidates are tested by digest. Promotion requires all mandatory checks.
+The [Helm workflow](../../../.github/workflows/__helm-ci.yml) generates coordinated
+image settings, prepares one archive, runs chart-testing lint and native
+Helm/Kind lifecycle checks on that archive, then uploads its unchanged bytes.
+Do not edit or rebuild it in a publication job. A failed validation requires a
+new successful qualification before publication.
 
-Pull requests limited to the root `README.md` and Markdown files under `docs/`
-run repository lint, Actions CodeQL, action pinning and the user-documentation reference/freshness checks. Application builds,
-application lint/tests, CI routing tests, Helm installation and image promotion are skipped for
-that scope. All other PRs, main and release run full CI, including isolated browser validation of user guides. Documentation-only
-commits within a mixed PR still run full CI.
+Run `make lint` for application checks and the shared repository linter. Rendered
+Kubernetes manifests are also checked with strict kubeconform schemas and server
+validation on the supported cluster. The application chart never installs shared
+controllers or CRDs. See [chart qualification](../deployment/qualification.md).
 
-The shared Node CI workflow enables Dependency Review and CodeQL for the CI routing
-action (`javascript`), backend (`typescript`) and frontend (`typescript`) jobs.
+## Release notes and artifacts
 
-The [PR workflow](../../../.github/workflows/pull-request-ci.yml) uses the
-[local classification action](../../../.github/actions/determine-pr-checks/action.yml)
-to check the full paginated PR file list against its triggering head/base
-revisions. Both paths of a rename must qualify. Missing, stale or incomplete API data selects full CI;
-failure to execute the scope job blocks the workflow. `Validate PR checks`
-verifies the selected route and the exact results of every shared CI job,
-rejecting failed, cancelled, missing or unexpectedly skipped checks. A successful
-reusable workflow can contain skipped jobs; the final check rejects a skipped
-backend check when the full route requires it. Configure required-check rules
-against this stable result when enforcing PR CI. The workflow does not configure
-those repository rules itself.
+The [release workflow](../../../.github/workflows/release.yml) targets the same
+source revision that built the candidates. It creates a draft, publishes the
+qualified archive and attaches `release-manifest.json`, `compose.images.env`,
+`helm-images.json` and the deployment bundle before publishing the release.
+The manifest identifies image digests, architectures, schema bounds and introduced
+contract versions. All role images use one Pleey release version.
 
-The classification policy and its Vitest suite live beside the local action.
-Run `npm ci --ignore-scripts` and `npm run test:ci` from
-`.github/actions/determine-pr-checks` to produce JUnit and LCOV reports. On full CI,
-`Test CI routing` uses the shared Node workflow independently of application image
-builds, and must succeed before image promotion. Dependabot maintains the action's
-test dependencies; neither application image includes this package.
-
-Repository lint publishes each validator's result in its job summary, PR comment
-and uploaded native summary. Individual validator commit-status posts are disabled
-through `MULTI_STATUS=false` in the shared workflow. Validator failures still fail
-the lint job and the PR result check.
-
-On the full CI route, the `build-backend-ci-image` and `build-frontend-ci-image` jobs compile, publish,
-sign and attest the application CI images. The `check-backend` and
-`check-frontend` jobs run lint and tests after their own image workflow completes.
-The shared Node workflow prepares metadata on the host and omits its build job
-when the build command is empty; Docker compilation remains the build gate. Biome emits
-`biome-report.sarif`, and tests emit `junit.xml`
-and `coverage/lcov.info`. The [shared workflow](../../../.github/workflows/__shared-ci.yml)
-declares these paths and maps absolute container paths and relative test paths to
-the owning application. Each declared report path must match a file; a missing
-report fails the action. The bundled parser runs without installing its own
-dependencies or changing the application's Node.js version. Keep report
-producers, consumers and mappings aligned.
-
-CI images and production candidates build independently. Each application's
-lint and tests wait for its own CI image. Candidates use separate image-specific
-caches; they do not import the current run's CI-image cache. On the full route, the shared Helm CI workflow installs both
-candidates by digest, including for application-only changes. Its single job prepares the
-umbrella archive and validates its checksum, chart-testing policies and rendering
-with the packaged CI recovery values. Static validation must succeed before a
-cluster is created. Installation verifies the same archive/checksum and uses an
-isolated extraction with candidate image overrides. Prepare, Lint and Test manage
-their required tools and reuse installed versions. Test does not check out source
-or rebuild dependencies. The prepared archive is cleaned on success or failure.
-
-The umbrella chart's `.helmignore` excludes generated backend/frontend archives
-because their source directories already supply those dependencies. Keep these
-rules aligned with local subcharts to avoid duplicate files in packaged charts.
-
-The shared workflow returns `validated-images` only after successful validation
-and cleanup. The promotion job requires repository lint, routing-policy tests, both
-application checks and their reports, both candidate builds and Helm validation
-to succeed before updating consumer tags. Release steps receive only promoted
-metadata through `built-prod-images` and wait for the entire shared workflow.
-See [ADR 0023](../architecture/adr/0023-optimize-ci-execution-and-caching.md)
-for the workflow decisions and remaining rollout work.
-
-For cache diagnosis, set the container workflow's `cache-type` input to the string
-`"false"` on the affected image jobs. This bypasses layer imports/exports and
-persisted mount snapshots without deleting existing cache entries. Run the full
-validation pipeline, then restore the normal cache setting. Cached builds do not
-guarantee fresh OS packages; keep base-image updates and dependency maintenance
-separate from cache-hit measurements.
-
-Image promotion requires candidates built and validated in the current workflow
-run and attempt. After a failed or cancelled promotion, rerun the full workflow;
-rerunning only promotion with previous-attempt outputs is rejected. Published
-tags are updated individually, so an interrupted promotion can leave a partial
-set of tags. The promotion journal prevents an older run from overwriting a newer
-claim. Preserve that journal and use the full validation path for recovery.
-
-Release chart publication consumes the artifact ID, archive name and checksum
-from `Validate final release chart`. A publication-only retry can reuse that
-validated artifact while it remains available; do not rebuild or mutate the archive
-in the publication job. If the artifact is unavailable, validate a new archive
-before publishing it.
-
-`make lint` runs both application lint pipelines, then Super-linter with the configurations under `.github/linters/`.
-
-Local lint commands use the shared CI workflow's Kubeconform exclusions for Helm templates, chart metadata, and bundled CRDs. Use `make test-chart` for chart lint and installation checks.
-
-Checkov renders the umbrella chart using [the CI recovery values](../../../charts/application/ci/recovery-values.yaml), including the frontend and backend templates. Only the two local subchart `Chart.yaml` entrypoints are excluded from duplicate standalone discovery; their directories remain eligible for scanning. Keep the fixture complete when chart schemas add required values, and verify that security checks still detect missing release policies and unsafe service workloads.
-
-Trivy loads package-specific, expiring exceptions from
-[its ignore file](../../../.github/linters/.trivyignore.yaml). Keep each exception
-limited to the verified advisory and package version.
-
-The root and application Biome configurations use the installed CLI schema.
-
-## Release Notes
-
-The [release workflow](../../../.github/workflows/release.yml) generates a summary
-followed by the complete changelog when it creates the draft release.
-The `CHANGELOG_SUMMARY` secret supplies the provider configuration and credentials.
-Omit the model from that configuration to use the maintained provider-aware default strategy.
-
-After preparing and committing release metadata and image defaults,
-`Validate final release chart` calls the shared Helm CI workflow to check out that
-commit, package the final chart, and run static validation and installation tests.
-Tests use its committed image digests,
-packaged recovery values and cluster-specific operator/pull-secret overrides.
-Validation has read-only registry permissions. `Publish validated release chart`
-waits for validation and draft creation, then passes the immutable artifact ID,
-archive basename and original checksum to `release-chart`. The action validates
-these inputs, downloads only that artifact, verifies its digest and archive
-checksum, publishes and signs the unchanged bytes, and cleans downloaded files
-on success or failure. Test configuration belongs only to validation. The chart remains at
-`ghcr.io/cloud-native-aixmarseille/pleey/charts/application/pleey`.
-
-GitHub release publication waits for chart publication. Release runs are serialized
-without automatic cancellation. If chart publication fails, rerun the failed job
-to reuse the successful validation's archive. Deleted or expired artifacts fail
-closed; after their seven-day retention, rerun the full workflow to validate again.
+The release summary uses the existing `CHANGELOG_SUMMARY` provider configuration.
+Release runs are serialized. Retry publication with its retained qualified
+artifact; after artifact expiry, rerun qualification. Database rollback is a
+separate operation from restoring application image tags.
 
 ## Documentation Maintenance
 
@@ -303,22 +174,11 @@ Development docs under `docs/technical/development/**` describe the current appr
 
 Test frameworks: **Vitest** (backend + frontend), **Playwright** (end-to-end).
 
-Keep the Playwright image tag in [`compose.yaml`](../../../compose.yaml) aligned
-with the resolved `@playwright/test` version in
-[`e2e/package-lock.json`](../../../e2e/package-lock.json). The container supplies
-the browser binaries required by that exact Playwright version.
-
-The end-to-end container uses the same host UID/GID as the application containers and a
-temporary npm cache, so dependencies and test reports remain writable on the host.
-If existing end-to-end artifacts were created as root, repair their ownership before
-running dependency commands or tests:
-
-```bash
-docker compose run --rm --no-deps -T --user root e2e-tests \
-  chown -R "$(id -u):$(id -g)" node_modules playwright-report test-results
-```
-
-Include only artifact directories that exist in `e2e/`.
+Keep the Playwright image in [`docker/images/Dockerfile`](../../../docker/images/Dockerfile)
+aligned with the exact browser package resolved in [`pnpm-lock.yaml`](../../../pnpm-lock.yaml).
+The image supplies the browser binaries; test reports use the invoking UID/GID.
+`make test-e2e` runs against an isolated production Compose stack. Guide capture
+uses `scripts/run-usage-docs.sh capture`; `check` validates existing screenshots.
 
 ## Test Writing Rules
 
@@ -397,7 +257,7 @@ Process-startup, config, and tooling code outside the runtime application layers
 
 ### i18n
 
-- Backend: `application/backend/src/i18n/`
+- Backend: `application/backend/src/modules/<module>/src/i18n/`
 - Frontend: `application/frontend/src/presentation/**/i18n/`, assembled by `application/frontend/src/i18n/translation-resource-composer.ts`
 - Feature-specific keys stay in feature scope - no cross-feature key reads
 - Use the straight ASCII apostrophe (`'`, U+0027) in translation values for every locale. Curly apostrophes (U+2018 and U+2019) are forbidden. Use suitable string delimiters or escaping to preserve the straight apostrophe; keep language accents intact.

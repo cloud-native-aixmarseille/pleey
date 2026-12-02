@@ -2,7 +2,7 @@ import { inject, injectable } from 'inversify';
 import { QuizManagementFacade } from '../../../../../application/game/types/quiz/facades/quiz-management.facade';
 import type { PresentationRouteObject, RouteFactory } from '../../../../../application/shared/ports/routing.port';
 import { ProtectedRoute } from '../../../../shared/routing/protected-route';
-import type { ManagementGameTypeIdParser } from '../../shared/management/playable-content-management-model';
+import type { ManagementGameTypeIdParser } from '../../shared/management/playable-content-management-types.js';
 import { QuizManagementScreen } from '../screens/management/quiz-management-screen';
 
 @injectable()
