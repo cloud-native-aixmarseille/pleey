@@ -66,7 +66,7 @@
     "db:generate": "prisma generate"
   },
   "dependencies": {
-    "@nestjs/common": "^12.5.1",
+    "@nestjs/common": "^12.6.3",
     "@pleey/backend-configuration": "workspace:*",
     "@pleey/domain": "workspace:*",
     "@prisma/adapter-pg": "^7.10.1",
@@ -76,8 +76,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
-    "@nestjs/core": "^12.5.1",
-    "@nestjs/testing": "^12.5.1",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/testing": "^12.6.3",
     "@pleey/backend-primitives": "workspace:*",
     "@types/node": "^26.6.6",
     "@vitest/coverage-v8": "^5.1.1",

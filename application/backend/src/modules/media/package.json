@@ -70,7 +70,7 @@
     "@aws-sdk/client-s3": "^3.1171.0",
     "@aws-sdk/s3-request-presigner": "^3.1171.0",
     "@aws-sdk/util-format-url": "^3.972.60",
-    "@nestjs/common": "^12.5.1",
+    "@nestjs/common": "^12.6.3",
     "@pleey/backend-configuration": "workspace:*",
     "@pleey/backend-database": "workspace:*",
     "@pleey/backend-primitives": "workspace:*",

@@ -59,7 +59,7 @@
   "dependencies": {
     "@dicebear/core": "^10.7.0",
     "@dicebear/styles": "^10.6.0",
-    "@nestjs/common": "^12.5.1",
+    "@nestjs/common": "^12.6.3",
     "@nestjs/jwt": "^12.0.5",
     "@pleey/backend-configuration": "workspace:*",
     "@pleey/backend-database": "workspace:*",
