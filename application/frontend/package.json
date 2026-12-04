@@ -32,7 +32,7 @@
   "dependencies": {
     "@apollo/client": "^4.3.8",
     "@cap.js/wasm": "0.0.8",
-    "@cap.js/widget": "0.1.63",
+    "@cap.js/widget": "0.1.64",
     "@mantine/core": "9.8.1",
     "@mantine/hooks": "9.8.1",
     "@pleey/domain": "workspace:*",
