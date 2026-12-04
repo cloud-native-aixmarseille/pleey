@@ -22,7 +22,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
     "@playwright/test": "^1.65.1",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@pleey/frontend-web": "workspace:*",
     "reflect-metadata": "^0.2.2",
     "vitest": "^5.1.1",

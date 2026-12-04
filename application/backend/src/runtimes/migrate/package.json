@@ -37,11 +37,11 @@
     "prisma": "^7.10.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
+    "@biomejs/biome": "^2.6.9",
     "@pleey/backend-themes": "workspace:*",
     "@pleey/domain": "workspace:*",
     "@prisma/adapter-pg": "^7.10.1",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "bcryptjs": "^3.0.3",
     "typescript": "^6.0.3"
   }
