@@ -83,3 +83,4 @@ ADR 0041 records the subsequently requested Helm chart rebuild and its verified 
 - 0041: [Rebuild Helm delivery with explicit ownership and tested contracts](./0041-rebuild-helm-delivery-with-explicit-ownership.md) - Proposed - 2026-12-01 - Owner-validated; implementation in PR #616, awaiting merge
 - 0042: [Review backend feature and runtime boundaries](./0042-review-backend-feature-and-runtime-boundaries.md) - Proposed - 2026-12-02 - All B01-B17 owner validated, including Nest injection decorators and backend primitives; Phase 01 structure implemented in PR #616, qualification/adoption tracked there
 - 0043: [Require PostgreSQL for production persistence](./0043-require-postgresql-for-production-persistence.md) - Proposed - 2026-12-03 - Owner-validated; Phase 02 implementation in progress
+- 0044: [Share ended party results through host links](./0044-share-ended-party-results-through-host-links.md) - Proposed - 2026-12-05
