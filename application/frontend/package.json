@@ -32,7 +32,7 @@
   "dependencies": {
     "@apollo/client": "^4.3.8",
     "@cap.js/wasm": "0.0.8",
-    "@cap.js/widget": "0.1.63",
+    "@cap.js/widget": "0.1.65",
     "@colyseus/react": "^0.18.4",
     "@colyseus/schema": "^5.0.52",
     "@colyseus/sdk": "^0.18.10",

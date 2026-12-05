@@ -72,9 +72,9 @@
     "format": "biome format --config-path biome.json --write ."
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1171.0",
-    "@aws-sdk/s3-request-presigner": "^3.1171.0",
-    "@aws-sdk/util-format-url": "^3.972.60",
+    "@aws-sdk/client-s3": "^3.1179.0",
+    "@aws-sdk/s3-request-presigner": "^3.1179.0",
+    "@aws-sdk/util-format-url": "^3.972.62",
     "@nestjs/common": "^12.5.1",
     "@pleey/backend-capabilities": "workspace:*",
     "@pleey/backend-configuration": "workspace:*",
