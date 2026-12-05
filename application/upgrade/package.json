@@ -1,0 +1,69 @@
+{
+  "name": "@pleey/upgrade",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Pleey release installation, upgrade and restore executable",
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "files": [
+    "dist/**",
+    "!dist/**/*.spec.*",
+    "!dist/test-utils/**",
+    "!dist/exports/testing.*",
+    "!dist/seed/**",
+    "drizzle/**",
+    "previous-migrations/**"
+  ],
+  "exports": {
+    "./main": {
+      "pleey-source": "./src/main.ts",
+      "types": "./dist/main.d.ts",
+      "default": "./dist/main.js"
+    },
+    "./migrations": {
+      "pleey-source": "./src/infrastructure/database/migration-catalog.ts",
+      "types": "./dist/infrastructure/database/migration-catalog.d.ts",
+      "default": "./dist/infrastructure/database/migration-catalog.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint:guards": "node ../../scripts/lint-backend-package.mjs upgrade",
+    "lint:ci": "pnpm lint:guards && pnpm typecheck && biome ci --config-path biome.json --error-on-warnings .",
+    "lint:fix": "biome check --config-path biome.json --write --error-on-warnings .",
+    "format": "biome format --config-path biome.json --write .",
+    "start": "node dist/main.js",
+    "seed": "tsc -p development/tsconfig.seed.json && node dist/seed/seed.js",
+    "test": "vitest run",
+    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=junit.xml --coverage.enabled --coverage.reporter=lcov --coverage.reporter=text",
+    "db:generate": "drizzle-kit generate && node ../../scripts/generate-database-contract.mjs"
+  },
+  "dependencies": {
+    "@pleey/backend-configuration": "workspace:*",
+    "@pleey/backend-database": "workspace:*",
+    "@pleey/backend-identity": "workspace:*",
+    "@pleey/backend-jobs": "workspace:*",
+    "@pleey/backend-parties": "workspace:*",
+    "@pleey/backend-media": "workspace:*",
+    "@pleey/backend-games": "workspace:*",
+    "@pleey/backend-file-storage": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "@nestjs/common": "^12.5.1",
+    "@pleey/domain": "workspace:*",
+    "@pleey/backend-primitives": "workspace:*",
+    "@pleey/backend-worker": "workspace:*",
+    "better-auth": "^1.7.29",
+    "@pleey/backend-themes": "workspace:*"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "@types/node": "^26.6.6",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.1",
+    "@vitest/coverage-v8": "^5.1.1",
+    "uuid": "^14.0.3",
+    "drizzle-kit": "^0.31.11"
+  }
+}

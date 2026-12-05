@@ -6,13 +6,16 @@ import {
   type PartyRealtimeState,
 } from '@pleey/domain/party';
 import { inject, injectable } from 'inversify';
+import type {
+  PartyEntryIntent,
+  PreparedPartyConnection,
+} from '../../../../domains/game/party/services/party-connection-policy';
 import { AuthError } from '../../../../domains/identity/errors/auth-error';
 import { AuthErrorCode } from '../../../../domains/identity/errors/auth-error-code';
 import { ClientUpdateRequiredError } from '../../../../domains/shared/errors/client-update-required-error';
 import { GraphqlClient } from '../../../graphql/client/graphql-client';
 import { PartyEntryDocument } from '../../../graphql/generated/graphql';
 import { NativeAuthenticationClient } from '../../../identity/native-authentication-client';
-import type { PartyEntryIntent, PreparedPartyConnection } from './party-connection-workflow';
 
 export type NativePartyRoom = Room<unknown, PartyRealtimeState>;
 

@@ -30,3 +30,7 @@ export {
   ThemeErrorCode,
 } from "./theme-contracts.ts";
 export { ThemeDocumentNormalizerCore } from "./theme-document-normalizer-core.ts";
+
+export enum ThemeMediaTarget {
+  ASSET = "theme-asset",
+}

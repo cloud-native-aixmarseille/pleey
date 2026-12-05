@@ -17,6 +17,15 @@ Transport names and business modules describe different concerns. Pleey needs sh
 
 ### Workspace packages and entrypoints
 
+[ADR 0044](./0044-isolate-release-migrations-from-serving-code.md), validated
+on 2026-12-05, adds the release-wide `@pleey/upgrade` package at
+`application/upgrade/`, outside the backend groups below. It replaces
+`@pleey/backend-migrate` and its image in Phase 03. The earlier migration
+table entry records Phase 01/02 ownership; it is not a second retained runtime.
+Current backend modules/platforms, frontend and shared domain must not import
+the upgrade package. Its historical SQL/converters and their tests have one
+owner; the database package retains current schema, clients and readiness.
+
 Keep the existing application roots in one pnpm workspace with one frozen lockfile and native workspace dependencies. Give each backend role explicit source ownership and declared dependencies. Under ADR 0042 B08, HTTP/realtime/ordinary-worker packages expose reusable composition, and common startup activates the serving roles selected by deployment configuration. Dedicated maintenance commands retain their executable ownership. Keep one implementation of business rules and reusable adapters; do not copy them into each role.
 
 Use native pnpm workspace commands and filtering for builds, linting and tests. Root scripts coordinate the existing package tasks while preserving Make and CI entrypoints. Phase 01 introduces no separate monorepo task engine.
@@ -25,29 +34,29 @@ Use the `@pleey/backend-<role>` naming convention, `@pleey/frontend-web` for the
 
 Use independent leaf packages grouped by purpose beneath `application/backend/src/`, as selected in [ADR 0042 B07](./0042-review-backend-feature-and-runtime-boundaries.md#b07-physical-package-layout-validated-2026-12-02). [ADR 0042 B18](./0042-review-backend-feature-and-runtime-boundaries.md#b18-source-roots-and-shared-domain-naming-validated-2026-12-02) moves these groups beneath `src/`. `modules/`, `platform/` and `runtimes/` have no application manifest, runtime source or build output. Each leaf owns its manifest, `src/`, tests, TypeScript/build configuration and output. Root workspace metadata coordinates commands without becoming a runtime package.
 
-| Package                        | Location under `application/backend/src/` | Responsibility / introduction                                                          |
-| ------------------------------ | ----------------------------------------- | -------------------------------------------------------------------------------------- |
-| `@pleey/backend-identity`      | `modules/identity/`                       | Accounts, guests, authentication, sessions and recovery; Phase 01                      |
-| `@pleey/backend-workspaces`    | `modules/workspaces/`                     | Organizations, membership, projects and dashboard; Phase 01                            |
-| `@pleey/backend-games`         | `modules/games/`                          | Authored game catalog and content/import rules; Phase 01                               |
-| `@pleey/backend-parties`       | `modules/parties/`                        | Admission, live execution, scoring and participation history; Phase 01                 |
-| `@pleey/backend-media`         | `modules/media/`                          | Processing, publication, access and asset lifecycle; Phase 01                          |
-| `@pleey/backend-themes`        | `modules/themes/`                         | Theme definitions, management and permissions; Phase 01                                |
-| `@pleey/backend-bootstrap`     | `platform/bootstrap/`                     | Common serving-process startup and shutdown; Phase 01                                  |
-| `@pleey/backend-configuration` | `platform/configuration/`                 | Shared environment/secret-file reading and validation mechanics; Phase 01              |
-| `@pleey/backend-primitives`    | `platform/primitives/`                    | Existing backend error, identifier and pagination helpers under ADR 0042 B17; Phase 01 |
-| `@pleey/backend-database`      | `platform/database/`                      | Database clients, physical schema/migrations and readiness; Phase 01                   |
-| `@pleey/backend-telemetry`     | `platform/telemetry/`                     | Reusable OpenTelemetry integration and Nest logger adapter; Phase 01                   |
-| `@pleey/backend-capabilities`  | `platform/capabilities/`                  | Immutable capability contract and OpenFeature integration; Phase 02                    |
-| `@pleey/backend-jobs`          | `platform/jobs/`                          | Shared native pg-boss and provider/transaction integration; Phase 02                   |
-| `@pleey/backend-file-storage`  | `platform/file-storage/`                  | General file contract and provider integration; Phase 03                               |
-| `@pleey/backend-http`          | `runtimes/http/`                          | HTTP transport adapters and composition; Phase 01                                      |
-| `@pleey/backend-migrate`       | `runtimes/migrate/`                       | Native release migration task; Phase 01                                                |
-| `@pleey/backend-realtime`      | `runtimes/realtime/`                      | Colyseus integration and composition; Phase 02                                         |
-| `@pleey/backend-worker`        | `runtimes/worker/`                        | Ordinary-job consumers and processing; Phase 02, extended in Phase 03                  |
-| `@pleey/backend-admin`         | `runtimes/admin/`                         | Administration command composition; Phase 02                                           |
-| `@pleey/backend-coordination`  | `runtimes/coordination/`                  | Temporal workflow/worker composition; Phase 04                                         |
-| `@pleey/backend-fleet-control` | `runtimes/fleet-control/`                 | Platform inventory, lifecycle and routing; Phase 04                                    |
+| Package                        | Location under `application/backend/src/` | Responsibility / introduction                                                             |
+| ------------------------------ | ----------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `@pleey/backend-identity`      | `modules/identity/`                       | Accounts, guests, authentication, sessions and recovery; Phase 01                         |
+| `@pleey/backend-workspaces`    | `modules/workspaces/`                     | Organizations, membership, projects and dashboard; Phase 01                               |
+| `@pleey/backend-games`         | `modules/games/`                          | Authored game catalog and content/import rules; Phase 01                                  |
+| `@pleey/backend-parties`       | `modules/parties/`                        | Admission, live execution, scoring and participation history; Phase 01                    |
+| `@pleey/backend-media`         | `modules/media/`                          | Processing, publication, access and asset lifecycle; Phase 01                             |
+| `@pleey/backend-themes`        | `modules/themes/`                         | Theme definitions, management and permissions; Phase 01                                   |
+| `@pleey/backend-bootstrap`     | `platform/bootstrap/`                     | Common serving-process startup and shutdown; Phase 01                                     |
+| `@pleey/backend-configuration` | `platform/configuration/`                 | Shared environment/secret-file reading and validation mechanics; Phase 01                 |
+| `@pleey/backend-primitives`    | `platform/primitives/`                    | Existing backend error, identifier and pagination helpers under ADR 0042 B17; Phase 01    |
+| `@pleey/backend-database`      | `platform/database/`                      | Current schema, clients and readiness; migration history moves under ADR 0044 in Phase 03 |
+| `@pleey/backend-telemetry`     | `platform/telemetry/`                     | Reusable OpenTelemetry integration and Nest logger adapter; Phase 01                      |
+| `@pleey/backend-capabilities`  | `platform/capabilities/`                  | Immutable capability contract and OpenFeature integration; Phase 02                       |
+| `@pleey/backend-jobs`          | `platform/jobs/`                          | Shared native pg-boss and provider/transaction integration; Phase 02                      |
+| `@pleey/backend-file-storage`  | `platform/file-storage/`                  | General file contract and provider integration; Phase 03                                  |
+| `@pleey/backend-http`          | `runtimes/http/`                          | HTTP transport adapters and composition; Phase 01                                         |
+| `@pleey/backend-migrate`       | `runtimes/migrate/`                       | Phase 01/02 migration task; replaced by `@pleey/upgrade` in Phase 03 under ADR 0044       |
+| `@pleey/backend-realtime`      | `runtimes/realtime/`                      | Colyseus integration and composition; Phase 02                                            |
+| `@pleey/backend-worker`        | `runtimes/worker/`                        | Ordinary-job consumers and processing; Phase 02, extended in Phase 03                     |
+| `@pleey/backend-admin`         | `runtimes/admin/`                         | Administration command composition; Phase 02                                              |
+| `@pleey/backend-coordination`  | `runtimes/coordination/`                  | Temporal workflow/worker composition; Phase 04                                            |
+| `@pleey/backend-fleet-control` | `runtimes/fleet-control/`                 | Platform inventory, lifecycle and routing; Phase 04                                       |
 
 Create each package only when its complete implementation is introduced. Apply ADR 0042's selected business/technical ownership; keep role-specific transport/SDK adapters in their owning role. Serving roles expose public composition for the common startup implementation; dedicated executable tasks retain their own entrypoints. Keep `application/frontend/`, `application/domain/`, `e2e/` and the CI action directory as separate package roots; ADR 0042 B18 selects the domain package location. Do not copy business rules, create one package per architectural layer or keep an enclosing executable backend package.
 
@@ -61,7 +70,14 @@ Serving startup composition consumes explicit, side-effect-free public factories
 
 Implement those factories as native Nest dynamic modules, validated in P02-N on 2026-11-30: `HttpRuntimeModule.register(...)`, `RealtimeRuntimeModule.register(...)` and `WorkerRuntimeModule.register(...)`, exposed only through each role package's `./runtime` export. Registration builds module metadata without opening connections or starting consumers. Common serving startup assembles the selected modules into one Nest application/context per process. PGlite requires all serving roles to share that context's single database owner. Preserve the same implementations for separate PostgreSQL processes. Reuse Nest lifecycle hooks and native library shutdown APIs, without a second lifecycle framework or a dedicated `CombinedRuntimeModule`. Explicitly stop admission/consumption, settle in-flight work, close transports and then release owned database resources; partial startup failure must close resources already opened. Module import order alone does not prove that shutdown ordering or single ownership works.
 
-Under ADR 0042 B04, `@pleey/backend-database` owns reusable database client integration, the physical application schema, migration assets and schema-readiness checks. Phase 01 retains native Prisma assets; Phase 02 replaces active migration execution with reviewed Drizzle SQL in that same package. The selected location is `application/backend/src/platform/database/`. Business repositories and transaction implementations belong to their business module's infrastructure. The migration role consumes explicitly packaged assets without starting the application or reaching into private workspace source. Keep one application schema owner and native migration provenance; library-owned schemas retain their approved native ownership.
+ADR 0042 B04 originally placed the client, physical schema, migration assets
+and readiness checks in `@pleey/backend-database`. Phase 02 replaced Prisma
+execution with reviewed Drizzle SQL in that package. Under
+[ADR 0044](./0044-isolate-release-migrations-from-serving-code.md), Phase 03
+moves migration history/execution to `@pleey/upgrade`; current schema, clients
+and readiness remain at `application/backend/src/platform/database/`.
+Business repositories and transaction implementations remain in their modules.
+Preserve native migration provenance and approved library-owned schema tools.
 
 Follow [ADR 0042 B06](./0042-review-backend-feature-and-runtime-boundaries.md#b06-configuration-and-composition-ownership-validated-2026-12-02) for shared input reading through `@pleey/backend-configuration`, module-owned typed options, and each role's `src/configuration/` and `src/composition/`. Public runtime factories retain their lifecycle contract; B09 moves serving startup into common bootstrap and thin image entrypoints. Dedicated maintenance commands retain their executable entrypoints. `application/` inside a business module continues to mean use cases.
 
@@ -119,7 +135,12 @@ Use the official `@nestjs/drizzle` module, validated in P02-B on 2026-12-01, wit
 
 Provide fresh-install and existing-database cutover paths. Reconcile schemas, constraints, identifiers, relations and values before activation. Preserve migration provenance and baseline existing databases without replaying table creation. Rehearse a subsequent migration and restoration with matching artifacts. Remove Prisma dependencies and active write paths in the replacing release; no destructive data reset is required.
 
-One release migration owner coordinates the application schema. Modules own their writes and transaction boundaries even though they share a database. Domain/application ports do not expose Drizzle schema or driver types.
+One release migration owner coordinates the application schema:
+`@pleey/upgrade` under [ADR 0044](./0044-isolate-release-migrations-from-serving-code.md).
+The earlier B04 placement of SQL/history in the shared database package is
+superseded by that decision. Modules own their writes and transaction boundaries
+even though they share a database. Domain/application ports do not expose
+Drizzle schema or driver types.
 
 Express atomic persistence as operations scoped to a concrete use case or aggregate, validated in P02-T on 2026-11-30. The infrastructure implementation owns one native Drizzle transaction and its transaction-bound collaborators. Keep domain decisions in the domain/application layers and state-dependent checks consistent with the transaction's authoritative data. Commit related effects and receipts together; when accepting background work, enlist native pg-boss insertion in that same transaction through the qualified provider adapter. Do not pass Drizzle transaction objects into application code, infer transactions from ambient decorators or introduce a generic repository/transaction framework. Keep external network effects outside database transactions. This requires explicit persistence contracts but makes the commit boundary reviewable and failure behavior testable.
 
@@ -266,3 +287,31 @@ resolution. ARM64 and final registry-image scanning remain release CI checks.
 - [Dependency-cruiser rule reference](https://github.com/sverweij/dependency-cruiser/blob/main/doc/rules-reference.md)
 - [Dependency-cruiser resolution options](https://github.com/sverweij/dependency-cruiser/blob/main/doc/options-reference.md)
 - [Dependency-cruiser CLI and reporters](https://github.com/sverweij/dependency-cruiser/blob/main/doc/cli.md)
+
+### Phase 03 storage module recheck, 2026-12-05
+
+The published stable `@nestjs/storage` 1.0.0 still supplies local, S3-compatible and memory disks. Its Node requirement is >=20.19 and its Nest peers are ^12.1.0; the current Pleey toolchain meets them. It does not supply the approved Azure/GCS adapters. Retain the selected OpenDAL integration and use native transport primitives without another disk-wrapper layer. Sources: [Nest storage documentation](https://docs.nestjs.com/application/file-storage), [published Nest package](https://www.npmjs.com/package/@nestjs/storage).
+
+The independently versioned official OpenDAL Node binding inspected for this phase is 0.49.13. Its ESM export supplies `TimeoutLayer`; the CommonJS entrypoint does not expose that symbol. Its reader options do not expose an offset, while bounded `read` operations support offset and size. Implementations must use the actual Node API rather than infer support from Rust examples. The native writer has no exposed abort method, so upload cleanup and incomplete multipart retention need explicit qualification. Sources: [Node binding documentation](https://opendal.apache.org/docs/nodejs/), [published binding](https://www.npmjs.com/package/opendal). The native distributions include Apache-2.0 and MPL-2.0 notices that must remain in published images.
+
+Isolated checks on the installed Linux AMD64 binding passed native filesystem create/read/range/delete and conditional overwrite rejection. The pinned SeaweedFS service passed a 9 MiB multipart write, private cache metadata, signed GET/HEAD/range delivery, conditional overwrite rejection and denial of anonymous reads. These checks do not qualify ARM64, cloud services, application authorization, crash recovery or the full Phase 03 release. On 2026-12-05 the owner requested revisiting Azure/GCS support before release because real qualification resources are unavailable; no provider requirement or gate has been waived.
+
+The subsequent owner validation narrowed the release to S3/filesystem, as recorded in [ADR 0037](0037-separate-product-capabilities-from-deployment-profiles.md#phase-03-provider-scope-validated-2026-12-05). OpenDAL remains the selected adapter; unsupported native cloud branches are removed. Nest storage's narrower provider catalog is no longer a blocker for this release, but a second storage wrapper supplies no required behavior to the qualified common interface.
+
+The actual binding synchronizes filesystem contents on writer close. Pleey additionally synchronizes the parent directories through the provisioned storage root before returning a verified file. Native Linux syscall tracing and a directory-permission failure test confirmed this acceptance boundary; a missing persistent directory fails startup. This addresses directory-entry durability rather than inferring it from a successful read immediately after a write. See [the upstream filesystem writer](https://github.com/apache/opendal/blob/main/core/services/fs/src/writer.rs).
+
+HTTP delivery uses the selected NodeAdapter's native response with Node streams for backpressure/cancellation. The small `range-parser` dependency owns HTTP byte-range syntax at the transport boundary; application ports receive only a validated offset/length. The actual HTTP cases cover authorization, HEAD, partial/unsatisfiable ranges, conditional requests, private cache headers and disconnects. A native slow-writable case verifies bounded prefetch. Source: [range-parser](https://github.com/jshttp/range-parser).
+
+### Phase 03 implementation qualification, 2026-12-05
+
+The local workspace suite passed with isolated PostgreSQL and private SeaweedFS. Native tests cover atomic submission/publication, uncertain acceptance, revocation/replacement races, exhausted delivery, staging cleanup, existing media conversion and the shipped Phase 02 schema upgrade. The resource-limited worker toolchain passed 12 audio/video cases; hardened AMD64 worker and bundle images passed native OpenDAL, Sharp, FFmpeg and FFprobe checks, including dependency notices. HTTP/realtime image checks confirmed the processing binaries are absent.
+
+The existing browser delivery journey now imports a game through the UI, reloads the browser, recovers that same submission, processes question media and completes private play after a lost answer confirmation. It passed with S3/SeaweedFS in 27 seconds and with persistent filesystem storage in 28 seconds. The filesystem installation starts no S3 service. English/French guide capture passed in 49 seconds.
+
+The mixed-load run confirmed 600 answers from 200 native clients across three bursts, with p95 114 ms and p99 158 ms. Imports, image processing and guest retirement made progress while sharing the game's 10-connection PostgreSQL pool. The measured environment was Linux AMD64, Node 26.14.0, an Intel i7-10750H with 12 logical CPUs and 32 GB RAM, and loopback TCP to a local PostgreSQL container. Image export was also active, so this is acceptance evidence under that declared load, not a dedicated benchmark or a WAN guarantee. The Phase 04 distributed profiles remain separate gates.
+
+The expanded local Kubernetes run passed twelve deterministic render scenarios, restricted workload admission, browser delivery, SeaweedFS Pod replacement with byte verification, and coordinated database/object restore with an accepted import waiting for execution. The restored consumer completed that same receipt. Retained uninstall/reinstall and the previous-chart upgrade preserved users, parties, scores and migration provenance.
+
+[CI run 47522231977](https://github.com/cloud-native-aixmarseille/pleey/actions/runs/47522231977) subsequently passed the full workspace checks and native AMD64/ARM64 image qualification, including S3/filesystem browser journeys. Its 200-player mixed-load run confirmed 600 answers with p95 154 ms and p99 185 ms on a runner with four logical CPUs and 16 GB RAM, using the same ten-connection pool and background workloads. Release acceptance still requires successful CI on the final [PR #633](https://github.com/cloud-native-aixmarseille/pleey/pull/633) commit.
+
+Source-scan review also exposed an existing private-party password generator that used biased character selection and a `Math.random` fallback. The correction preserves its twelve-character alphabet and length, uses secure random bytes with rejection of the unused six-bit index, and fails if secure randomness is unavailable. Deterministic tests cover rejection/refill and the missing-crypto case. CodeQL source analysis excludes generated coverage-report assets, without suppressing source security queries. See GitHub's [biased-randomness guidance](https://codeql.github.com/codeql-query-help/javascript/js-biased-cryptographic-random/) and [source-path configuration](https://docs.github.com/en/code-security/reference/code-scanning/workflow-configuration-options#specifying-directories-to-scan).

@@ -6,6 +6,12 @@ Pleey is a real-time interactive game platform (quiz, prediction) with a host/pl
 
 All architecture, technology, and design choices must start with an ADR. See [ADR Index](./adr/index.md) before proposing or implementing any structural change.
 
+Release transitions follow the validated
+[standalone upgrade boundary](./adr/0044-isolate-release-migrations-from-serving-code.md):
+`@pleey/upgrade` at `application/upgrade/` owns historical conversions,
+while the product uses current representations. Architecture lint and image
+checks keep upgrade code out of serving packages and artifacts.
+
 Both apps follow **Clean Architecture**. Biome rules and shared GritQL plugins enforce source conventions; dependency-cruiser enforces the resolved package/layer graph, including public exports and cycles. `pnpm lint:ci` runs these checks together.
 
 ### Dependency Rule
@@ -51,9 +57,11 @@ Domain and application layers define **ports** (interfaces + DI tokens). Infrast
 
 ### Error Handling Strategy
 
-Domain/application layers throw plain `Error(errorCode)` using enum error codes. Transport-level filters/mappers translate these to HTTP status codes and localized messages. No framework exceptions leak into domain or application.
+Domain/application layers use domain error classes or `createDomainError` with enum codes, following [domain error handling](../development/backend/application-patterns.md#error-handling). Transport-level filters/mappers translate these to HTTP status codes and localized messages. No framework exceptions leak into domain or application.
 
 ### Boundary Enforcement
+
+Enforce [business rule ownership](../development/index.md#business-rule-ownership): core policies decide product behavior; adapters gather facts and apply decisions under their native transaction locks. Review decision ownership as well as import direction.
 
 Biome `noRestrictedImports` overrides, app-local GritQL plugins under `application/backend/biome/plugins/` and `application/frontend/biome/plugins/`, plus targeted custom scripts:
 

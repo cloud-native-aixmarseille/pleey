@@ -1,4 +1,4 @@
-import { DEFAULT_PARTY_SETTINGS, PARTY_READING_TIME_LIMITS, type PartySettings } from '@pleey/domain/party';
+import { DEFAULT_PARTY_SETTINGS, type PartySettings, PartySettingsPolicy } from '@pleey/domain/party';
 import { GameValidationFailedError } from '../../errors/index.js';
 
 interface ResolvePartySettingsInput {
@@ -8,6 +8,7 @@ interface ResolvePartySettingsInput {
 }
 
 export class PartySettingsResolver {
+  private readonly policy = new PartySettingsPolicy();
   resolve({
     organizationDefaultSettings,
     projectDefaultSettings,
@@ -19,11 +20,7 @@ export class PartySettingsResolver {
       ...(projectDefaultSettings ?? {}),
       ...(settingsOverride ?? {}),
     };
-    if (
-      !Number.isInteger(settings.questionReadingTimeSeconds) ||
-      settings.questionReadingTimeSeconds < PARTY_READING_TIME_LIMITS.min ||
-      settings.questionReadingTimeSeconds > PARTY_READING_TIME_LIMITS.max
-    ) {
+    if (!this.policy.isValidReadingTime(settings.questionReadingTimeSeconds)) {
       throw new GameValidationFailedError({
         questionReadingTimeSeconds: settings.questionReadingTimeSeconds,
         reason: 'invalidQuestionReadingTime',

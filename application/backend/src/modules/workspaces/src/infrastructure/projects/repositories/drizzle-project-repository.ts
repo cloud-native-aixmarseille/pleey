@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { DatabasePartySettingsMapper } from '@pleey/backend-database/mapping';
 import { type Database, InjectDrizzle } from '@pleey/backend-database/runtime';
 import { organizations, projects } from '@pleey/backend-database/schema';
 import { PaginationQueryNormalizer } from '@pleey/backend-primitives/pagination';
 import { ThemeIdentifier } from '@pleey/backend-themes/api';
 import type { PaginatedResult } from '@pleey/domain/pagination';
+import { PartySettingsPolicy } from '@pleey/domain/party';
 import { and, count, desc, eq, ilike, isNull } from 'drizzle-orm';
 import { OrganizationIdentifier } from '../../../application/shared/services/identifiers/organization-identifier.js';
 import { ProjectIdentifier } from '../../../application/shared/services/identifiers/project-identifier.js';
@@ -20,7 +20,7 @@ export class DrizzleProjectRepository implements ProjectRepository {
     private readonly organizationIdentifier: OrganizationIdentifier,
     private readonly projectIdentifier: ProjectIdentifier,
     private readonly paginationQueryNormalizer: PaginationQueryNormalizer,
-    private readonly partySettingsMapper: DatabasePartySettingsMapper,
+    private readonly partySettings: PartySettingsPolicy,
     private readonly themeIdentifier: ThemeIdentifier,
   ) {}
 
@@ -38,9 +38,7 @@ export class DrizzleProjectRepository implements ProjectRepository {
         description,
         defaultThemeId: defaults.defaultThemeId,
         defaultPartySettings:
-          defaults.defaultPartySettings === null
-            ? null
-            : this.partySettingsMapper.toPersistedPartySettings(defaults.defaultPartySettings),
+          defaults.defaultPartySettings === null ? null : this.partySettings.copy(defaults.defaultPartySettings),
       })
       .returning();
     return this.toDomain(project);
@@ -127,9 +125,7 @@ export class DrizzleProjectRepository implements ProjectRepository {
         description,
         defaultThemeId: defaults.defaultThemeId,
         defaultPartySettings:
-          defaults.defaultPartySettings === null
-            ? null
-            : this.partySettingsMapper.toPersistedPartySettings(defaults.defaultPartySettings),
+          defaults.defaultPartySettings === null ? null : this.partySettings.copy(defaults.defaultPartySettings),
       })
       .where(and(eq(projects.id, id), isNull(projects.deletedAt)))
       .returning();
@@ -144,7 +140,7 @@ export class DrizzleProjectRepository implements ProjectRepository {
       project.description,
       this.organizationIdentifier.parse(project.organizationId),
       project.createdAt,
-      this.partySettingsMapper.toOptionalPartySettings(project.defaultPartySettings),
+      this.partySettings.normalizeOptional(project.defaultPartySettings),
       this.themeIdentifier.parse(project.defaultThemeId),
     );
   }

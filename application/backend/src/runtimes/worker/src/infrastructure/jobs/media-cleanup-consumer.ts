@@ -1,6 +1,7 @@
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import { ActiveJobHandlers, PgBoss } from '@pleey/backend-jobs/runtime';
-import { MEDIA_CLEANUP_QUEUE, MediaAssetCleanupHandler } from '@pleey/backend-media/infrastructure';
+import { CleanupMediaAssetsUseCase } from '@pleey/backend-media/application';
+import { MEDIA_CLEANUP_QUEUE } from '@pleey/backend-media/infrastructure';
 import { OperationalError } from '@pleey/backend-primitives/errors';
 
 @Injectable()
@@ -10,7 +11,7 @@ export class MediaCleanupConsumer implements OnApplicationBootstrap, OnModuleDes
   private workerId?: string;
   constructor(
     @Inject(PgBoss) private readonly jobs: PgBoss,
-    @Inject(MediaAssetCleanupHandler) private readonly cleanup: MediaAssetCleanupHandler,
+    @Inject(CleanupMediaAssetsUseCase) private readonly cleanup: CleanupMediaAssetsUseCase,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -20,7 +21,7 @@ export class MediaCleanupConsumer implements OnApplicationBootstrap, OnModuleDes
       async ([job]) => {
         if (job?.data?.version !== 1) throw new OperationalError('UNSUPPORTED_MEDIA_CLEANUP');
         try {
-          await this.handlers.run(() => this.cleanup.sweep(AbortSignal.any([job.signal, this.stopping.signal])));
+          await this.handlers.run(() => this.cleanup.execute(AbortSignal.any([job.signal, this.stopping.signal])));
         } catch {
           throw new OperationalError('MEDIA_CLEANUP_FAILED');
         }

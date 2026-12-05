@@ -4,14 +4,14 @@
 
 Run root workspace commands from the repository root. Filter a business module, platform package or runtime with
 `pnpm --filter @pleey/backend-identity`, `@pleey/backend-database` or `@pleey/backend-http`.
-Image entrypoints use `@pleey/image-backend-http` and `@pleey/image-backend-migrate`.
+Image entrypoints use `@pleey/image-backend-http` and `@pleey/image-upgrade`.
 `make setup` builds and starts the development services, waits for the dedicated
-migration task and healthy application, then seeds the isolated development database.
+upgrade task and healthy application, then seeds the isolated development database.
 
 PostgreSQL uses `DATABASE_URL` (or `DATABASE_URL_FILE`). The database package owns
-Drizzle schema definitions, reviewed SQL and migration snapshots; generate changes
-with its `drizzle-kit` configuration and review the SQL before committing.
-`make migrate` runs the dedicated native deployment task. Failed deployment never
+the current Drizzle schema and client. `@pleey/upgrade` owns reviewed SQL,
+migration snapshots and native generation configuration.
+`make upgrade` runs the dedicated native deployment task. Failed deployment never
 authorizes editing migration checksums or marking an unverified migration applied.
 See [recovery](../../deployment/recovery.md).
 
@@ -99,3 +99,14 @@ const capabilities = createStartupCapabilitiesFixture({
 Run `pnpm --filter @pleey/e2e test:contracts` for the cross-application import
 examples. It uses explicit testing exports to validate supported translations and
 formats with the backend mapper. Production exports exclude those helpers.
+
+## Release upgrade code
+
+The standalone `application/upgrade/` package owns historical SQL, provenance,
+conversions and their tests. Generate a schema change with
+`pnpm --filter @pleey/upgrade db:generate`; review the SQL and regenerate the
+current database contract with `node scripts/generate-database-contract.mjs`.
+The latter also exports the current test schema through native Drizzle tooling.
+Published SQL bytes remain immutable. Serving packages carry only the generated
+schema/checksum contract, and current fixtures create only the current schema.
+See [the upgrade boundary](../index.md#release-upgrade-code) for dependency rules.

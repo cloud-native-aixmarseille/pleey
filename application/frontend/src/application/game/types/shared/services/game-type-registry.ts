@@ -3,11 +3,7 @@ import { inject, injectable, multiInject } from 'inversify';
 import type { DashboardGameListItem } from '../../../../../domains/game/management/entities/dashboard-game-list-item';
 import { MissingGameTypeContributorError } from '../../../../../domains/game/types/shared/errors/missing-game-type-contributor-error.js';
 import type { GameTypeCatalog } from '../../../../../domains/game/types/shared/game-type-catalog';
-import type {
-  PlayableContentImportCreationInput,
-  PlayableContentImportCreationResult,
-  PlayableGameMetadataInput,
-} from '../../../../../domains/game/types/shared/management/playable-management';
+import type { PlayableGameMetadataInput } from '../../../../../domains/game/types/shared/management/playable-management';
 import type { ProjectId } from '../../../../../domains/project/entities/project';
 import type { GameTypeCatalogGateway } from '../gateways/game-type-catalog.gateway';
 import { type GameTypeCatalogFactory, GameTypeCatalogFactoryToken } from '../ports/game-type-catalog-factory.port';
@@ -54,14 +50,6 @@ export class GameTypeRegistry implements GameTypeCatalogGateway {
 
   async createGame(type: GameType, projectId: ProjectId, input: PlayableGameMetadataInput): Promise<GameTypeId> {
     return this.getContributor(type).createGame(projectId, input);
-  }
-
-  async createGameFromImport(
-    type: GameType,
-    projectId: ProjectId,
-    input: PlayableContentImportCreationInput,
-  ): Promise<PlayableContentImportCreationResult> {
-    return this.getContributor(type).createGameFromImport(projectId, input);
   }
 
   getImportExampleProvider(type: GameType): PlayableContentImportExampleProvider {

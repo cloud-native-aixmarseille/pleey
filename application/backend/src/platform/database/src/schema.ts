@@ -1,5 +1,6 @@
 import { IdentityTransferState } from '@pleey/domain/identity';
 import { PartyParticipantStatus, PartyRoundState, PartyRuntimePhase } from '@pleey/domain/party';
+import { type ProcessingFailureLocation, ProcessingStatus } from '@pleey/domain/processing';
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
@@ -248,7 +249,7 @@ export const predictionPrompts = pgTable(
     predictionId: uuid('prediction_id').notNull(),
     position: integer().notNull(),
     promptText: text('prompt_text').notNull(),
-    timeLimit: integer('time_limit').default(20).notNull(),
+    timeLimit: integer('time_limit').default(20),
     points: integer().default(1000).notNull(),
     createdAt: timestamp('created_at', { precision: 3, mode: 'date', withTimezone: true })
       .default(sql`CURRENT_TIMESTAMP`)
@@ -259,6 +260,8 @@ export const predictionPrompts = pgTable(
     deletedAt: timestamp('deleted_at', { precision: 3, mode: 'date', withTimezone: true }),
   },
   (table) => [
+    check('prediction_prompts_time_limit_check', sql`${table.timeLimit} IS NULL OR ${table.timeLimit} >= 5`),
+    check('prediction_prompts_points_check', sql`${table.points} >= 0`),
     uniqueIndex('prediction_prompts_prediction_id_position_key')
       .on(table.predictionId, table.position)
       .where(sql`${table.deletedAt} IS NULL`),
@@ -312,7 +315,7 @@ export const questions = pgTable(
     position: integer().notNull(),
     questionText: text('question_text').notNull(),
     type: text().notNull(),
-    timeLimit: integer('time_limit').default(20).notNull(),
+    timeLimit: integer('time_limit').default(20),
     points: integer().default(1000).notNull(),
     createdAt: timestamp('created_at', { precision: 3, mode: 'date', withTimezone: true })
       .default(sql`CURRENT_TIMESTAMP`)
@@ -321,12 +324,13 @@ export const questions = pgTable(
       .notNull()
       .$onUpdateFn(() => new Date()),
     deletedAt: timestamp('deleted_at', { precision: 3, mode: 'date', withTimezone: true }),
-    legacyQuestionMediaId: uuid('question_media_id'),
     mediaAssetId: uuid('media_asset_id'),
+    mediaProcessingSubmissionId: uuid('media_processing_submission_id'),
   },
   (table) => [
+    check('questions_time_limit_check', sql`${table.timeLimit} IS NULL OR ${table.timeLimit} >= 5`),
+    check('questions_points_check', sql`${table.points} >= 0`),
     uniqueIndex('questions_media_asset_id_key').using('btree', table.mediaAssetId.asc().nullsLast()),
-    uniqueIndex('questions_question_media_id_key').using('btree', table.legacyQuestionMediaId.asc().nullsLast()),
     uniqueIndex('questions_quiz_id_position_key')
       .on(table.quizId, table.position)
       .where(sql`${table.deletedAt} IS NULL`),
@@ -337,13 +341,6 @@ export const questions = pgTable(
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    foreignKey({
-      columns: [table.legacyQuestionMediaId],
-      foreignColumns: [media.id],
-      name: 'questions_question_media_id_fkey',
-    })
-      .onUpdate('cascade')
-      .onDelete('set null'),
     foreignKey({
       columns: [table.mediaAssetId],
       foreignColumns: [mediaAssets.id],
@@ -413,6 +410,13 @@ export const projects = pgTable(
   ],
 );
 
+export enum DatabaseMediaAssetStatus {
+  PENDING = 'pending',
+  READY = 'ready',
+  RETIRED = 'retired',
+  DELETING = 'deleting',
+}
+
 export const mediaAssets = pgTable(
   'media_assets',
   {
@@ -424,7 +428,7 @@ export const mediaAssets = pgTable(
     width: integer(),
     height: integer(),
     durationSeconds: doublePrecision('duration_seconds'),
-    status: text().notNull(),
+    status: text().$type<DatabaseMediaAssetStatus>().notNull(),
     deleteAfter: timestamp('delete_after', { precision: 3, mode: 'date', withTimezone: true }),
     createdAt: timestamp('created_at', { precision: 3, mode: 'date', withTimezone: true })
       .default(sql`CURRENT_TIMESTAMP`)
@@ -506,7 +510,7 @@ export const themeAssets = pgTable(
   {
     id: uuid().primaryKey().$defaultFn(uuidv7),
     organizationId: uuid('organization_id').notNull(),
-    mediaId: uuid('media_id').notNull(),
+    mediaAssetId: uuid('media_asset_id').references(() => mediaAssets.id, { onDelete: 'restrict' }),
     width: integer().notNull(),
     height: integer().notNull(),
     createdAt: timestamp('created_at', { precision: 3, mode: 'date', withTimezone: true })
@@ -514,7 +518,6 @@ export const themeAssets = pgTable(
       .notNull(),
   },
   (table) => [
-    uniqueIndex('theme_assets_media_id_key').using('btree', table.mediaId.asc().nullsLast()),
     index('theme_assets_organization_id_idx').using('btree', table.organizationId.asc().nullsLast()),
     foreignKey({
       columns: [table.organizationId],
@@ -523,13 +526,6 @@ export const themeAssets = pgTable(
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    foreignKey({
-      columns: [table.mediaId],
-      foreignColumns: [media.id],
-      name: 'theme_assets_media_id_fkey',
-    })
-      .onUpdate('cascade')
-      .onDelete('restrict'),
   ],
 );
 
@@ -548,7 +544,6 @@ export const parties = pgTable(
     hostId: uuid('host_id').notNull(),
     pin: text().notNull(),
     status: text().$type<DatabasePartyStatus>().default(DatabasePartyStatus.WAITING).notNull(),
-    legacyContext: jsonb('legacy_context'),
     playedContent: jsonb('played_content'),
     phase: text().$type<PartyRuntimePhase>().notNull().default(PartyRuntimePhase.LOBBY),
     currentRoundExecutionId: uuid('current_round_execution_id').references((): AnyPgColumn => roundExecutions.id, {
@@ -848,4 +843,109 @@ export const requestLimits = pgTable(
     expire: timestamp('expire', { withTimezone: true, mode: 'date' }),
   },
   (table) => [index('request_limits_expire_idx').on(table.expire)],
+);
+
+export enum FileStagingState {
+  STAGING = 'staging',
+  RETAINED = 'retained',
+  DELETING = 'deleting',
+  DELETED = 'deleted',
+}
+
+/** Technical upload ownership. Retained objects have no expiry while accepted work needs them. */
+export const stagedFiles = pgTable(
+  'staged_files',
+  {
+    reference: text().primaryKey(),
+    state: text().$type<FileStagingState>().notNull().default(FileStagingState.STAGING),
+    cleanupToken: uuid('cleanup_token'),
+    size: integer(),
+    sha256: text(),
+    contentType: text('content_type').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'date' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('staged_files_cleanup_idx').on(table.state, table.expiresAt, table.reference),
+    check('staged_files_state_check', sql`${table.state} IN ('staging', 'retained', 'deleting', 'deleted')`),
+    check('staged_files_size_check', sql`${table.size} IS NULL OR ${table.size} >= 0`),
+    check('staged_files_retention_check', sql`${table.state} <> 'retained' OR ${table.expiresAt} IS NULL`),
+  ],
+);
+
+export const importSubmissions = pgTable(
+  'import_submissions',
+  {
+    id: uuid().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'restrict' }),
+    gameType: text('game_type').notNull(),
+    title: text().notNull(),
+    description: text(),
+    fileName: text('file_name').notNull(),
+    inputReference: text('input_reference')
+      .notNull()
+      .references(() => stagedFiles.reference, { onDelete: 'restrict' }),
+    inputSha256: text('input_sha256').notNull(),
+    semanticFingerprint: text('semantic_fingerprint').notNull(),
+    status: text().$type<ProcessingStatus>().notNull().default(ProcessingStatus.QUEUED),
+    resultGameId: uuid('result_game_id').references(() => games.id, { onDelete: 'restrict' }),
+    resultDefinitionId: uuid('result_definition_id'),
+    failureCode: text('failure_code'),
+    failureDetails: jsonb('failure_details').$type<ProcessingFailureLocation>(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    completedAt: timestamp('completed_at', { withTimezone: true, mode: 'date' }),
+  },
+  (table) => [
+    index('import_submissions_scope_idx').on(table.userId, table.projectId, table.createdAt),
+    index('import_submissions_status_idx').on(table.status, table.createdAt),
+    check('import_submissions_status_check', sql`${table.status} IN ('queued', 'processing', 'succeeded', 'failed')`),
+    check('import_submissions_game_type_check', sql`${table.gameType} IN ('quiz', 'prediction')`),
+    check(
+      'import_submissions_result_check',
+      sql`${table.status} <> 'succeeded' OR (${table.resultGameId} IS NOT NULL AND ${table.resultDefinitionId} IS NOT NULL)`,
+    ),
+  ],
+);
+
+export const mediaProcessingSubmissions = pgTable(
+  'media_processing_submissions',
+  {
+    id: uuid().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    targetKind: text('target_kind').notNull(),
+    targetId: uuid('target_id').notNull(),
+    fileName: text('file_name').notNull(),
+    inputReference: text('input_reference')
+      .notNull()
+      .references(() => stagedFiles.reference, { onDelete: 'restrict' }),
+    inputSha256: text('input_sha256').notNull(),
+    semanticFingerprint: text('semantic_fingerprint').notNull(),
+    status: text().$type<ProcessingStatus>().notNull().default(ProcessingStatus.QUEUED),
+    resultAssetId: uuid('result_asset_id'),
+    failureCode: text('failure_code'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    completedAt: timestamp('completed_at', { withTimezone: true, mode: 'date' }),
+  },
+  (table) => [
+    index('media_processing_submissions_scope_idx').on(table.userId, table.organizationId, table.createdAt),
+    index('media_processing_submissions_status_idx').on(table.status, table.createdAt),
+    check(
+      'media_processing_submissions_status_check',
+      sql`${table.status} IN ('queued', 'processing', 'succeeded', 'failed')`,
+    ),
+    check(
+      'media_processing_submissions_result_check',
+      sql`${table.status} <> 'succeeded' OR ${table.resultAssetId} IS NOT NULL`,
+    ),
+  ],
 );

@@ -3,7 +3,9 @@ packages:
   - application/backend/src/modules/*
   - application/backend/src/platform/*
   - application/backend/src/runtimes/*
+  - application/upgrade
   - docker/images/backend-*
+  - docker/images/upgrade
   - application/frontend
   - application/domain
   - e2e

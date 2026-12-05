@@ -1,4 +1,3 @@
-import { type StoredMediaAsset } from '@pleey/backend-media/contracts';
 import type { SelectableOption } from '@pleey/domain/game';
 import type { PaginatedResult, PaginationQuery } from '@pleey/domain/pagination';
 import type { QuizId } from '../entities/quiz.js';
@@ -9,10 +8,10 @@ export const QuizQuestionRepositoryProvider = Symbol('QuizQuestionRepository');
 export interface QuizQuestionCreationData {
   readonly questionText: string;
   readonly type: QuizQuestionType;
-  readonly timeLimit: number;
+  readonly timeLimit: number | null;
   readonly points: number;
   readonly answers: readonly SelectableOption[];
-  readonly media?: StoredMediaAsset | null;
+  readonly clearMedia?: boolean;
 }
 
 export interface QuizQuestionMutationData extends QuizQuestionCreationData {

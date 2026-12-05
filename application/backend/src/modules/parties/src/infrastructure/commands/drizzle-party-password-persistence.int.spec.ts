@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { authSessions, parties, partyCommandReceipts } from '@pleey/backend-database/schema';
 import { NativePasswordService } from '@pleey/backend-identity/infrastructure';
+import { DrizzleSessionAccess } from '@pleey/backend-identity/persistence';
 import { GameErrorCode } from '@pleey/domain/errors';
 import { PartyCommandKind } from '@pleey/domain/party';
 import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ReplacePartyPasswordUseCase } from '../../application/host/use-cases/replace-party-password-use-case.js';
+import { PartyCommandPolicy } from '../../domain/shared/services/party-command-policy.js';
 import { NativePartyFixture } from '../../test-utils/fixtures/integration/native-party.fixture.js';
 import { QueuedPartyCommandLane } from '../runtime/queued-party-command-lane.js';
 import { DrizzlePartyCommandBoundary } from './drizzle-party-command-boundary.js';
@@ -28,7 +30,10 @@ describe('DrizzlePartyPasswordPersistence', () => {
       // Arrange
       const command = await fixture.passwordCommand();
       const passwords = new NativePasswordService();
-      const persistence = new DrizzlePartyPasswordPersistence(new DrizzlePartyCommandBoundary(fixture.database));
+      const persistence = new DrizzlePartyPasswordPersistence(
+        new DrizzlePartyCommandBoundary(fixture.database, new PartyCommandPolicy(), new DrizzleSessionAccess()),
+        new PartyCommandPolicy(),
+      );
       const useCase = new ReplacePartyPasswordUseCase(passwords, persistence);
       const lane = new QueuedPartyCommandLane(4);
       const original = 'original-private-password';
@@ -71,7 +76,10 @@ describe('DrizzlePartyPasswordPersistence', () => {
       // Arrange
       const command = await fixture.passwordCommand();
       const passwords = new NativePasswordService();
-      const persistence = new DrizzlePartyPasswordPersistence(new DrizzlePartyCommandBoundary(fixture.database));
+      const persistence = new DrizzlePartyPasswordPersistence(
+        new DrizzlePartyCommandBoundary(fixture.database, new PartyCommandPolicy(), new DrizzleSessionAccess()),
+        new PartyCommandPolicy(),
+      );
       const useCase = new ReplacePartyPasswordUseCase(passwords, persistence);
       const lane = new QueuedPartyCommandLane(4);
       const password = 'private-password-for-replay';
@@ -104,10 +112,14 @@ describe('DrizzlePartyPasswordPersistence', () => {
     it('rejects a command ID already used by a non-password action without treating its digest as a password hash', async () => {
       // Arrange
       const command = await fixture.passwordCommand();
-      const boundary = new DrizzlePartyCommandBoundary(fixture.database);
+      const boundary = new DrizzlePartyCommandBoundary(
+        fixture.database,
+        new PartyCommandPolicy(),
+        new DrizzleSessionAccess(),
+      );
       const useCase = new ReplacePartyPasswordUseCase(
         new NativePasswordService(),
-        new DrizzlePartyPasswordPersistence(boundary),
+        new DrizzlePartyPasswordPersistence(boundary, new PartyCommandPolicy()),
       );
       const lane = new QueuedPartyCommandLane(4);
       await boundary.execute(command, [PartyCommandKind.HOST], async (_transaction, { party }) => ({

@@ -7,8 +7,6 @@ import { GameTypeIdentifier } from '../../../../application/game/types/shared/se
 import { collectPaginatedItems } from '../../../../application/shared/services/collect-paginated-items';
 import type { QuizManagementRepository } from '../../../../domains/game/types/quiz/ports/quiz-management.repository';
 import type {
-  PlayableContentImportCreationInput,
-  PlayableContentImportCreationResult,
   PlayableGameMetadataInput,
   PlayableManagementItem,
   PlayableManagementItemInput,
@@ -18,8 +16,6 @@ import type { ProjectId } from '../../../../domains/project/entities/project';
 import { createDomainError } from '../../../../domains/shared/errors/domain-error';
 import { GraphqlClient } from '../../../graphql/client/graphql-client';
 import {
-  CreateQuizFromImportManagementDocument,
-  type CreateQuizFromImportManagementMutation,
   CreateQuizManagementDocument,
   CreateQuizQuestionManagementDocument,
   type CreateQuizQuestionManagementMutation,
@@ -42,7 +38,6 @@ type GraphqlQuizQuestion =
 
 enum QuizManagementRepositoryErrorCode {
   QUIZ_CREATION_RESULT_MISSING = 'QUIZ_CREATION_RESULT_MISSING',
-  QUIZ_IMPORT_CREATION_RESULT_MISSING = 'QUIZ_IMPORT_CREATION_RESULT_MISSING',
   QUIZ_QUESTION_MUTATION_RESULT_MISSING = 'QUIZ_QUESTION_MUTATION_RESULT_MISSING',
 }
 
@@ -86,20 +81,6 @@ export class GraphqlQuizManagementRepository implements QuizManagementRepository
     }
 
     return this.gameTypeIdentifier.parse(result.createQuiz.quizId);
-  }
-
-  async createQuizFromImport(
-    projectId: ProjectId,
-    input: PlayableContentImportCreationInput,
-  ): Promise<PlayableContentImportCreationResult> {
-    const result = await this.graphqlClient.request(CreateQuizFromImportManagementDocument, {
-      input: { ...input, projectId },
-    });
-
-    return this.mapImportCreationResult(result.createQuizFromImport, {
-      fileName: input.file.name,
-      projectId,
-    });
   }
 
   async load(quizId: GameTypeId): Promise<PlayableManagementState<QuizQuestionId>> {
@@ -165,7 +146,6 @@ export class GraphqlQuizManagementRepository implements QuizManagementRepository
         type: this.toGraphqlQuestionKind(input.kind),
         timeLimit: mappedInput.timeLimit,
         points: mappedInput.points,
-        mediaFile: mappedInput.mediaFile,
         answers: mappedInput.options,
       },
     });
@@ -186,7 +166,6 @@ export class GraphqlQuizManagementRepository implements QuizManagementRepository
         type: this.toGraphqlQuestionKind(input.kind),
         timeLimit: mappedInput.timeLimit,
         points: mappedInput.points,
-        mediaFile: mappedInput.mediaFile,
         clearMedia: mappedInput.clearMedia,
         answers: mappedInput.options,
       },
@@ -225,27 +204,6 @@ export class GraphqlQuizManagementRepository implements QuizManagementRepository
       media: question.media,
       options: question.answers,
     });
-  }
-
-  private mapImportCreationResult(
-    result: CreateQuizFromImportManagementMutation['createQuizFromImport'] | null | undefined,
-    context: Record<string, unknown>,
-  ): PlayableContentImportCreationResult {
-    if (!result) {
-      throw createDomainError(
-        {
-          code: QuizManagementRepositoryErrorCode.QUIZ_IMPORT_CREATION_RESULT_MISSING,
-          message: QuizManagementRepositoryErrorCode.QUIZ_IMPORT_CREATION_RESULT_MISSING,
-          messageKey: QuizManagementRepositoryErrorCode.QUIZ_IMPORT_CREATION_RESULT_MISSING,
-        },
-        context,
-      );
-    }
-
-    return {
-      gameTypeId: this.gameTypeIdentifier.parse(result.quizId),
-      importedCount: result.questionCount,
-    };
   }
 
   private toGraphqlQuestionKind(kind: string | undefined): QuizQuestionType {

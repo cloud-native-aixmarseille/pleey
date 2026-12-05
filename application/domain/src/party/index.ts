@@ -178,23 +178,12 @@ export type HostPartyPermissions<Reason extends string = HostPartyDisabledReason
   Record<HostPartyPermissionAction, Reason>
 >;
 
-export interface PartySettings {
-  readonly questionReadingTimeSeconds: number;
-  readonly allowJoiningAfterStart: boolean;
-  readonly allowOptionChangeAfterVoting: boolean;
-  readonly randomizeOptionOrder: boolean;
-  readonly randomizeStageOrder: boolean;
-}
-
-export const DEFAULT_PARTY_SETTINGS = {
-  questionReadingTimeSeconds: 3,
-  allowJoiningAfterStart: false,
-  allowOptionChangeAfterVoting: true,
-  randomizeOptionOrder: false,
-  randomizeStageOrder: false,
-} as const satisfies PartySettings;
-
-export const PARTY_READING_TIME_LIMITS = { min: 0, max: 30 } as const;
+export {
+  DEFAULT_PARTY_SETTINGS,
+  PARTY_READING_TIME_LIMITS,
+  type PartySettings,
+  PartySettingsPolicy,
+} from "./party-settings-policy.ts";
 
 export const PARTY_RUNTIME_NOTICE_KINDS = {
   RestartStage: "restartStage",

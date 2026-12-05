@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { DatabasePartySettingsMapper } from '@pleey/backend-database/mapping';
 import {
   GameCatalogPort,
   GameIdentifier,
@@ -8,7 +7,10 @@ import {
   GameTypeParser,
   ListProjectGamesUseCase,
 } from '@pleey/backend-games/application';
+import { QuizPlayableContentPolicy } from '@pleey/backend-games/domain';
 import { DrizzleGameCatalogAdapter, lockGameForAuthoring } from '@pleey/backend-games/infrastructure';
+import { DrizzlePlayableContentReader } from '@pleey/backend-games/persistence';
+import { IdentityAccessModule } from '@pleey/backend-identity/persistence';
 import {
   CreatePartyUseCase,
   FindPartyEntryUseCase,
@@ -20,7 +22,7 @@ import {
   PartyPinIdentifier,
   PartyStageConfigurationPort,
 } from '@pleey/backend-parties/application';
-import { GamePermissionPolicy, PartySettingsResolver } from '@pleey/backend-parties/domain';
+import { GamePermissionPolicy, PartyAdmissionPolicy, PartySettingsResolver } from '@pleey/backend-parties/domain';
 import {
   AuthoredGameLockProvider,
   DrizzlePartyEntryReader,
@@ -30,6 +32,7 @@ import {
   PartySummaryMapper,
 } from '@pleey/backend-parties/infrastructure';
 import { ProjectIdentifier } from '@pleey/backend-workspaces/application';
+import { PartySettingsPolicy } from '@pleey/domain/party';
 import { GameManagementResolver } from '../../../presentation/game/management/graphql/game-management-resolver.js';
 import { PartyEntryLimitGuard } from '../../../presentation/game/party/graphql/guards/party-entry-limit-guard.js';
 import { PartyEntryResolver } from '../../../presentation/game/party/graphql/party-entry-resolver.js';
@@ -40,8 +43,10 @@ import { SharedServicesModule } from '../shared/shared-services.module.js';
 import { ThemeModule } from '../theme/theme-module.js';
 
 @Module({
-  imports: [OrganizationAccessModule, ThemeModule, IdentityModule, SharedServicesModule],
+  imports: [IdentityAccessModule, OrganizationAccessModule, ThemeModule, IdentityModule, SharedServicesModule],
   providers: [
+    QuizPlayableContentPolicy,
+    DrizzlePlayableContentReader,
     ProjectIdentifier,
     GameIdentifier,
     GameTypeIdentifier,
@@ -49,8 +54,9 @@ import { ThemeModule } from '../theme/theme-module.js';
     PartyIdentifier,
     PartyPinIdentifier,
     PartySummaryMapper,
-    DatabasePartySettingsMapper,
+    PartySettingsPolicy,
     GamePermissionPolicy,
+    PartyAdmissionPolicy,
     GamePermissionResolver,
     PartySettingsResolver,
     DrizzleGameCatalogAdapter,

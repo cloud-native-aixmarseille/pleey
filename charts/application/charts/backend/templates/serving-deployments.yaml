@@ -1,13 +1,18 @@
 {{- range $name := list "http" "realtime" "worker" "bundle" }}
 {{- $role := index $.Values.roles $name }}
 {{- if $role.enabled }}
-{{- $secrets := include "pleey.backend.roleSecrets" (dict "root" $ "role" $name) | fromYaml }}
+{{- $pools := dict "" (dict) }}
+{{- if eq $name "worker" }}{{- $pools = $role.pools }}{{- end }}
+{{- range $poolName, $pool := $pools }}
+{{- $role := mergeOverwrite (deepCopy $role) $pool }}
+{{- $context := dict "root" $ "role" $name "pool" $poolName "queues" (default (list) $pool.queues) }}
+{{- $secrets := include "pleey.backend.roleSecrets" $context | fromYaml }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "pleey.backend.name" $ }}-backend-{{ $name }}
+  name: {{ include "pleey.backend.name" $ }}-backend-{{ $name }}{{ if $poolName }}-{{ $poolName }}{{ end }}
   labels:
-    {{- include "pleey.backend.roleLabels" (dict "root" $ "role" $name) | nindent 4 }}
+    {{- include "pleey.backend.roleLabels" $context | nindent 4 }}
 spec:
   replicas: {{ $role.replicas }}
   # One realtime incarnation; HTTP and ordinary consumers can roll independently.
@@ -19,11 +24,11 @@ spec:
   revisionHistoryLimit: 2
   selector:
     matchLabels:
-      {{- include "pleey.backend.roleSelector" (dict "root" $ "role" $name) | nindent 6 }}
+      {{- include "pleey.backend.roleSelector" $context | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "pleey.backend.roleSelector" (dict "root" $ "role" $name) | nindent 8 }}
+        {{- include "pleey.backend.roleSelector" $context | nindent 8 }}
         app.kubernetes.io/part-of: pleey
       annotations:
         {{- with $role.podAnnotations }}
@@ -57,13 +62,21 @@ spec:
             - {name: realtime, containerPort: 3001}
             {{- end }}
           env:
+            {{- if $poolName }}
+            - name: WORKER_QUEUES
+              value: {{ join "," $pool.queues | quote }}
+            {{- range $key, $value := $pool.concurrency }}
+            - name: {{ index (dict "email" "MAIL_CONCURRENCY" "imports" "IMPORT_CONCURRENCY" "media" "MEDIA_PROCESSING_CONCURRENCY") $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+            {{- end }}
             - name: DATABASE_MAX_CONNECTIONS
               value: {{ $role.databaseMaxConnections | quote }}
             {{- if $.Values.config.caBundleSecret }}
             - name: NODE_EXTRA_CA_CERTS
               value: /etc/pleey/ca-bundle.pem
             {{- end }}
-            {{- include "pleey.backend.environment" (dict "root" $ "secrets" $secrets) | nindent 12 }}
+            {{- include "pleey.backend.environment" (dict "root" $ "secrets" $secrets "overrides" (default (dict) $pool.concurrency)) | nindent 12 }}
           resources: {{ toYaml $role.resources | nindent 12 }}
           startupProbe:
             httpGet: {path: /healthz, port: http}
@@ -83,6 +96,11 @@ spec:
           volumeMounts:
             - {name: credentials, mountPath: /run/secrets/pleey, readOnly: true}
             - {name: temporary, mountPath: /tmp}
+            {{- if and $.Values.config.fileStorageVolume (has $name (list "http" "worker" "bundle")) }}
+            - name: file-storage
+              mountPath: {{ $.Values.config.fileStorageVolume.mountPath | quote }}
+              readOnly: false
+            {{- end }}
             {{- if $.Values.config.caBundleSecret }}
             - {name: trusted-ca, mountPath: /etc/pleey, readOnly: true}
             {{- end }}
@@ -102,8 +120,14 @@ spec:
             secretName: {{ .name | quote }}
             items: [{key: {{ .key | quote }}, path: ca-bundle.pem}]
         {{- end }}
+        {{- if and $.Values.config.fileStorageVolume (has $name (list "http" "worker" "bundle")) }}
+        - name: file-storage
+          persistentVolumeClaim:
+            claimName: {{ $.Values.config.fileStorageVolume.existingClaim | quote }}
+        {{- end }}
         - name: temporary
           emptyDir: {sizeLimit: 256Mi}
 ---
+{{- end }}
 {{- end }}
 {{- end }}

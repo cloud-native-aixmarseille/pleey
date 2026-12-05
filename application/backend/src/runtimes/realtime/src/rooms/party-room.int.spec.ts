@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { matchMaker } from '@colyseus/core';
-import { mediaAssets, questions, requestLimits } from '@pleey/backend-database/schema';
+import { DatabaseMediaAssetStatus, mediaAssets, questions, requestLimits } from '@pleey/backend-database/schema';
 import { GameErrorCode } from '@pleey/domain/errors';
 import {
   PARTY_PROTOCOL_VERSION,
@@ -165,7 +165,7 @@ describe('PartyRoom', () => {
         uri: 'https://storage.example/private-object',
         mimeType: 'image/webp',
         byteSize: 1,
-        status: 'ready',
+        status: DatabaseMediaAssetStatus.READY,
       });
       await fixture.database.database
         .update(questions)

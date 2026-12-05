@@ -8,7 +8,7 @@ export const predictionFr = {
           authoring_list:
             'Ajoutez des pronostics et organisez leur ordre. Sélectionnez un pronostic pour modifier les options.',
           authoring_editor:
-            "Rédigez le pronostic et ses options, puis enregistrez. Pendant la partie, l'hôte indique le résultat avant de le révéler.",
+            "Rédigez le pronostic et ses options. Choisissez une durée sans limite ou au moins 5 secondes, des points positifs ou nuls, puis enregistrez. Pendant la partie, l'hôte indique le résultat avant de le révéler.",
         },
         title: 'Pronostic',
         description: 'Des prompts de pronostic avec résultats et score final.',
@@ -78,6 +78,9 @@ export const predictionFr = {
           kindLabel: 'Type de pronostic',
           kindMultiple: 'Choix multiple',
           kindTrueFalse: 'Vrai ou faux',
+          untimedLabel: 'Sans limite de temps',
+          untimedItemStats: '{{points}} points, sans limite de temps',
+          reviewUntimedDurationValue: '{{seconds}} s + questions sans limite de temps',
           timeLimitLabel: 'Temps limite',
           pointsLabel: 'Points',
           optionLabel: 'Issue {{position}}',

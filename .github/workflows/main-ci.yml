@@ -20,7 +20,7 @@ jobs:
       packages: write
       pull-requests: read
     with:
-      images: '["backend-http","backend-realtime","backend-worker","backend-bundle","backend-migrate","backend-admin","frontend-web","e2e"]'
+      images: '["backend-http","backend-realtime","backend-worker","backend-bundle","upgrade","backend-admin","frontend-web","e2e"]'
 
   ci:
     uses: $/.github/workflows/__shared-ci.yml

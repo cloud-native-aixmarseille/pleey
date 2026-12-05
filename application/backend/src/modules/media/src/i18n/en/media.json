@@ -1,7 +1,14 @@
 {
   "errors": {
     "invalidMedia": "This media is invalid or exceeds the supported format, size, dimensions, or duration limits.",
-    "unavailable": "Media storage is temporarily unavailable. Please try again.",
-    "busy": "Media processing is busy. Please try again shortly."
+    "unavailable": "Media storage is temporarily unavailable. Please try again."
+  },
+  "processing": {
+    "MEDIA_SUBMISSION_NOT_FOUND": "This media request was not found.",
+    "MEDIA_SUBMISSION_CONFLICT": "This request already identifies a different upload.",
+    "MEDIA_SUBMISSION_ACCESS_REVOKED": "You no longer have permission to publish this media.",
+    "MEDIA_SUBMISSION_SUPERSEDED": "A newer request or removal replaced this media request.",
+    "MEDIA_SUBMISSION_INVALID_INPUT": "This file is invalid or exceeds the supported media limits.",
+    "MEDIA_SUBMISSION_PROCESSING_FAILED": "Media processing failed. Please try a new submission."
   }
 }

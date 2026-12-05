@@ -30,6 +30,11 @@
     "reflect-metadata": "^0.2.2",
     "vitest": "^5.1.1",
     "@pleey/backend-games": "workspace:*",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "uuid": "^14.0.3",
+    "@pleey/backend-realtime": "workspace:*",
+    "@pleey/backend-worker": "workspace:*",
+    "@pleey/backend-database": "workspace:*",
+    "drizzle-orm": "0.45.4"
   }
 }

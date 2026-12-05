@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
-import { DatabasePartySettingsMapper } from '@pleey/backend-database/mapping';
 import { parties, partyParticipants } from '@pleey/backend-database/schema';
 import { NativePasswordService } from '@pleey/backend-identity/infrastructure';
+import { DrizzleSessionAccess } from '@pleey/backend-identity/persistence';
 import { GameErrorCode } from '@pleey/domain/errors';
-import { PartyConnectionIntent, PartyRole } from '@pleey/domain/party';
+import { PartyConnectionIntent, PartyRole, PartySettingsPolicy } from '@pleey/domain/party';
 import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { describe, expect, it } from 'vitest';
 import type { PartyAttachmentInput } from '../../application/player/ports/party-admission.js';
 import { AttachPartyConnectionUseCase } from '../../application/player/use-cases/attach-party-connection-use-case.js';
 import { PartyAdmissionPolicy } from '../../domain/player/services/party-admission-policy.js';
+import { PartyParticipationPolicy } from '../../domain/player/services/party-participation-policy.js';
+import { PartyCommandPolicy } from '../../domain/shared/services/party-command-policy.js';
 import { NativePartyFixture } from '../../test-utils/fixtures/integration/native-party.fixture.js';
 import { DrizzlePartyLockStore } from '../ownership/drizzle-party-lock-store.js';
 import { QueuedPartyCommandLane } from '../runtime/queued-party-command-lane.js';
@@ -44,7 +46,12 @@ describe('DrizzlePartyAdmission', () => {
         };
         const authority = await own(party.id);
         const useCase = new AttachPartyConnectionUseCase(
-          new DrizzlePartyAdmission(fixture.database, new PartyAdmissionPolicy(), new DatabasePartySettingsMapper()),
+          new DrizzlePartyAdmission(
+            fixture.database,
+            new PartyAdmissionPolicy(),
+            new PartySettingsPolicy(),
+            new DrizzleSessionAccess(),
+          ),
           passwords,
         );
         const input: PartyAttachmentInput = {
@@ -79,7 +86,10 @@ describe('DrizzlePartyAdmission', () => {
           participantId: original.role === PartyRole.PLAYER ? original.participantId : '',
           controllerGeneration: 1,
         });
-        const control = new DrizzlePartyParticipationPersistence(new DrizzlePartyCommandBoundary(fixture.database));
+        const control = new DrizzlePartyParticipationPersistence(
+          new DrizzlePartyCommandBoundary(fixture.database, new PartyCommandPolicy(), new DrizzleSessionAccess()),
+          new PartyParticipationPolicy(),
+        );
         const takeover = { authority, actor: observer, commandId: uuidv7() };
         const grant = await lane.run(() => control.takeControl(takeover, 1));
         assert(grant.receipt.controllerGeneration !== undefined);

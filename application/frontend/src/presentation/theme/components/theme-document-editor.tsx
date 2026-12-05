@@ -1,8 +1,10 @@
 import type { ThemeDocument } from '@pleey/domain/theme';
+import { ThemeMediaTarget } from '@pleey/domain/theme';
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import type { OrganizationId } from '../../../domains/organization/entities/organization';
 import { isDomainError } from '../../../domains/shared/errors/domain-error';
 import type { ManagedTheme } from '../../../domains/theme/entities/managed-theme';
+import { useAuth } from '../../identity/contexts/auth-context';
 import { useCapabilities } from '../../shared/contexts/capabilities-context';
 import { usePresentationFormPort } from '../../shared/forms/form-provider';
 import { usePresentationTranslation } from '../../shared/i18n/use-presentation-translation';
@@ -56,7 +58,12 @@ export function ThemeDocumentEditor({
   const editorRef = useRef<HTMLDivElement>(null);
   const descriptionId = useId();
   const field = usePresentationFormPort().useFieldContext<ThemeDocument>();
-  const { themeManagementFacade: facade } = useWorkspaceDependencies();
+  const { themeManagementFacade: facade, mediaRecovery } = useWorkspaceDependencies();
+  const { identity } = useAuth();
+  const importScope = `${identity?.sessionId ?? ''}:${organizationId}:${savedTheme?.id ?? 'new'}`;
+  const currentImportScope = useRef(importScope);
+  currentImportScope.current = importScope;
+  const [assetImportRevision, setAssetImportRevision] = useState(0);
   const document = field.state.value;
   const dirty = JSON.stringify(document) !== JSON.stringify(savedTheme?.document ?? initial);
   const history = useThemeHistory(document, field.handleChange);
@@ -64,7 +71,7 @@ export function ThemeDocumentEditor({
   const [mobileView, setMobileView] = useState('edit');
   const mobile = usePresentationMediaQuery('(max-width: 61.99em)');
   const [reloadRequested, setReloadRequested] = useState(false);
-  const [importFailed, setImportFailed] = useState(false);
+  const [importErrorKey, setImportErrorKey] = useState<string | null>(null);
   const assetPermission = useThemeActionPermission('uploadAsset');
   const [lastValid, setLastValid] = useState(savedTheme?.document ?? initial);
   const draft = useThemeDraft({
@@ -128,17 +135,48 @@ export function ThemeDocumentEditor({
           : 'theme.studio.saved';
   const problem = invalidField.includes('contrast') ? 'theme.studio.contrastIssue' : 'theme.errors.invalidDocument';
   const importDocument = async (file: File) => {
+    const userId = identity?.userId;
+    if (!userId) return;
+    let prepared = false;
     try {
       onUploadingChange(true);
-      const imported = await facade.importDocument(organizationId, file, {
-        allowAssetUpload: media && assetPermission.allowed,
-      });
-      setImportFailed(false);
-      history.change(imported);
+      const imported = await facade.importDocument(file, { allowAssetUpload: media && assetPermission.allowed });
+      if (currentImportScope.current !== importScope) return;
+      if (
+        !facade.writeDraft(
+          { userId, organizationId, themeId: savedTheme?.id ?? 'new' },
+          {
+            document: imported.document,
+            sourceRevision: savedTheme?.revision ?? null,
+            updatedAt: Date.now(),
+          },
+        )
+      ) {
+        setImportErrorKey('shared.processing.storageUnavailable');
+        return;
+      }
+      prepared = true;
+      history.change(imported.document);
+      if (imported.assets.length) setSection('assets');
+      for (const asset of imported.assets) {
+        if (currentImportScope.current !== importScope) return;
+        const pending = mediaRecovery.begin(
+          userId,
+          `theme:${organizationId}:${savedTheme?.id ?? 'new'}:${asset.kind}`,
+          { kind: ThemeMediaTarget.ASSET, resourceId: organizationId },
+          asset.file.name,
+        );
+        await mediaRecovery.submit(pending, asset.file);
+      }
+      if (currentImportScope.current === importScope) setImportErrorKey(null);
     } catch {
-      setImportFailed(true);
+      if (currentImportScope.current === importScope)
+        setImportErrorKey(prepared ? 'shared.processing.connectionInterrupted' : 'theme.studio.importFailed');
     } finally {
-      onUploadingChange(false);
+      if (currentImportScope.current === importScope) {
+        onUploadingChange(false);
+        setAssetImportRevision((value) => value + 1);
+      }
     }
   };
   const fieldPath = invalidField
@@ -194,9 +232,9 @@ export function ThemeDocumentEditor({
             />
           </div>
           {savedTheme && !dirty && <SupportingText>{t('theme.studio.savedHelp')}</SupportingText>}
-          {(failure || importFailed || !valid || draft.recoverable || draft.unavailable || uploading) && (
+          {(failure || importErrorKey || !valid || draft.recoverable || draft.unavailable || uploading) && (
             <ContentStack>
-              {importFailed && <StatusBanner tone="error">{t('theme.studio.importFailed')}</StatusBanner>}
+              {importErrorKey && <StatusBanner tone="error">{t(importErrorKey)}</StatusBanner>}
               <StatusBanner tone="error">
                 {failure
                   ? t(failure === 'conflict' ? 'theme.errors.revisionConflict' : 'theme.builder.saveFailed')
@@ -322,10 +360,11 @@ export function ThemeDocumentEditor({
                       {media && (
                         <div hidden={section !== 'assets'}>
                           <ThemeAssetFields
+                            key={assetImportRevision}
                             organizationId={organizationId}
+                            themeId={savedTheme?.id ?? 'new'}
                             assets={document.overrides.assets ?? {}}
                             disabled={disabled || !!draft.recoverable}
-                            onUploadingChange={onUploadingChange}
                             onChange={(assets) =>
                               history.change({ ...document, overrides: { ...document.overrides, assets } })
                             }

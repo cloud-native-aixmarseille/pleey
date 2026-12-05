@@ -20,7 +20,7 @@ Choisissez une organisation et un projet. Le catalogue affiche les jeux du proje
 
 ## Créer un jeu
 
-Créez un quiz ou un jeu de pronostics, puis ouvrez son éditeur pour ajouter du contenu. Sélectionnez d'abord un projet.
+Sélectionnez un projet, puis créez un quiz ou un jeu de pronostics. Si les imports sont activés, vous pouvez envoyer un fichier et suivre son traitement. Après un rechargement, rouvrez la fenêtre d'import pour retrouver la même demande. Un nouvel envoi crée un autre jeu.
 
 [Voir le guide](http://pleey.localhost/workspace/dashboard?guide=dashboard-home)
 

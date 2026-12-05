@@ -28,14 +28,14 @@ describe('AppConfiguration', () => {
       APP_VERSION: '1.2.3',
       FRONTEND_URL: 'https://play.example',
       BETTER_AUTH_SECRET: 'test-authentication-secret-at-least-32-bytes',
-      MEDIA_STORAGE_ENDPOINT: 'invalid',
+      FILE_STORAGE_PROVIDER: 'invalid',
       VALKEY_URL: 'invalid',
     });
     // Act
     const configuration = new AppConfiguration(environment, minimal).getRuntimeConfiguration();
     // Assert
-    expect(configuration.mediaStorage).toBeNull();
-    expect(configuration.mediaProcessing).toBeNull();
+    expect(configuration.fileStorage).toBeNull();
+    expect(configuration.mediaAccessTtlSeconds).toBeNull();
     expect(configuration.identity.captcha).toBeNull();
     expect(configuration.identity.email).toBe(false);
     expect(configuration.server).toMatchObject({
@@ -55,11 +55,11 @@ describe('AppConfiguration', () => {
       TRUSTED_PROXY_CIDRS: '10.42.0.0/16,::1',
       PORT: '65535',
       GRAPHQL_GRAPHIQL_ENABLED: 'true',
-      MEDIA_STORAGE_ENDPOINT: 'https://s3.example/',
-      MEDIA_PUBLIC_BASE_URL: 'https://cdn.example/assets/',
-      MEDIA_STORAGE_FORCE_PATH_STYLE: 'false',
+      FILE_STORAGE_S3_ENDPOINT: 'https://s3.example/',
+      FILE_STORAGE_S3_PUBLIC_ENDPOINT: 'https://cdn.example/assets/',
+      FILE_STORAGE_S3_VIRTUAL_HOST_STYLE: 'true',
       MEDIA_ACCESS_TTL_SECONDS: '600',
-      MEDIA_REQUIRE_HTTPS: 'true',
+      FILE_STORAGE_REQUIRE_HTTPS: 'true',
     });
     // Assert
     expect(configuration.applicationVersion).toBe('1.2.3');
@@ -72,11 +72,11 @@ describe('AppConfiguration', () => {
       publicOrigin: 'https://play.example',
       trustedOrigins: ['https://play.example'],
     });
-    expect(configuration.mediaStorage).toMatchObject({
+    expect(configuration.mediaAccessTtlSeconds).toBe(600);
+    expect(configuration.fileStorage).toMatchObject({
       endpoint: 'https://s3.example',
-      publicBaseUrl: 'https://cdn.example/assets',
-      forcePathStyle: false,
-      accessTtlSeconds: 600,
+      publicEndpoint: 'https://cdn.example/assets',
+      virtualHostStyle: true,
     });
   });
 
@@ -98,16 +98,13 @@ describe('AppConfiguration', () => {
     ['PORT', '1e3'],
     ['PASSWORD_RESET_TOKEN_LIFETIME_MINUTES', '-1'],
     ['TRUSTED_PROXY_CIDRS', 'invalid'],
-    ['MEDIA_STORAGE_ENDPOINT', 'file:///media'],
-    ['MEDIA_PUBLIC_BASE_URL', 'https://user:secret@media.example'],
-    ['MEDIA_PUBLIC_BASE_URL', 'https://media.example/?secret=token'],
-    ['MEDIA_STORAGE_BUCKET', '../media'],
-    ['MEDIA_STORAGE_BUCKET', 'Uppercase'],
+    ['FILE_STORAGE_S3_ENDPOINT', 'file:///media'],
+    ['FILE_STORAGE_S3_PUBLIC_ENDPOINT', 'https://user:secret@media.example'],
+    ['FILE_STORAGE_S3_PUBLIC_ENDPOINT', 'https://media.example/?secret=token'],
+    ['FILE_STORAGE_S3_BUCKET', '../media'],
+    ['FILE_STORAGE_S3_BUCKET', 'Uppercase'],
     ['MEDIA_ACCESS_TTL_SECONDS', '59'],
     ['MEDIA_ACCESS_TTL_SECONDS', '901'],
-    ['MEDIA_PROCESSING_TIMEOUT_MS', '300001'],
-    ['MEDIA_PROCESSING_CONCURRENCY', '9'],
-    ['MEDIA_PROCESSING_MEMORY_LIMIT_MB', '255'],
     ['PLAYABLE_CONTENT_IMPORT_MAX_FILE_SIZE_BYTES', '0'],
     ['FEEDBACK_URL', 'https://user:password@feedback.example'],
   ])('rejects invalid active configuration %s=%s', (name, value) => {
@@ -118,7 +115,9 @@ describe('AppConfiguration', () => {
   it('enforces explicit HTTPS requirements', () => {
     // Arrange + Act + Assert
     expect(() => read({ FRONTEND_REQUIRE_HTTPS: 'true' })).toThrow('HTTPS');
-    expect(() => read({ MEDIA_REQUIRE_HTTPS: 'true' })).toThrow('MEDIA_STORAGE_ENDPOINT');
+    expect(() =>
+      read({ FILE_STORAGE_REQUIRE_HTTPS: 'true', FILE_STORAGE_S3_PUBLIC_ENDPOINT: 'http://delivery.example.test' }),
+    ).toThrow('FILE_STORAGE_S3_PUBLIC_ENDPOINT');
   });
 
   it('reads mounted secrets without exposing file paths as values', () => {

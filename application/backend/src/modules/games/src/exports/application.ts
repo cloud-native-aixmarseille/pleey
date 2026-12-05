@@ -1,3 +1,12 @@
+export { ImportSubmissionIdentifier } from '../application/imports/import-submission-identifier.js';
+export type { ImportUploadSource } from '../application/imports/ports/import-input-store.js';
+export { ImportInputStore } from '../application/imports/ports/import-input-store.js';
+export type { ImportProcessingLimits } from '../application/imports/ports/import-processing-limits.js';
+export { IMPORT_PROCESSING_LIMITS } from '../application/imports/ports/import-processing-limits.js';
+export { FailImportUseCase } from '../application/imports/use-cases/fail-import-use-case.js';
+export { GetImportSubmissionUseCase } from '../application/imports/use-cases/get-import-submission-use-case.js';
+export { ProcessImportUseCase } from '../application/imports/use-cases/process-import-use-case.js';
+export { SubmitImportUseCase } from '../application/imports/use-cases/submit-import-use-case.js';
 export { GameCatalogPort } from '../application/management/ports/game-catalog.port.js';
 export { GamePermissionsReaderProvider } from '../application/management/ports/game-permissions-reader.js';
 export { ListProjectGamesUseCase } from '../application/management/use-cases/list-project-games-use-case.js';
@@ -5,7 +14,6 @@ export { GameIdentifier } from '../application/shared/services/identifiers/game-
 export { PredictionImportPromptMapper } from '../application/types/prediction/services/prediction-import-prompt-mapper.js';
 export { PredictionPromptIdentifier } from '../application/types/prediction/services/prediction-prompt-identifier.js';
 export { PredictionSelectableOptionIdentifier } from '../application/types/prediction/services/prediction-selectable-option-identifier.js';
-export { CreatePredictionFromImportUseCase } from '../application/types/prediction/use-cases/create-prediction-from-import-use-case.js';
 export { CreatePredictionPromptUseCase } from '../application/types/prediction/use-cases/create-prediction-prompt-use-case.js';
 export { CreatePredictionUseCase } from '../application/types/prediction/use-cases/create-prediction-use-case.js';
 export { DeletePredictionPromptUseCase } from '../application/types/prediction/use-cases/delete-prediction-prompt-use-case.js';
@@ -16,9 +24,7 @@ export { UpdatePredictionPromptUseCase } from '../application/types/prediction/u
 export { UpdatePredictionUseCase } from '../application/types/prediction/use-cases/update-prediction-use-case.js';
 export { QuizImportQuestionMapper } from '../application/types/quiz/services/quiz-import-question-mapper.js';
 export { QuizQuestionIdentifier } from '../application/types/quiz/services/quiz-question-identifier.js';
-export { QuizQuestionMediaPreparationService } from '../application/types/quiz/services/quiz-question-media-preparation-service.js';
 export { QuizSelectableOptionIdentifier } from '../application/types/quiz/services/quiz-selectable-option-identifier.js';
-export { CreateQuizFromImportUseCase } from '../application/types/quiz/use-cases/create-quiz-from-import-use-case.js';
 export { CreateQuizQuestionUseCase } from '../application/types/quiz/use-cases/create-quiz-question-use-case.js';
 export { CreateQuizUseCase } from '../application/types/quiz/use-cases/create-quiz-use-case.js';
 export { DeleteQuizQuestionUseCase } from '../application/types/quiz/use-cases/delete-quiz-question-use-case.js';

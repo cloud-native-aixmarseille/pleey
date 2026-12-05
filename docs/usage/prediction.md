@@ -30,7 +30,7 @@ Add prompts and arrange their order. Select a prompt to edit the possible outcom
 
 ## Add prompt
 
-Write a prompt and its possible outcomes, then save. During the party, the host resolves the outcome before revealing results.
+Write a prompt and its possible outcomes. Choose untimed play or at least 5 seconds and non-negative points, then save. During the party, the host resolves the outcome before revealing results.
 
 [Show guide](http://pleey.localhost/predictions/:predictionId?guide=prediction-authoring)
 

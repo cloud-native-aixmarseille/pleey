@@ -1,13 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { type Database, InjectDrizzle } from '@pleey/backend-database/runtime';
 import { DatabasePartyStatus } from '@pleey/backend-database/schema';
-import { IdentityTransferState } from '@pleey/domain/identity';
+import { DrizzleIdentityWorkRetention } from '@pleey/backend-identity/persistence';
 import { sql } from 'drizzle-orm';
 import type { PartyReceiptRetention } from '../../application/shared/ports/party-receipt-retention.js';
 
 @Injectable()
 export class DrizzlePartyReceiptRetention implements PartyReceiptRetention {
-  constructor(@InjectDrizzle() private readonly database: Database) {}
+  constructor(
+    @InjectDrizzle() private readonly database: Database,
+    private readonly identityWork: DrizzleIdentityWorkRetention,
+  ) {}
 
   async removeSettled({
     minimumAgeMs,
@@ -16,6 +19,10 @@ export class DrizzlePartyReceiptRetention implements PartyReceiptRetention {
     readonly minimumAgeMs: number;
     readonly limit: number;
   }): Promise<number> {
+    const protectedWork = this.identityWork.protected(
+      sql`CASE WHEN receipt.actor_scope LIKE 'transfer:%:%' THEN split_part(receipt.actor_scope, ':', 2) END`,
+      sql`CASE WHEN receipt.actor_scope LIKE 'retirement:%' THEN substring(receipt.actor_scope FROM length('retirement:') + 1) END`,
+    );
     const result = await this.database.execute(sql`
       WITH eligible AS (
         SELECT receipt.party_id, receipt.actor_scope, receipt.command_id
@@ -24,15 +31,7 @@ export class DrizzlePartyReceiptRetention implements PartyReceiptRetention {
         WHERE party.status = ${DatabasePartyStatus.ENDED}
           AND party.ended_at < clock_timestamp() - ${minimumAgeMs} * interval '1 millisecond'
           AND receipt.created_at < clock_timestamp() - ${minimumAgeMs} * interval '1 millisecond'
-          AND NOT EXISTS (
-            SELECT 1 FROM identity_transfers AS transfer
-            WHERE receipt.actor_scope LIKE 'transfer:' || transfer.id::text || ':%'
-              AND transfer.state IN (${IdentityTransferState.PREPARED}, ${IdentityTransferState.VERIFIED}, ${IdentityTransferState.APPLYING}, ${IdentityTransferState.NEEDS_DECISION})
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM identity_retirements AS retirement
-            WHERE receipt.actor_scope = 'retirement:' || retirement.operation_id::text
-          )
+          AND NOT (${protectedWork})
         ORDER BY receipt.party_id, receipt.actor_scope, receipt.command_id
         LIMIT ${limit} FOR UPDATE OF receipt SKIP LOCKED
       )

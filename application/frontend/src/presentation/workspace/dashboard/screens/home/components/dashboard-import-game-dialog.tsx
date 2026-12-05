@@ -1,3 +1,4 @@
+import { ProcessingStatus } from '@pleey/domain/processing';
 import type { PlayableContentImportExampleProvider } from '../../../../../../application/game/types/shared/ports/playable-content-import-example-provider.port';
 import { PlayableContentImportExampleFormat as ImportExampleFormat } from '../../../../../../application/game/types/shared/ports/playable-content-import-example-provider.port';
 import type { GameTypeDescriptor } from '../../../../../../domains/game/types/shared/game-type-catalog';
@@ -9,10 +10,12 @@ import { AppIcon } from '../../../../../shared/ui/icons/app-icon';
 import { ContentStack, WrapRow } from '../../../../../shared/ui/layout/containers';
 import { SupportingText } from '../../../../../shared/ui/layout/typography';
 import { FormDialog } from '../../../../../shared/ui/overlay/form-dialog';
+import type { ImportProgress } from '../use-dashboard-import';
 import { DashboardGameFormFields } from './dashboard-game-form-fields';
 import type { DashboardGameFormValues } from './dashboard-game-form-values';
 
 interface DashboardImportGameDialogProps {
+  readonly progress: ImportProgress | null;
   readonly errorMessage: string | null;
   readonly exampleProvider: PlayableContentImportExampleProvider | null;
   readonly acceptedFileTypes: string;
@@ -35,6 +38,7 @@ const exampleTemplateLabelKeys: Record<ImportExampleFormat, string> = {
 };
 
 export function DashboardImportGameDialog({
+  progress,
   errorMessage,
   exampleProvider,
   acceptedFileTypes,
@@ -49,7 +53,11 @@ export function DashboardImportGameDialog({
   onSubmit,
 }: DashboardImportGameDialogProps) {
   const { t } = usePresentationTranslation();
-  const canSubmit = form.title.trim().length > 0 && file !== null;
+  const canSubmit = form.title.trim().length > 0 && file !== null && !progress?.status;
+  const terminal = progress?.status === ProcessingStatus.SUCCEEDED || progress?.status === ProcessingStatus.FAILED;
+  const statusKey = progress?.status
+    ? `dashboard.games.import.status.${progress.status}`
+    : 'dashboard.games.import.awaitingConfirmation';
 
   const handleDownloadExample = (format: ImportExampleFormat) => {
     if (!exampleProvider) {
@@ -77,11 +85,31 @@ export function DashboardImportGameDialog({
       banner={<StatusBanner tone="error">{errorMessage ? t(errorMessage) : null}</StatusBanner>}
       footer={
         <>
-          <Button disabled={isImporting || !canSubmit} intent="primary" type="submit">
-            {isImporting ? t('dashboard.games.import.pending') : t('dashboard.games.import.submit')}
-          </Button>
+          {progress?.openResult ? (
+            <Button intent="primary" onClick={progress.openResult} type="button">
+              {t('dashboard.games.import.openResult')}
+            </Button>
+          ) : null}
+          {terminal ? (
+            <Button intent="secondary" onClick={progress?.startNew} type="button">
+              {t('dashboard.games.import.startNew')}
+            </Button>
+          ) : !progress?.status ? (
+            <Button disabled={isImporting || !canSubmit || progress?.disabled} intent="primary" type="submit">
+              {isImporting
+                ? t('dashboard.games.import.pending')
+                : progress
+                  ? t('dashboard.games.import.retrySubmission')
+                  : t('dashboard.games.import.submit')}
+            </Button>
+          ) : null}
+          {progress?.paused && !terminal ? (
+            <Button onClick={progress.refresh} type="button">
+              {t('dashboard.games.import.refresh')}
+            </Button>
+          ) : null}
           <Button intent="ghost" onClick={onClose} type="button">
-            {t('common.cancel')}
+            {t('common.close')}
           </Button>
         </>
       }
@@ -95,29 +123,45 @@ export function DashboardImportGameDialog({
     >
       <SupportingText>{t('dashboard.games.import.description')}</SupportingText>
 
-      <DashboardGameFormFields
-        form={form}
-        gameTypes={gameTypes}
-        keyPrefix="dashboard.games.import"
-        idPrefix="import-game"
-        onFormChange={onFormChange}
-      />
+      {progress ? (
+        <>
+          <StatusBanner>{t(statusKey)}</StatusBanner>
+          <SupportingText>{t('dashboard.games.import.retainedInput', { fileName: progress.fileName })}</SupportingText>
+          {progress.failureItemIndex !== null ? (
+            <SupportingText>
+              {t('dashboard.games.import.failedItem', { number: progress.failureItemIndex + 1 })}
+            </SupportingText>
+          ) : null}
+          <SupportingText>{t('dashboard.games.import.closeHelp')}</SupportingText>
+        </>
+      ) : null}
+      {!progress ? (
+        <DashboardGameFormFields
+          form={form}
+          gameTypes={gameTypes}
+          keyPrefix="dashboard.games.import"
+          idPrefix="import-game"
+          onFormChange={onFormChange}
+        />
+      ) : null}
 
-      <FileUploadDropzone
-        acceptedFileTypes={acceptedFileTypes}
-        activePrompt={t('dashboard.games.import.dropzoneActive')}
-        clearFileLabel={t('dashboard.games.import.clearFile')}
-        file={file}
-        fieldHelpText={t('dashboard.games.import.fieldHelp')}
-        inputAriaLabel={t('dashboard.games.import.chooseFile')}
-        inputId="import-game-file"
-        label={t('dashboard.games.import.fileLabel')}
-        onFileSelect={onFileChange}
-        prompt={t('dashboard.games.import.dropzonePrompt')}
-        replaceFileLabel={t('dashboard.games.import.replaceFile')}
-      />
+      {!progress?.status ? (
+        <FileUploadDropzone
+          acceptedFileTypes={acceptedFileTypes}
+          activePrompt={t('dashboard.games.import.dropzoneActive')}
+          clearFileLabel={t('dashboard.games.import.clearFile')}
+          file={file}
+          fieldHelpText={t('dashboard.games.import.fieldHelp')}
+          inputAriaLabel={t('dashboard.games.import.chooseFile')}
+          inputId="import-game-file"
+          label={t('dashboard.games.import.fileLabel')}
+          onFileSelect={onFileChange}
+          prompt={t('dashboard.games.import.dropzonePrompt')}
+          replaceFileLabel={t('dashboard.games.import.replaceFile')}
+        />
+      ) : null}
 
-      {exampleProvider ? (
+      {exampleProvider && !progress ? (
         <ContentStack gap="xs">
           <SupportingText tone="soft">{t('dashboard.games.import.templatesLabel')}</SupportingText>
           <WrapRow gap="xs">

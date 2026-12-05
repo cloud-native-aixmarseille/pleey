@@ -1,15 +1,15 @@
 import { createHash } from 'node:crypto';
 import type { Database, DatabaseTransaction } from '@pleey/backend-database/runtime';
 import { parties, partyCommandReceipts, partyParticipants, users } from '@pleey/backend-database/schema';
+import { DrizzleSessionAccess } from '@pleey/backend-identity/persistence';
 import { OperationalError } from '@pleey/backend-primitives/errors';
-import { PartyParticipantStatus, PartyRole } from '@pleey/domain/party';
+import { PartyRole } from '@pleey/domain/party';
 import { and, eq, isNull } from 'drizzle-orm';
 import { PartyCommandNotAvailableError } from '../../domain/errors/party-command-not-available.error.js';
-import { PartyDepartureReason } from '../../domain/player/party-departure-reason.js';
 import type { PartyAuthority } from '../../domain/shared/entities/party-authority.js';
 import type { PartyCommandActor } from '../../domain/shared/entities/party-command-actor.js';
+import { PartyCommandControl, PartyCommandPolicy } from '../../domain/shared/services/party-command-policy.js';
 import { lockPartyAuthority } from '../ownership/lock-party-authority.js';
-import { currentPartyIdentity } from './current-party-identity.js';
 
 interface PartyCommandContext {
   readonly party: Pick<
@@ -26,12 +26,6 @@ interface PartyCommandContext {
     | 'endedAt'
   >;
   readonly participant: typeof partyParticipants.$inferSelect | null;
-}
-
-export enum PartyCommandControl {
-  CURRENT = 'current',
-  TAKEOVER = 'takeover',
-  DEPARTURE_REPLAY = 'departure-replay',
 }
 
 interface PartyCommandInput {
@@ -54,7 +48,11 @@ interface ConflictingPartyCommandPayload {
 
 /** Infrastructure helper; the application's explicit persistence operations own this transaction. */
 export class DrizzlePartyCommandBoundary {
-  constructor(private readonly database: Database) {}
+  constructor(
+    private readonly database: Database,
+    private readonly policy: PartyCommandPolicy,
+    private readonly sessionAccess: DrizzleSessionAccess,
+  ) {}
 
   execute<Receipt extends { readonly revision: number }, Projection>(
     input: PartyCommandInput,
@@ -92,7 +90,7 @@ export class DrizzlePartyCommandBoundary {
     onConflict?: (payloadHash: string) => Conflict,
   ): Promise<PartyCommandResult<Receipt, Projection> | Conflict> {
     const { authority, actor, commandId } = input;
-    const scope = actor.role === PartyRole.PLAYER ? `participant:${actor.participantId}` : `host:${actor.userId}`;
+    const scope = this.policy.scope(actor);
     return this.database.transaction(async (transaction) => {
       // Same identity-first order as native session revocation, retirement and account linking.
       await transaction.select({ id: users.id }).from(users).where(eq(users.id, actor.userId)).for('share');
@@ -115,7 +113,8 @@ export class DrizzlePartyCommandBoundary {
         .where(and(eq(parties.id, authority.partyId), isNull(parties.deletedAt)))
         .for('update');
       if (!party) throw new PartyCommandNotAvailableError({ operation: 'drizzle-party-command-boundary' });
-      await currentPartyIdentity(transaction, actor);
+      const sessionAccess = await this.sessionAccess.read(transaction, [actor.sessionId]);
+      if (!sessionAccess.current(actor)) throw new PartyCommandNotAvailableError({ reason: 'sessionRevoked' });
       const participant =
         actor.role === PartyRole.PLAYER
           ? ((
@@ -132,18 +131,7 @@ export class DrizzlePartyCommandBoundary {
                 .for('update')
             )[0] ?? null)
           : null;
-      const membershipValid =
-        actor.role === PartyRole.HOST
-          ? party.hostId === actor.userId
-          : participant !== null &&
-            [PartyParticipantStatus.ADMITTED, PartyParticipantStatus.FINISHED].includes(participant.status);
-      const ownDeparture =
-        control === PartyCommandControl.DEPARTURE_REPLAY &&
-        participant?.status === PartyParticipantStatus.LEFT &&
-        participant.departureReason === PartyDepartureReason.EXPLICIT_LEAVE;
-      if (!membershipValid && !ownDeparture) {
-        throw new PartyCommandNotAvailableError({ reason: 'membershipRevoked' });
-      }
+      this.policy.assertRead(actor, party, participant, control);
       const [receipt] = await transaction
         .select()
         .from(partyCommandReceipts)
@@ -154,24 +142,18 @@ export class DrizzlePartyCommandBoundary {
             eq(partyCommandReceipts.commandId, commandId),
           ),
         );
+      const checkedAt = await lockPartyAuthority(transaction, authority);
+      if (!sessionAccess.current(actor, checkedAt))
+        throw new PartyCommandNotAvailableError({ reason: 'sessionRevoked' });
       if (receipt) {
         if (receipt.payloadHash !== hash) {
           if (onConflict) return onConflict(receipt.payloadHash);
-          throw new PartyCommandNotAvailableError({ reason: 'commandIdConflict' });
+          this.policy.assertSameCommand(receipt.payloadHash, hash);
         }
         // Current read authority is required, but a completed command survives controller/round changes.
         return { receipt: receipt.outcome as Receipt, replayed: true };
       }
-      if (!membershipValid) throw new PartyCommandNotAvailableError({ reason: 'membershipRevoked' });
-      const controllerId = actor.role === PartyRole.HOST ? party.hostControllerId : participant?.controllerId;
-      const controllerGeneration =
-        actor.role === PartyRole.HOST ? party.hostControllerGeneration : participant?.controllerGeneration;
-      if (
-        control !== PartyCommandControl.TAKEOVER &&
-        (controllerId !== actor.controllerId || controllerGeneration !== actor.controllerGeneration)
-      ) {
-        throw new PartyCommandNotAvailableError({ reason: 'controllerChanged' });
-      }
+      this.policy.assertWrite(actor, party, participant, control);
       const result = await effect(transaction, { party, participant });
       if (result.receipt.revision !== party.revision + 1) throw new OperationalError('PARTY_REVISION_INVARIANT');
       await transaction.update(parties).set({ revision: result.receipt.revision }).where(eq(parties.id, party.id));

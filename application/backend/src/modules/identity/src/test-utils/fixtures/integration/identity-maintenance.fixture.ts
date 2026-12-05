@@ -13,14 +13,20 @@ import { createTestJobClient } from '@pleey/backend-jobs/testing';
 import { DEFAULT_PARTY_SETTINGS, PartyParticipantStatus } from '@pleey/domain/party';
 import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
+import { CompleteAuthenticationTransferUseCase } from '../../../application/linking/use-cases/complete-authentication-transfer-use-case.js';
 import { ProcessIdentityTransferUseCase } from '../../../application/linking/use-cases/process-identity-transfer-use-case.js';
+import { InitializeAuthenticatedSessionUseCase } from '../../../application/session/use-cases/initialize-authenticated-session-use-case.js';
+import { PrepareAuthenticationUseCase } from '../../../application/session/use-cases/prepare-authentication-use-case.js';
 import { AdministratorPolicy } from '../../../domain/services/administrator-policy.js';
+import { AuthenticationEntryPolicy } from '../../../domain/services/authentication-entry-policy.js';
+import { AuthenticationMutationPolicy } from '../../../domain/services/authentication-mutation-policy.js';
 import { GuestRetirementPolicy } from '../../../domain/services/guest-retirement-policy.js';
 import { IdentityTransferPolicy } from '../../../domain/services/identity-transfer-policy.js';
 import { AuthenticationRequestLimits } from '../../../infrastructure/authentication-request-limits.js';
 import { createAuthentication } from '../../../infrastructure/create-authentication.js';
 import { DrizzleGuestRetirement } from '../../../infrastructure/drizzle-guest-retirement.js';
 import { DrizzleIdentityTransferStore } from '../../../infrastructure/drizzle-identity-transfer-store.js';
+import type { GuestParticipationRetirement } from '../../../infrastructure/guest-participation-retirement.js';
 import { identityJobQueues } from '../../../infrastructure/identity-job-queues.js';
 import { NativePasswordService } from '../../../infrastructure/native-password-service.js';
 import { NativeAuthenticationFixture } from './native-authentication.fixture.js';
@@ -41,12 +47,21 @@ export class IdentityMaintenanceFixture extends NativeAuthenticationFixture {
     });
     await this.jobs.start();
     for (const queue of identityJobQueues) await this.jobs.createQueue(queue.name, queue.options);
-    this.retirement = new DrizzleGuestRetirement(this.database, this.jobs, new GuestRetirementPolicy());
     this.transfers = new DrizzleIdentityTransferStore(this.database, this.jobs, new IdentityTransferPolicy());
     return auth;
   }
 
+  configureRetirement(participation: GuestParticipationRetirement): void {
+    this.retirement = new DrizzleGuestRetirement(this.database, this.jobs, new GuestRetirementPolicy(), participation);
+  }
+
   configuredAuthentication() {
+    const administrators = new AdministratorPolicy();
+    const processTransfer = new ProcessIdentityTransferUseCase(this.transfers, {
+      execute: async () => {
+        throw new Error('PARTY_BOUNDARY_NOT_IN_THIS_FIXTURE');
+      },
+    });
     return createAuthentication(
       {
         publicOrigin: 'http://localhost:3000',
@@ -56,19 +71,16 @@ export class IdentityMaintenanceFixture extends NativeAuthenticationFixture {
       },
       {
         database: this.database,
-        administrators: new AdministratorPolicy(),
+        administrators,
+        mutations: new AuthenticationMutationPolicy(administrators),
         requestLimits: new AuthenticationRequestLimits(
           this.database,
           'isolated-authentication-qualification-secret-with-no-deployment-value',
         ),
         transfers: this.transfers,
-        processTransfer: new ProcessIdentityTransferUseCase(this.transfers, {
-          execute: async () => {
-            throw new Error('PARTY_BOUNDARY_NOT_IN_THIS_FIXTURE');
-          },
-        }),
-        workspaces: { ensure: async () => {} },
-        captcha: null,
+        prepare: new PrepareAuthenticationUseCase(new AuthenticationEntryPolicy(), this.transfers, null),
+        completeTransfer: new CompleteAuthenticationTransferUseCase(this.transfers, processTransfer),
+        initializeSession: new InitializeAuthenticatedSessionUseCase({ ensure: async () => {} }),
         resetDelivery: null,
         reportFailure: () => {},
         passwords: new NativePasswordService(),

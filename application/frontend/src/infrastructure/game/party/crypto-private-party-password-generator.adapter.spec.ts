@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CryptoPrivatePartyPasswordGeneratorAdapter } from './crypto-private-party-password-generator.adapter';
 
 describe('CryptoPrivatePartyPasswordGeneratorAdapter', () => {
@@ -14,29 +14,38 @@ describe('CryptoPrivatePartyPasswordGeneratorAdapter', () => {
     expect(/^[ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%*]+$/.test(password)).toBe(true);
   });
 
-  it('generates different passwords on consecutive calls', () => {
+  it('rejects unused random indices and refills until the password is complete', ({ onTestFinished }) => {
     // Arrange
-    const adapter = new CryptoPrivatePartyPasswordGeneratorAdapter();
-
-    // Act
-    const password1 = adapter.generatePrivatePartyPassword();
-    const password2 = adapter.generatePrivatePartyPassword();
-    const password3 = adapter.generatePrivatePartyPassword();
-
-    // Assert
-    expect(password1).not.toBe(password2);
-    expect(password2).not.toBe(password3);
-    expect(password1).not.toBe(password3);
-  });
-
-  it('generates a non-empty string', () => {
-    // Arrange
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    vi.spyOn(crypto, 'getRandomValues')
+      .mockImplementationOnce((buffer) => {
+        (buffer as Uint8Array).set([0, 63, 64, 127, 128, 191, 192, 255, 1, 62, 254, 2]);
+        return buffer;
+      })
+      .mockImplementation((buffer) => {
+        (buffer as Uint8Array).fill(3);
+        return buffer;
+      });
     const adapter = new CryptoPrivatePartyPasswordGeneratorAdapter();
 
     // Act
     const password = adapter.generatePrivatePartyPassword();
 
     // Assert
-    expect(password.length).toBeGreaterThan(0);
+    expect(password).toBe('AAAAB**CDDDD');
+  });
+
+  it('fails when secure randomness is unavailable', ({ onTestFinished }) => {
+    // Arrange
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    vi.stubGlobal('crypto', undefined);
+    const adapter = new CryptoPrivatePartyPasswordGeneratorAdapter();
+
+    // Act + Assert
+    expect(() => adapter.generatePrivatePartyPassword()).toThrow();
   });
 });

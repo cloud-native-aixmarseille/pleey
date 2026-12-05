@@ -12,13 +12,11 @@ import {
 import { jobTransaction, type PgBoss } from '@pleey/backend-jobs/runtime';
 import { OperationalError } from '@pleey/backend-primitives/errors';
 import { and, eq, inArray, isNull, notExists, sql } from 'drizzle-orm';
-import type {
-  ExpiringParticipation,
-  GuestRetirement,
-  GuestRetirementOperation,
-} from '../application/maintenance/ports/guest-retirement.js';
+import type { GuestRetirement } from '../application/maintenance/ports/guest-retirement.js';
 import { GuestRetirementPolicy } from '../domain/services/guest-retirement-policy.js';
 import { IdentityTransferPolicy } from '../domain/services/identity-transfer-policy.js';
+import type { ExpiringParticipation, GuestRetirementOperation } from '../domain/types/guest-retirement.js';
+import type { GuestParticipationRetirement } from './guest-participation-retirement.js';
 import { GUEST_RETIREMENT_QUEUE } from './identity-job-queues.js';
 
 /** Native identity records are retired only after the game boundary releases their authority. */
@@ -27,6 +25,7 @@ export class DrizzleGuestRetirement implements GuestRetirement {
     private readonly database: Database,
     private readonly jobs: PgBoss,
     private readonly policy: GuestRetirementPolicy,
+    private readonly participation: GuestParticipationRetirement,
   ) {}
 
   async reconcilePending(limit: number): Promise<void> {
@@ -129,19 +128,7 @@ export class DrizzleGuestRetirement implements GuestRetirement {
       if (!(await this.lockOperation(transaction, operation))) return null;
       await this.assertNoAccountOwnership(transaction, operation.userId);
       await this.assertNoProtectedTransfer(transaction, operation.userId);
-      // Ended history has no live room. Detaching it must not fabricate a gameplay Leave.
-      await transaction
-        .update(partyParticipants)
-        .set({ userId: null, activePlayerClaim: false, controllerId: null })
-        .where(
-          and(
-            eq(partyParticipants.userId, operation.userId),
-            inArray(
-              partyParticipants.partyId,
-              transaction.select({ id: parties.id }).from(parties).where(sql`${parties.endedAt} IS NOT NULL`),
-            ),
-          ),
-        );
+      await this.participation.detachEndedHistory(transaction, operation.userId);
       const active = await transaction
         .select({ partyId: partyParticipants.partyId, participantId: partyParticipants.id })
         .from(partyParticipants)
@@ -162,7 +149,7 @@ export class DrizzleGuestRetirement implements GuestRetirement {
         .from(partyParticipants)
         .where(eq(partyParticipants.userId, operation.userId))
         .limit(1);
-      if (binding) throw new OperationalError('GUEST_RETIREMENT_PARTICIPATION_PENDING');
+      this.policy.assertReleased(Boolean(binding));
       await transaction.delete(authSessions).where(eq(authSessions.userId, operation.userId));
       await transaction
         .update(identityTransfers)
@@ -215,7 +202,7 @@ export class DrizzleGuestRetirement implements GuestRetirement {
       .for('update');
     if (!current || current.operationId !== operation.operationId || current.generation !== operation.generation)
       return false;
-    if (!user.anonymous) throw new OperationalError('GUEST_RETIREMENT_REGISTERED_IDENTITY');
+    this.policy.assertAnonymous(user.anonymous);
     return true;
   }
 
@@ -230,17 +217,21 @@ export class DrizzleGuestRetirement implements GuestRetirement {
         ),
       )
       .limit(1);
-    if (transfer) throw new OperationalError('GUEST_RETIREMENT_TRANSFER_PROTECTED');
+    this.policy.assertNoProtectedTransfer(Boolean(transfer));
   }
 
   private async assertNoAccountOwnership(transaction: DatabaseTransaction, userId: string): Promise<void> {
-    const [violation] = await transaction
-      .execute(sql`
-      SELECT 1 WHERE EXISTS (SELECT 1 FROM ${authAccounts} WHERE ${authAccounts.userId} = ${userId})
-        OR EXISTS (SELECT 1 FROM ${parties} WHERE ${parties.hostId} = ${userId})
-        OR EXISTS (SELECT 1 FROM ${organizationMembers} WHERE ${organizationMembers.userId} = ${userId})
-    `)
-      .then((result) => result.rows);
-    if (violation) throw new OperationalError('GUEST_RETIREMENT_OWNERSHIP_INVARIANT');
+    const {
+      rows: [facts],
+    } = await transaction.execute<{
+      credentials: boolean;
+      hostedParties: boolean;
+      memberships: boolean;
+    }>(sql`
+      SELECT EXISTS (SELECT 1 FROM ${authAccounts} WHERE ${authAccounts.userId} = ${userId}) AS credentials,
+        EXISTS (SELECT 1 FROM ${parties} WHERE ${parties.hostId} = ${userId}) AS "hostedParties",
+        EXISTS (SELECT 1 FROM ${organizationMembers} WHERE ${organizationMembers.userId} = ${userId}) AS memberships
+    `);
+    this.policy.assertNoAccountOwnership(facts);
   }
 }

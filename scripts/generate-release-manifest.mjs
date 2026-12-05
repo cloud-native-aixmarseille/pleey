@@ -15,7 +15,7 @@ const manifest = createReleaseManifest({
   version: values.version,
   revision: values.revision,
   repository: values.repository,
-  migrations: readReleaseMigrations("application/backend/src/platform/database/drizzle"),
+  migrations: readReleaseMigrations("application/upgrade/drizzle"),
 });
 const deployment = releaseDeploymentValues(manifest);
 mkdirSync(values.output, { recursive: true });

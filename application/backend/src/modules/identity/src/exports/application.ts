@@ -29,9 +29,7 @@ export { ManageIdentityTransferUseCase } from '../application/linking/use-cases/
 export { ProcessIdentityTransferUseCase } from '../application/linking/use-cases/process-identity-transfer-use-case.js';
 export type {
   AnonymousParticipationExpiry,
-  ExpiringParticipation,
   GuestRetirement,
-  GuestRetirementOperation,
 } from '../application/maintenance/ports/guest-retirement.js';
 export {
   AnonymousParticipationExpiryProvider,
@@ -52,9 +50,11 @@ export { type RecoveryMail, RecoveryMailProvider } from '../application/recovery
 export { SendPasswordResetUseCase } from '../application/recovery/use-cases/send-password-reset-use-case.js';
 export type { DefaultWorkspaceProvisioning } from '../application/session/ports/default-workspace-provisioning.js';
 export { DefaultWorkspaceProvisioningProvider } from '../application/session/ports/default-workspace-provisioning.js';
+export { InitializeAuthenticatedSessionUseCase } from '../application/session/use-cases/initialize-authenticated-session-use-case.js';
 export { GuestIdentifier } from '../application/shared/services/identifiers/guest-identifier.js';
 export { UserIdentifier } from '../application/shared/services/identifiers/user-identifier.js';
 export { PasswordService } from '../domain/services/password-service.js';
+export type { ExpiringParticipation, GuestRetirementOperation } from '../domain/types/guest-retirement.js';
 export type {
   IdentityAuthority,
   IdentityTransferAction,

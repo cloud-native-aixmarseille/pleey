@@ -7,8 +7,6 @@ export class ThemeRepositoryMockFactory {
       findById: vi.fn<ThemeRepository['findById']>().mockResolvedValue(null),
       save: vi.fn<ThemeRepository['save']>(),
       assetBelongsToOrganization: vi.fn<ThemeRepository['assetBelongsToOrganization']>().mockResolvedValue(true),
-      createAsset: vi.fn<ThemeRepository['createAsset']>(),
-      findAsset: vi.fn<ThemeRepository['findAsset']>().mockResolvedValue(null),
     };
   }
 }

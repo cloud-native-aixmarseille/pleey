@@ -8,11 +8,13 @@ import { identityRetirements, partyParticipants, scores, users } from '@pleey/ba
 import { NativeAuthenticationProvider } from '@pleey/backend-identity/infrastructure';
 import { IdentityMaintenanceFixture } from '@pleey/backend-identity/testing';
 import { PgBoss } from '@pleey/backend-jobs/runtime';
+import { PartyIdentityMutationPolicy } from '@pleey/backend-parties/domain';
 import {
   PARTY_RUNTIME_QUEUE,
   PgBossPartyIdentityDelivery,
   partyRuntimeQueue,
 } from '@pleey/backend-parties/infrastructure';
+import { DrizzleGuestParticipationRetirement } from '@pleey/backend-parties/persistence';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { RealtimeRuntimeModule } from '../composition/realtime-runtime-module.js';
@@ -32,6 +34,7 @@ describe.each([
       let runtime: TestingModule | undefined;
       try {
         const authentication = await fixture.open(url);
+        fixture.configureRetirement(new DrizzleGuestParticipationRetirement(new PartyIdentityMutationPolicy()));
         await fixture.jobs.createQueue(partyRuntimeQueue.name, partyRuntimeQueue.options);
         const response = await authentication.api.signInAnonymous({ asResponse: true });
         const guest = await authentication.api.getSession({ headers: fixture.headers(response) });

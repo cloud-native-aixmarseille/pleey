@@ -40,6 +40,11 @@
       "pleey-source": "./src/exports/api.ts",
       "types": "./dist/exports/api.d.ts",
       "default": "./dist/exports/api.js"
+    },
+    "./persistence": {
+      "pleey-source": "./src/exports/persistence.ts",
+      "types": "./dist/exports/persistence.d.ts",
+      "default": "./dist/exports/persistence.js"
     }
   },
   "scripts": {

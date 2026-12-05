@@ -1,7 +1,7 @@
 import { IdentityTransferState } from '@pleey/domain/identity';
 import { useActorRef, useSelector } from '@xstate/react';
 import { inject, injectable } from 'inversify';
-import { createElement, type PropsWithChildren, type ReactNode, useEffect, useRef } from 'react';
+import { createElement, type PropsWithChildren, type ReactNode, useEffect, useMemo, useRef } from 'react';
 import { waitFor } from 'xstate';
 import {
   WORKSPACE_SELECTION_PORT,
@@ -10,10 +10,15 @@ import {
 import { IdentitySessionStatus } from '../../../../domains/identity/entities/identity-session-status';
 import { AuthError } from '../../../../domains/identity/errors/auth-error';
 import { AuthErrorCode } from '../../../../domains/identity/errors/auth-error-code';
+import {
+  IdentityLinkingPolicy,
+  IdentityOperationResultKind,
+  type IdentityWorkflowResult,
+} from '../../../../domains/identity/services/identity-linking-policy';
 import { type StoragePort, StoragePortToken } from '../../../../domains/shared/ports/storage.port';
 import { StorageKey } from '../../../../domains/shared/value-objects/storage-key';
 import { IdentityLinkingHint } from '../../../../infrastructure/identity/identity-linking-hint';
-import { type IdentityWorkflowResult, identityWorkflow } from '../../../../infrastructure/identity/identity-workflow';
+import { createIdentityWorkflow } from '../../../../infrastructure/identity/identity-workflow';
 import { NativeAuthRepository } from '../../../../infrastructure/identity/native-auth.repository';
 import { NativeAuthenticationClient } from '../../../../infrastructure/identity/native-authentication-client';
 import { type AuthContextValue, AuthProvider } from '../../../../presentation/identity/contexts/auth-context';
@@ -25,6 +30,7 @@ interface AppAuthProviderDependencies {
   readonly linkingHint: IdentityLinkingHint;
   readonly workspaceSelection: WorkspaceSelectionPort;
   readonly storage: StoragePort;
+  readonly linkingPolicy: IdentityLinkingPolicy;
 }
 
 function AppAuthProvider({
@@ -35,7 +41,8 @@ function AppAuthProvider({
   const native = authentication.client.useSession();
   const restoredSession = useRef(false);
   if (!native.isPending && !native.error) restoredSession.current = true;
-  const actor = useActorRef(identityWorkflow);
+  const workflowLogic = useMemo(() => createIdentityWorkflow(dependencies.linkingPolicy), [dependencies.linkingPolicy]);
+  const actor = useActorRef(workflowLogic);
   const workflow = useSelector(actor, (snapshot) => snapshot);
   const previousSession = useRef<string | null>(null);
   const previousIdentity = useRef<string | null | undefined>(undefined);
@@ -117,7 +124,10 @@ function AppAuthProvider({
     const id = dependencies.linkingHint.read(native.data.session.id);
     if (id && actor.getSnapshot().context.linkSessionId !== native.data.session.id) {
       actor.send({ type: 'PREPARE_LINK', id, sessionId: native.data.session.id });
-      void run(async () => ({ kind: 'link-state', transfer: await repository.readLink(id) })).catch(() => {});
+      void run(async () => ({
+        kind: IdentityOperationResultKind.LINK_STATE,
+        transfer: await repository.readLink(id),
+      })).catch(() => {});
     }
   }, [native.data?.session.id, native.data?.user.isAnonymous, dependencies.linkingHint, actor, repository]);
 
@@ -184,7 +194,7 @@ function AppAuthProvider({
         }
         await repository.logout();
         dependencies.linkingHint.clear();
-        return { kind: 'signed-out' };
+        return { kind: IdentityOperationResultKind.SIGNED_OUT };
       }),
     refreshLink: () =>
       run(async () => {
@@ -192,7 +202,7 @@ function AppAuthProvider({
         if (actor.getSnapshot().context.linkSessionId !== authentication.sessionKey)
           throw new AuthError(AuthErrorCode.SESSION_CHANGED, { operation: 'refreshLink' });
         if (!intentId) throw new AuthError(AuthErrorCode.LINK_PENDING, { operation: 'missingLink' });
-        return { kind: 'link-state', transfer: await repository.readLink(intentId) };
+        return { kind: IdentityOperationResultKind.LINK_STATE, transfer: await repository.readLink(intentId) };
       }),
     decideLink: (choice) =>
       run(async () => {
@@ -200,7 +210,10 @@ function AppAuthProvider({
         if (actor.getSnapshot().context.linkSessionId !== authentication.sessionKey)
           throw new AuthError(AuthErrorCode.SESSION_CHANGED, { operation: 'decideLink' });
         if (!transfer) throw new AuthError(AuthErrorCode.LINK_PENDING, { operation: 'missingLink' });
-        return { kind: 'link-state', transfer: await repository.decideLink(transfer.id, transfer.generation, choice) };
+        return {
+          kind: IdentityOperationResultKind.LINK_STATE,
+          transfer: await repository.decideLink(transfer.id, transfer.generation, choice),
+        };
       }),
     requestPasswordReset: (email, locale, captchaToken) => repository.requestPasswordReset(email, locale, captchaToken),
     resetPassword: (token, password) => repository.resetPassword(token, password),
@@ -223,6 +236,7 @@ export class AppAuthProviderFactory extends BaseAppProviderFactory {
     @inject(IdentityLinkingHint) private readonly linkingHint: IdentityLinkingHint,
     @inject(WORKSPACE_SELECTION_PORT) private readonly workspaceSelection: WorkspaceSelectionPort,
     @inject(StoragePortToken) private readonly storage: StoragePort,
+    @inject(IdentityLinkingPolicy) private readonly linkingPolicy: IdentityLinkingPolicy,
   ) {
     super();
   }
@@ -237,6 +251,7 @@ export class AppAuthProviderFactory extends BaseAppProviderFactory {
           linkingHint: this.linkingHint,
           workspaceSelection: this.workspaceSelection,
           storage: this.storage,
+          linkingPolicy: this.linkingPolicy,
         },
       },
       children,

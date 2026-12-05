@@ -3,6 +3,7 @@ import type {
   PlayableManagementItem,
   PlayableManagementItemInput,
   PlayableManagementState,
+  PlayableMedia,
 } from '../../../../../domains/game/types/shared/management/playable-management';
 import { isDomainError } from '../../../../../domains/shared/errors/domain-error';
 import { usePresentationTranslation } from '../../../../shared/i18n/use-presentation-translation';
@@ -215,6 +216,17 @@ export function usePlayableContentManagement({
     }
   };
 
+  const applyMedia = (questionId: string, media: PlayableMedia) => {
+    setState(
+      (current) =>
+        current && {
+          ...current,
+          items: current.items.map((item) => (item.id === questionId ? { ...item, media } : item)),
+        },
+    );
+    setEditorState((current) => (current.id === questionId ? { ...current, media, clearMedia: false } : current));
+  };
+
   const insertItemAt = async (position: number) => {
     if (!state) {
       return;
@@ -372,6 +384,7 @@ export function usePlayableContentManagement({
       onCancel: confirmDialog.cancel,
     },
     editorState,
+    applyMedia,
     error,
     insertItemAt,
     isLoading,

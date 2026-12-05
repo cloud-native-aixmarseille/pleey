@@ -60,7 +60,7 @@ describe('GetQuizQuestionMediaAccessUseCase', () => {
     const result = fixture.useCase.execute(fixture.assetId, fixture.userId);
 
     // Assert
-    await expect(result).rejects.toThrow(MediaErrorCode.MEDIA_UNAVAILABLE);
+    await expect(result).rejects.toThrow(MediaErrorCode.MEDIA_NOT_FOUND);
     expect(fixture.findQuiz).not.toHaveBeenCalled();
     expect(fixture.issuer.issue).not.toHaveBeenCalled();
   });

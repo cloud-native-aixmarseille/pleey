@@ -1,24 +1,14 @@
-import { DatabasePartySettingsMapper } from '@pleey/backend-database/mapping';
 import type { Database } from '@pleey/backend-database/runtime';
-import {
-  games,
-  parties,
-  partyParticipants,
-  predictionPrompts,
-  predictions,
-  questions,
-  quizzes,
-  roundExecutions,
-  scores,
-  users,
-} from '@pleey/backend-database/schema';
+import { games, parties, partyParticipants, roundExecutions, scores, users } from '@pleey/backend-database/schema';
+import { DrizzlePlayableContentReader } from '@pleey/backend-games/persistence';
 import { OperationalError } from '@pleey/backend-primitives/errors';
 import { GameType } from '@pleey/domain/game';
-import { PartyAnswerOutcome, PartyRoundState, PartyStatus } from '@pleey/domain/party';
+import { PartyAnswerOutcome, PartyRoundState, PartySettingsPolicy, PartyStatus } from '@pleey/domain/party';
 
-import { and, count, eq, isNull, or, sql } from 'drizzle-orm';
-import type { PartyProjection, PartyProjectionReader } from '../../application/shared/ports/party-projection-reader.js';
+import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import type { PartyProjectionReader } from '../../application/shared/ports/party-projection-reader.js';
 import type { PartyAuthority } from '../../domain/shared/entities/party-authority.js';
+import type { PartyProjection } from '../../domain/shared/entities/party-projection.js';
 import type { PlayedPartyContent } from '../../domain/shared/entities/played-party-content.js';
 import { lockPartyAuthority } from '../ownership/lock-party-authority.js';
 import { persistedPartyLifecycle } from './persisted-party-lifecycle.js';
@@ -26,7 +16,8 @@ import { persistedPartyLifecycle } from './persisted-party-lifecycle.js';
 export class DrizzlePartyProjectionReader implements PartyProjectionReader {
   constructor(
     private readonly database: Database,
-    private readonly settings: DatabasePartySettingsMapper,
+    private readonly settings: PartySettingsPolicy,
+    private readonly authored: DrizzlePlayableContentReader,
   ) {}
 
   async read(authority: PartyAuthority): Promise<PartyProjection> {
@@ -102,28 +93,7 @@ export class DrizzlePartyProjectionReader implements PartyProjectionReader {
             .from(scores)
             .where(and(eq(scores.roundExecutionId, round.id), isNull(scores.deletedAt)))
         : [];
-      let stageCount = content?.stages.length ?? 0;
-      if (!content) {
-        const [result] =
-          game.type === 'quiz'
-            ? await transaction
-                .select({ count: count() })
-                .from(questions)
-                .innerJoin(quizzes, eq(quizzes.id, questions.quizId))
-                .where(and(eq(quizzes.gameId, party.gameId), isNull(questions.deletedAt), isNull(quizzes.deletedAt)))
-            : await transaction
-                .select({ count: count() })
-                .from(predictionPrompts)
-                .innerJoin(predictions, eq(predictions.id, predictionPrompts.predictionId))
-                .where(
-                  and(
-                    eq(predictions.gameId, party.gameId),
-                    isNull(predictionPrompts.deletedAt),
-                    isNull(predictions.deletedAt),
-                  ),
-                );
-        stageCount = result.count;
-      }
+      const stageCount = content?.stages.length ?? (await this.authored.count(transaction, party.gameId));
       const {
         rows: [clock],
       } = await transaction.execute<{ now: number }>(
@@ -142,7 +112,7 @@ export class DrizzlePartyProjectionReader implements PartyProjectionReader {
         revision: party.revision,
         isPrivate: party.isPrivate,
         passwordResetRequired: party.passwordResetRequired,
-        settings: this.settings.toPartySettings(party.settings),
+        settings: this.settings.normalize(party.settings),
         themeDocument: party.themeDocument,
         content,
         stageCount,

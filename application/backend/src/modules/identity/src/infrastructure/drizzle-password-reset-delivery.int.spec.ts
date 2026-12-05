@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PasswordResetDeliveryJob } from '../application/recovery/ports/password-reset-delivery.js';
 import type { RecoveryMail } from '../application/recovery/ports/recovery-mail.js';
 import { SendPasswordResetUseCase } from '../application/recovery/use-cases/send-password-reset-use-case.js';
+import { AccountRecoveryPolicy } from '../domain/services/account-recovery-policy.js';
 import { NativeAuthenticationFixture } from '../test-utils/fixtures/integration/native-authentication.fixture.js';
 import { DrizzlePasswordResetDelivery } from './drizzle-password-reset-delivery.js';
 import { identityJobQueues, PASSWORD_RESET_DELIVERY_QUEUE } from './identity-job-queues.js';
@@ -33,7 +34,7 @@ describe('DrizzlePasswordResetDelivery', () => {
         try {
           await jobs.start();
           for (const queue of identityJobQueues) await jobs.createQueue(queue.name, queue.options);
-          const delivery = new DrizzlePasswordResetDelivery(fixture.database, jobs);
+          const delivery = new DrizzlePasswordResetDelivery(fixture.database, jobs, new AccountRecoveryPolicy());
           fixture.onResetDelivery = (id, token) => delivery.accept(id, token, 'fr');
           await auth.api.signUpEmail({
             body: { name: 'recovery', email: 'recovery@example.test', password: 'Native-test-password' },

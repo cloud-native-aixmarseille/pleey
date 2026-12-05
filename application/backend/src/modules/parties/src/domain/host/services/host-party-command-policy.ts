@@ -52,6 +52,10 @@ interface HostPartyCommandDecision {
 export class HostPartyCommandPolicy {
   constructor(private readonly lifecycle: HostPartyLifecyclePolicy) {}
 
+  assertRound(actual: string | null, expected: string | null): void {
+    if (actual !== expected) throw new PartyCommandNotAvailableError({ reason: 'roundChanged' });
+  }
+
   decide(
     state: HostPartyLifecycleState & { readonly nowEpochMs: number },
     input: {

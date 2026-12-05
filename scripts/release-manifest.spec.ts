@@ -14,7 +14,7 @@ const input = {
       "backend-realtime",
       "backend-worker",
       "backend-bundle",
-      "backend-migrate",
+      "upgrade",
       "backend-admin",
       "frontend-web",
     ].map((role) => [
@@ -41,7 +41,7 @@ describe("coordinated release artifacts", () => {
       const image =
         role === "frontend-web"
           ? deployment.helm["frontend-web"].image
-          : deployment.helm.backend.roles[role.slice("backend-".length)].image;
+          : deployment.helm.backend.roles[role === "upgrade" ? role : role.slice("backend-".length)].image;
       expect(`${image.repository}@${image.digest}`).toBe((value as { reference: string }).reference);
     }
     expect(manifest.schema.minimum).toBe(manifest.schema.maximum);

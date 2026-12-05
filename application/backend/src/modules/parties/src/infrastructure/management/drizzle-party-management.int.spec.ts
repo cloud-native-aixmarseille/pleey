@@ -1,4 +1,3 @@
-import { DatabasePartySettingsMapper } from '@pleey/backend-database/mapping';
 import {
   DatabasePartyStatus,
   organizationMembers,
@@ -8,8 +7,11 @@ import {
   scores,
 } from '@pleey/backend-database/schema';
 import { GameIdentifier } from '@pleey/backend-games/api';
+import { QuizPlayableContentPolicy } from '@pleey/backend-games/domain';
 import { lockGameForAuthoring } from '@pleey/backend-games/infrastructure';
+import { DrizzlePlayableContentReader } from '@pleey/backend-games/persistence';
 import { UserIdentifier } from '@pleey/backend-identity/api';
+import { DrizzleSessionAccess } from '@pleey/backend-identity/persistence';
 import { JobClientMode, type PgBoss } from '@pleey/backend-jobs/runtime';
 import { createTestJobClient } from '@pleey/backend-jobs/testing';
 import { PaginationQueryNormalizer } from '@pleey/backend-primitives/pagination';
@@ -22,6 +24,7 @@ import {
   PartyRole,
   PartyRoundState,
   PartyRuntimePhase,
+  PartySettingsPolicy,
 } from '@pleey/domain/party';
 import { count, eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
@@ -77,9 +80,11 @@ describe('DrizzlePartyManagement', () => {
           new PartyIdentifier(),
           jobs,
           history,
-          new DatabasePartySettingsMapper(),
+          new PartySettingsPolicy(),
           new GamePermissionPolicy(),
           lockGameForAuthoring,
+          new DrizzleSessionAccess(),
+          new DrizzlePlayableContentReader(new QuizPlayableContentPolicy()),
         );
         const command = (gameId: string, pin: string, host = first.host) => ({
           gameId: new GameIdentifier().parse(gameId),
@@ -223,7 +228,8 @@ describe('DrizzlePartyManagement', () => {
         if (!owner.acquired) throw new Error('Expected history owner');
         const projection = await new DrizzlePartyProjectionReader(
           fixture.database,
-          new DatabasePartySettingsMapper(),
+          new PartySettingsPolicy(),
+          new DrizzlePlayableContentReader(new QuizPlayableContentPolicy()),
         ).read({
           partyId: second.party.id,
           workerInstanceId,

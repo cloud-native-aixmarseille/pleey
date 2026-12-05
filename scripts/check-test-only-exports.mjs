@@ -361,6 +361,7 @@ export function runCheckTestOnlyExports(rootDir, consumerRoots = []) {
         ) {
           continue;
         }
+        if (new RegExp(`\\b${name}\\s*=\\s*pgTable\\(`).test(content)) continue;
         exports.push(name);
       }
     }

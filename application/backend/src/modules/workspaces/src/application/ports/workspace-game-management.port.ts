@@ -17,6 +17,6 @@ export abstract class WorkspaceGameManagementPort {
     projectId: ProjectId,
     actorId: UserId,
     targetId: ProjectId | undefined,
-    validate: (facts: ProjectRemovalFacts) => void,
+    decide: (facts: ProjectRemovalFacts) => { readonly moveGamesTo: ProjectId } | null,
   ): Promise<void>;
 }

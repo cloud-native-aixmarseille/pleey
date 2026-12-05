@@ -29,7 +29,7 @@ export class GetQuizQuestionMediaAccessUseCase {
   async execute(assetId: string, userId: UserId): Promise<MediaAccessGrant> {
     this.capabilities.require(Capability.MEDIA);
     const question = await this.questions.findByMediaAssetId(assetId);
-    if (!question) throw createDomainError(MEDIA_ERROR_DEFINITIONS[MediaErrorCode.MEDIA_UNAVAILABLE], { assetId });
+    if (!question) throw createDomainError(MEDIA_ERROR_DEFINITIONS[MediaErrorCode.MEDIA_NOT_FOUND], { assetId });
     const quiz = await this.quizzes.findById(question.quizId);
     if (!quiz) throw new QuizNotFoundError({ quizId: question.quizId });
     await this.accessGuard.assertCanManageProject(quiz.projectId, userId);

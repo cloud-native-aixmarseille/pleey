@@ -37,11 +37,31 @@ export const PLAYABLE_CONTENT_LIMITS = {
   maxOptions: 4,
   minTimeLimitSeconds: 5,
   minPoints: 0,
+  maxInteger: 2_147_483_647,
 } as const;
+
+export class PlayableContentValuePolicy {
+  isValidTimeLimit(value: unknown): value is number | null {
+    return value === null || this.isIntegerAtLeast(value, PLAYABLE_CONTENT_LIMITS.minTimeLimitSeconds);
+  }
+
+  isValidPoints(value: unknown): value is number {
+    return this.isIntegerAtLeast(value, PLAYABLE_CONTENT_LIMITS.minPoints);
+  }
+
+  private isIntegerAtLeast(value: unknown, minimum: number): value is number {
+    return (
+      typeof value === "number" &&
+      Number.isInteger(value) &&
+      value >= minimum &&
+      value <= PLAYABLE_CONTENT_LIMITS.maxInteger
+    );
+  }
+}
 
 export interface PlayableContentInput {
   readonly text: string;
-  readonly timeLimit: number;
+  readonly timeLimit: number | null;
   readonly points: number;
 }
 
@@ -102,3 +122,7 @@ export const LaunchReadinessDisabledReason = {
 } as const;
 export type LaunchReadinessDisabledReason =
   (typeof LaunchReadinessDisabledReason)[keyof typeof LaunchReadinessDisabledReason];
+
+export enum QuestionMediaTarget {
+  QUESTION = "question",
+}

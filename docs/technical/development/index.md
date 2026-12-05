@@ -27,6 +27,77 @@ Use `make dependencies-update` to review upgrades and `make dependencies-audit`
 to inspect advisories. Review manifest and lockfile changes and run affected checks.
 Do not add another package manager, per-package lockfile or task orchestrator.
 
+## Business rule ownership
+
+Follow [ADR 0045](../architecture/adr/0045-enforce-business-rule-ownership.md).
+Before changing a branch, classify the decision it makes:
+
+- Domain policies own permissions, eligibility, state transitions, scoring,
+  retention, content acceptance and other product rules.
+- Application use cases own workflows and the ordering of effects through ports.
+- Infrastructure owns database/SDK calls, native representation mapping,
+  technical validation and failure translation, locking and resource lifecycle.
+
+Infrastructure must not invent or duplicate a business decision, including
+inside SQL, native callbacks, queue consumers or private helpers. Pass plain
+facts to the existing policy and apply its returned decision. If no owner
+exists, introduce a focused domain policy or application operation with a
+concrete caller. A helper that only renames an inline condition is not a fix.
+Policy classes belong in `domain/` (frontend `domains/`); use cases belong
+in `application/`. Shared business contracts follow the section below.
+
+Preserve atomicity: persistence adapters read fresh facts under their existing
+locks, invoke the core policy and commit its effects in the same transaction.
+Keep ORM types and SQL out of policy contracts. Do not move authorization
+before the lock or turn a batched operation into per-item database round trips.
+SQL prefilters and aggregates may implement a documented domain-owned rule;
+they must not be its only definition or bypass its mutation-time enforcement.
+Missing-row/conflict mapping and SDK error translation are adapter behavior,
+not permission to implement product rejection there.
+
+Before declaring a change complete, review affected infrastructure decisions,
+identify their core owner and run architecture lint plus the relevant behavior
+tests. Test policy decisions directly with plain fixtures; retain integration
+coverage for transactions, concurrency and native adapters. Passing import
+checks does not prove that responsibility is correct. Do not suppress a
+boundary check, rename a misplaced policy or cast SDK types to hide a violation.
+
+## Business module ownership
+
+Follow [ADR 0046](../architecture/adr/0046-enforce-business-module-ownership.md).
+Identify both the layer and the business owner before adding a rule. A domain
+folder in the wrong module is still a boundary violation. Questions belong to
+games, theme asset permissions to themes, participation to parties, accounts to
+identity and project membership to workspaces.
+
+Reusable media code receives owner-selected requirements and opaque references.
+It must not switch on a question/theme/party discriminator, import their policies,
+or query their tables. Each owner supplies its publication and reference adapters.
+Apply the same rule to browser media handling. Moving foreign rules into shared
+contracts, composition callbacks or renamed helpers does not fix ownership.
+
+A module never writes another module's tables. Use an owner-implemented operation,
+with a narrow public persistence contract when the existing atomic transaction must
+span owners. Only infrastructure/composition may pass a native transaction through
+that contract. Keep authorization, receipts and effects under the original locks.
+Read models may join peer facts; they must not invent peer lifecycle rules.
+
+Authentication/retirement/transfer tables and game-authoring child tables are
+private to their business owners. Request session access and authored-stage counts
+through their public operations. A session snapshot must be checked at the final
+database time after blocking reads, without adding one query per player. Keep
+shared party-setting normalization in the party policy, not the database platform.
+Realtime adapters map owner-produced score projections; they do not calculate
+points, scoring exclusions or previous totals. Do not copy these rules into
+callbacks, SQL filters or aliases to evade the guards.
+
+`pnpm lint:architecture` checks declared schema ownership, foreign mutations and
+media consumer dependencies, alongside the existing layer/package checks. Keep
+schema ownership current when adding a table. Review the semantics of conditions
+and SQL as well: static checks cannot prove arbitrary business responsibility.
+Test a rule with its owner; test atomic cross-owner publication and recovery at
+an integration boundary using the real owner adapters.
+
 ## Shared domain package
 
 [`application/domain/`](../../../application/domain) is the private repository
@@ -103,7 +174,7 @@ naming, module-export, pagination and DI guards remain blocking checks.
 test and production stages. DHI Node references are pinned by version and
 multi-platform digest. Maintainer CI uses `vars.DHI_USERNAME` and
 `secrets.DHI_TOKEN`; tokens never enter build arguments or image layers.
-Published HTTP, migration and frontend images are separate artifacts.
+Serving roles, the upgrade command and frontend have separate published images.
 
 The [shared workflow](../../../.github/workflows/__shared-ci.yml) runs the shared
 repository linter, workspace checks, CodeQL, dependency review, native AMD64 and
@@ -164,6 +235,31 @@ Development docs under `docs/technical/development/**` describe the current appr
 - Update the relevant development docs in the same change as any tooling, behavior, contract, workflow, or deployment change.
 - Do not keep superseded, transitional, compatibility, rollout, or upgrade-only guidance in these reference pages.
 - Put decision history in ADRs and put time-bounded operational procedures in dedicated runbooks instead of preserving them in long-lived reference docs.
+
+## Release upgrade code
+
+Follow [ADR 0044](../architecture/adr/0044-isolate-release-migrations-from-serving-code.md)
+for release migration ownership. `@pleey/upgrade` lives at
+`application/upgrade/` and ships as the release's `upgrade` image.
+
+Put release-specific historical schema/data/file/configuration conversion and
+its fixtures in that package. Keep current schema types, clients, business
+rules, ordinary jobs and restore primitives with their current owners. Do not
+add old-format branches to current readers or run upgrade consumers in normal
+workers. Supported previous data belongs in upgrade tests; current behavior
+tests use the current representation.
+
+Enforce one-way production dependencies through architecture lint and image
+qualification: backend, frontend and shared domain cannot depend on the upgrade
+package. The upgrade package consumes explicit reusable contracts/adapters
+without importing serving startup. Keep orchestration and ports separate from
+database/storage adapters and CLI presentation.
+
+For each persistent-state change, identify the supported source state and add
+the required upgrade step and verification in the same PR. Preserve published
+SQL checksums, restartability and the activation gate from ADR 0044. Keep
+release-specific procedures in the release runbook; a breaking release never
+implies permission to discard existing data. Verify the dependency graph and packaged image contents with each release.
 
 ## Application Guides
 

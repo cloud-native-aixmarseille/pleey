@@ -29,7 +29,7 @@ interface HostPartyLifecycleTransitionResult {
 export interface HostPartyStageReference {
   readonly id: NonNullable<PartyRuntimeLifecycleContext['stageId']>;
   readonly stagePosition: number;
-  readonly timeLimitSeconds: number;
+  readonly timeLimitSeconds: number | null;
 }
 
 export class HostPartyLifecyclePolicy {
@@ -54,9 +54,7 @@ export class HostPartyLifecyclePolicy {
       advanceStage: !stage.allowed
         ? stage
         : this.decision(lifecycle?.phase === PartyRuntimePhase.RESULT, HostPartyDisabledReason.RESULT_REQUIRED),
-      restartStage: !stage.allowed
-        ? stage
-        : this.decision(lifecycle?.stageTimeLimitSeconds != null, HostPartyDisabledReason.STAGE_REQUIRED),
+      restartStage: stage,
       rewindStage: !stage.allowed
         ? stage
         : this.decision((lifecycle?.stagePosition ?? 0) > 0, HostPartyDisabledReason.PREVIOUS_STAGE_REQUIRED),
@@ -170,7 +168,7 @@ export class HostPartyLifecyclePolicy {
     this.assertAction(state, 'restartStage');
     const lifecycle = this.requireLifecycle(state, PartyRuntimePhase.STAGE, PartyRuntimePhase.RESULT);
 
-    if (lifecycle.stageId === null || lifecycle.stagePosition === null || lifecycle.stageTimeLimitSeconds === null) {
+    if (lifecycle.stageId === null || lifecycle.stagePosition === null) {
       throw new PartyCommandNotAvailableError(
         this.createLifecycleErrorContext(state, {
           reason: 'stageTimerReferenceMissing',
@@ -370,7 +368,7 @@ export class HostPartyLifecyclePolicy {
     stageId: NonNullable<PartyRuntimeLifecycleContext['stageId']>,
     stagePosition: number,
     totalStages: number,
-    timeLimitSeconds: number,
+    timeLimitSeconds: number | null,
     state: HostPartyLifecycleState,
   ): PartyRuntimeContext {
     const stageRemainingDurationMs = this.toStageDurationMs(timeLimitSeconds);
@@ -460,8 +458,8 @@ export class HostPartyLifecyclePolicy {
     );
   }
 
-  private toStageDurationMs(timeLimitSeconds: number): number | null {
-    if (timeLimitSeconds <= 0) {
+  private toStageDurationMs(timeLimitSeconds: number | null): number | null {
+    if (timeLimitSeconds === null || timeLimitSeconds <= 0) {
       return null;
     }
 

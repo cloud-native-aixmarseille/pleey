@@ -134,10 +134,12 @@ export class CsvPlayableContentImportFormatParser
     return {
       kind: inferredKind,
       options: this.createOptions(resolvedOptionTexts, correctValue, inferredKind, fileName, rowIndex),
-      points: this.parseOptionalNumber(headerContext.pointsIndex === null ? undefined : row[headerContext.pointsIndex]),
+      points: this.parseTextNumber(
+        headerContext.pointsIndex === null ? undefined : row[headerContext.pointsIndex] || undefined,
+      ),
       text: row[headerContext.textIndex] ?? '',
-      timeLimit: this.parseOptionalNumber(
-        headerContext.timeLimitIndex === null ? undefined : row[headerContext.timeLimitIndex],
+      timeLimit: this.parseTextNumber(
+        headerContext.timeLimitIndex === null ? undefined : row[headerContext.timeLimitIndex] || undefined,
       ),
     };
   }

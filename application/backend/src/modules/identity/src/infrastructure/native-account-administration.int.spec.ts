@@ -8,8 +8,10 @@ import {
 } from '../application/administration/ports/account-administration.js';
 import { ManageInstallationAccountsUseCase } from '../application/administration/use-cases/manage-installation-accounts-use-case.js';
 import { RecoverInstallationAdministratorUseCase } from '../application/administration/use-cases/recover-installation-administrator-use-case.js';
+import { InitializeAuthenticatedSessionUseCase } from '../application/session/use-cases/initialize-authenticated-session-use-case.js';
 import { AccountRecoveryPolicy } from '../domain/services/account-recovery-policy.js';
 import { AdministratorPolicy } from '../domain/services/administrator-policy.js';
+import { AuthenticationMutationPolicy } from '../domain/services/authentication-mutation-policy.js';
 import { AuthenticationRequestLimits } from '../infrastructure/authentication-request-limits.js';
 import { NativeAuthenticationFixture } from '../test-utils/fixtures/integration/native-authentication.fixture.js';
 import { NativeAccountAdministration } from './native-account-administration.js';
@@ -23,6 +25,7 @@ describe('NativeAccountAdministration', () => {
       const fixture = new NativeAuthenticationFixture();
       try {
         await fixture.open(process.env.PLEEY_TEST_DATABASE_URL);
+        const administrators = new AdministratorPolicy();
         const accounts = new NativeAccountAdministration(
           {
             publicOrigin: 'http://localhost:3000',
@@ -32,17 +35,19 @@ describe('NativeAccountAdministration', () => {
           },
           {
             database: fixture.database,
-            administrators: new AdministratorPolicy(),
+            administrators,
+            mutations: new AuthenticationMutationPolicy(administrators),
             requestLimits: new AuthenticationRequestLimits(
               fixture.database,
               'isolated-authentication-qualification-secret-with-no-deployment-value',
             ),
             passwords: new NativePasswordService(),
-            workspaces: { ensure: async () => {} },
+            initializeSession: new InitializeAuthenticatedSessionUseCase({ ensure: async () => {} }),
             reportFailure: () => {
               throw new Error('UNEXPECTED_ADMINISTRATION_FAILURE');
             },
           },
+          new AccountRecoveryPolicy(),
         );
         const password = 'Synthetic-admin-password';
         // Same server-side API invoked by Better Auth's official create-admin command.

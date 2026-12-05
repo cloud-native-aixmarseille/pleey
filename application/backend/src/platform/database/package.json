@@ -11,9 +11,7 @@
     "!dist/**/*.spec.*",
     "!dist/test-utils/**",
     "!dist/exports/testing.*",
-    "src/i18n/**",
-    "drizzle/**",
-    "previous-migrations/**"
+    "src/i18n/**"
   ],
   "exports": {
     "./runtime": {
@@ -21,20 +19,10 @@
       "types": "./dist/exports/runtime.d.ts",
       "default": "./dist/exports/runtime.js"
     },
-    "./mapping": {
-      "pleey-source": "./src/exports/mapping.ts",
-      "types": "./dist/exports/mapping.d.ts",
-      "default": "./dist/exports/mapping.js"
-    },
     "./readiness": {
       "pleey-source": "./src/exports/readiness.ts",
       "types": "./dist/exports/readiness.d.ts",
       "default": "./dist/exports/readiness.js"
-    },
-    "./migrations": {
-      "pleey-source": "./src/exports/migrations.ts",
-      "types": "./dist/exports/migrations.d.ts",
-      "default": "./dist/exports/migrations.js"
     },
     "./package.json": "./package.json",
     "./testing": {
@@ -57,16 +45,15 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node ../../../../../scripts/generate-database-contract.mjs --metadata-only && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=junit.xml --coverage.enabled --coverage.reporter=lcov --coverage.reporter=text",
     "test:watch": "vitest --watch",
-    "lint:guards": "node ../../../../../scripts/lint-backend-package.mjs backend-database",
+    "lint:guards": "node ../../../../../scripts/generate-database-contract.mjs --check && node ../../../../../scripts/lint-backend-package.mjs backend-database",
     "lint:ci": "pnpm lint:guards && pnpm typecheck && biome ci --config-path biome.json --error-on-warnings .",
     "lint:fix": "biome check --config-path biome.json --write --error-on-warnings .",
-    "format": "biome format --config-path biome.json --write .",
-    "db:generate": "drizzle-kit generate"
+    "format": "biome format --config-path biome.json --write ."
   },
   "dependencies": {
     "@nestjs/common": "^12.5.1",
@@ -87,7 +74,6 @@
     "@types/node": "^26.6.6",
     "@types/pg": "^8.23.1",
     "@vitest/coverage-v8": "^5.1.1",
-    "drizzle-kit": "^0.31.11",
     "typescript": "^6.0.3",
     "vitest": "^5.1.1",
     "@electric-sql/pglite": "^0.6.1"

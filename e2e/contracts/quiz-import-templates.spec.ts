@@ -10,6 +10,7 @@ import {
   TrueFalseImportValueParser,
 } from "@pleey/backend-games/application";
 import { SelectableOptionPolicy } from "@pleey/backend-games/domain";
+import { PlayableContentValuePolicy } from "@pleey/domain/game";
 import {
   DEFAULT_PLAYABLE_CONTENT_IMPORT_EXAMPLE_FORMATS,
   QuizQuestionImportExampleFactory,
@@ -46,6 +47,7 @@ describe.each(Object.entries(new TranslationResourceComposer().compose()))(
             new PlaintextPlayableContentImportFormatParser(),
           ),
           trueFalseValues,
+          new PlayableContentValuePolicy(),
         ),
         new SelectableOptionPolicy(),
       );

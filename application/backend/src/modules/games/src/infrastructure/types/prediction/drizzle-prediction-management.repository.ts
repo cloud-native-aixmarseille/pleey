@@ -7,7 +7,7 @@ import { and, count, eq, isNull } from 'drizzle-orm';
 import { GameIdentifier } from '../../../application/shared/services/identifiers/game-identifier.js';
 import { GameTypeIdentifier } from '../../../application/types/shared/services/game-type-identifier.js';
 import { Prediction, type PredictionId } from '../../../domain/types/prediction/entities/prediction.js';
-import { PredictionHasPartiesError, PredictionNotFoundError } from '../../../domain/types/prediction/errors/index.js';
+import { PredictionNotFoundError } from '../../../domain/types/prediction/errors/index.js';
 import type {
   CreatePredictionData,
   CreatePredictionWithPromptsData,
@@ -30,41 +30,52 @@ export class DrizzlePredictionManagementRepository implements PredictionManageme
   }
 
   async createWithPrompts(data: CreatePredictionWithPromptsData): Promise<Prediction> {
-    return this.database.transaction(async (transaction) => {
-      await lockProjectForAuthoring(transaction, data.projectId);
-      const [game] = await transaction
-        .insert(games)
-        .values({
-          type: GameType.Prediction,
-          title: data.title,
-          description: data.description,
-          projectId: data.projectId,
-        })
-        .returning();
-      const [definition] = await transaction.insert(predictions).values({ gameId: game.id }).returning();
-      for (const [position, stage] of data.prompts.entries()) {
-        const [record] = await transaction
-          .insert(predictionPrompts)
-          .values({
+    return this.database.transaction((transaction) => this.createWithinTransaction(transaction, data));
+  }
+
+  async createWithinTransaction(
+    transaction: DatabaseTransaction,
+    data: CreatePredictionWithPromptsData,
+  ): Promise<Prediction> {
+    await lockProjectForAuthoring(transaction, data.projectId);
+    const [game] = await transaction
+      .insert(games)
+      .values({
+        type: GameType.Prediction,
+        title: data.title,
+        description: data.description,
+        projectId: data.projectId,
+      })
+      .returning();
+    const [definition] = await transaction.insert(predictions).values({ gameId: game.id }).returning();
+    // Batch inserts keep publication short and stay below PostgreSQL's parameter limit.
+    for (let offset = 0; offset < data.prompts.length; offset += 500) {
+      const stages = data.prompts.slice(offset, offset + 500);
+      const records = await transaction
+        .insert(predictionPrompts)
+        .values(
+          stages.map((stage, index) => ({
             predictionId: definition.id,
-            position,
+            position: offset + index,
             promptText: stage.promptText,
             timeLimit: stage.timeLimit,
             points: stage.points,
-          })
-          .returning();
-        if (stage.options.length)
-          await transaction.insert(predictionOptions).values(
-            stage.options.map((option) => ({
-              promptId: record.id,
-              text: option.text,
-              position: option.position,
-              isCorrect: option.isCorrect,
-            })),
-          );
+          })),
+        )
+        .returning({ id: predictionPrompts.id, position: predictionPrompts.position });
+      const choices = records.flatMap((record) =>
+        data.prompts[record.position].options.map((option) => ({
+          promptId: record.id,
+          text: option.text,
+          position: option.position,
+          isCorrect: option.isCorrect,
+        })),
+      );
+      for (let choiceOffset = 0; choiceOffset < choices.length; choiceOffset += 1000) {
+        await transaction.insert(predictionOptions).values(choices.slice(choiceOffset, choiceOffset + 1000));
       }
-      return this.toDomain(definition.id, game, data.prompts.length);
-    });
+    }
+    return this.toDomain(definition.id, game, data.prompts.length);
   }
 
   async findById(id: GameTypeId): Promise<Prediction | null> {
@@ -106,7 +117,7 @@ export class DrizzlePredictionManagementRepository implements PredictionManageme
         .from(parties)
         .where(eq(parties.gameId, definition.gameId))
         .limit(1);
-      if (party) throw new PredictionHasPartiesError({ gameId: definition.gameId });
+      Prediction.assertDeletable(definition.gameId, Boolean(party));
       const deletedAt = new Date();
       await transaction.update(predictions).set({ deletedAt }).where(eq(predictions.id, id));
       await transaction.update(games).set({ deletedAt }).where(eq(games.id, definition.gameId));

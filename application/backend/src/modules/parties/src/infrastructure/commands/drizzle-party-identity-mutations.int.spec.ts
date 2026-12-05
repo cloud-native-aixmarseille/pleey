@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import { identityTransfers, partyParticipants, scores, users } from '@pleey/backend-database/schema';
-import { IdentityTransferPolicy } from '@pleey/backend-identity/domain';
-import { identityTransferView } from '@pleey/backend-identity/infrastructure';
+import { IdentityParticipationPolicy, IdentityTransferPolicy } from '@pleey/backend-identity/domain';
+import { IdentityParticipationTransaction } from '@pleey/backend-identity/persistence';
 import { IdentityMaintenanceFixture } from '@pleey/backend-identity/testing';
+import { DrizzleGuestParticipationRetirement } from '@pleey/backend-parties/persistence';
 import { IdentityTransferChoice, IdentityTransferEffectKind, IdentityTransferState } from '@pleey/domain/identity';
 import { PartyParticipantStatus } from '@pleey/domain/party';
 import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { describe, expect, it } from 'vitest';
 import { PartyDepartureReason } from '../../domain/player/party-departure-reason.js';
+import { PartyIdentityMutationPolicy } from '../../domain/player/services/party-identity-mutation-policy.js';
 import { DrizzlePartyLockStore } from '../ownership/drizzle-party-lock-store.js';
 import { DrizzlePartyIdentityMutations } from './drizzle-party-identity-mutations.js';
 
@@ -33,6 +35,7 @@ describe('DrizzlePartyIdentityMutations', () => {
       // Act + Assert
       try {
         const auth = await fixture.open(serverUrl);
+        fixture.configureRetirement(new DrizzleGuestParticipationRetirement(new PartyIdentityMutationPolicy()));
         const response = await auth.api.signInAnonymous({ asResponse: true });
         const guestHeaders = fixture.headers(response);
         const guest = await auth.api.getSession({ headers: guestHeaders });
@@ -52,8 +55,8 @@ describe('DrizzlePartyIdentityMutations', () => {
         const authority = await own(fixture, participant.partyId);
         const mutations = new DrizzlePartyIdentityMutations(
           fixture.database,
-          new IdentityTransferPolicy(),
-          identityTransferView,
+          new PartyIdentityMutationPolicy(),
+          new IdentityParticipationTransaction(new IdentityParticipationPolicy(new IdentityTransferPolicy())),
         );
         await expect(
           mutations.expire({ ...authority, generation: authority.generation + 1 }, pending),
@@ -90,6 +93,7 @@ describe('DrizzlePartyIdentityMutations', () => {
       // Act + Assert
       try {
         const auth = await fixture.open(serverUrl);
+        fixture.configureRetirement(new DrizzleGuestParticipationRetirement(new PartyIdentityMutationPolicy()));
         const guestResponse = await auth.api.signInAnonymous({ asResponse: true });
         const guest = await auth.api.getSession({ headers: fixture.headers(guestResponse) });
         const accountResponse = await auth.api.signUpEmail({
@@ -121,8 +125,8 @@ describe('DrizzlePartyIdentityMutations', () => {
         assert(stale);
         const mutations = new DrizzlePartyIdentityMutations(
           fixture.database,
-          new IdentityTransferPolicy(),
-          identityTransferView,
+          new PartyIdentityMutationPolicy(),
+          new IdentityParticipationTransaction(new IdentityParticipationPolicy(new IdentityTransferPolicy())),
         );
         const targetAuthority = await own(fixture, target.partyId);
         await fixture.database

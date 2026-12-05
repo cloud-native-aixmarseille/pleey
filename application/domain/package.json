@@ -83,6 +83,11 @@
       "pleey-source": "./src/capabilities/index.ts",
       "types": "./dist/capabilities/index.d.ts",
       "default": "./dist/capabilities/index.js"
+    },
+    "./processing": {
+      "pleey-source": "./src/processing/index.ts",
+      "types": "./dist/processing/index.d.ts",
+      "default": "./dist/processing/index.js"
     }
   },
   "scripts": {

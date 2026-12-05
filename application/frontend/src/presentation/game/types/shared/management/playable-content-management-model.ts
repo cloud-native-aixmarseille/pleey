@@ -26,7 +26,6 @@ export function createEmptyPlayableItemEditorState(itemKindConfig?: PlayableItem
     timeLimit: String(PLAYABLE_CONTENT_DEFAULTS.timeLimit),
     points: String(PLAYABLE_CONTENT_DEFAULTS.points),
     media: null,
-    mediaFile: null,
     clearMedia: false,
     correctPositions: ['0'],
     optionTexts: defaultOptionTexts,
@@ -46,10 +45,9 @@ export function createPlayableItemEditorStateFromItem(
     id: item.id,
     text: item.text,
     kind: typeof item.kind === 'string' ? item.kind : resolveDefaultEditorKind(itemKindConfig),
-    timeLimit: String(item.timeLimit),
+    timeLimit: item.timeLimit === null ? null : String(item.timeLimit),
     points: String(item.points),
     media: item.media ?? null,
-    mediaFile: null,
     clearMedia: false,
     correctPositions: correctPositions.length > 0 ? correctPositions : ['0'],
     optionTexts: defaultOptionTexts.map(
@@ -93,9 +91,8 @@ export function createPlayableItemInput(
   return {
     text: editorState.text.trim(),
     kind: itemKindConfig ? (editorState.kind ?? itemKindConfig.defaultKind) : undefined,
-    timeLimit: Number.parseInt(editorState.timeLimit, 10),
-    points: Number.parseInt(editorState.points, 10),
-    mediaFile: editorState.mediaFile,
+    timeLimit: editorState.timeLimit === null ? null : Number(editorState.timeLimit),
+    points: Number(editorState.points),
     clearMedia: editorState.clearMedia ? true : undefined,
     options: toOptions(editorState, itemKindConfig, t),
   };

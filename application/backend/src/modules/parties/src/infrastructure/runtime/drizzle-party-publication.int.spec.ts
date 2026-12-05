@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { authSessions, partyOwnership, partyParticipants } from '@pleey/backend-database/schema';
+import { DrizzleSessionAccess } from '@pleey/backend-identity/persistence';
 import { PartyParticipantStatus, PartyRole } from '@pleey/domain/party';
 import { eq, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { describe, expect, it, vi } from 'vitest';
 import type { PartyCommandActor } from '../../domain/shared/entities/party-command-actor.js';
+import { PartyCommandPolicy } from '../../domain/shared/services/party-command-policy.js';
 import { NativePartyFixture } from '../../test-utils/fixtures/integration/native-party.fixture.js';
 import { DrizzlePartyLockStore } from '../ownership/drizzle-party-lock-store.js';
 import { DrizzlePartyPublication } from './drizzle-party-publication.js';
@@ -36,7 +38,13 @@ async function setup(fixture: NativePartyFixture) {
     controllerId: player.participant.controllerId,
     controllerGeneration: player.participant.controllerGeneration,
   };
-  return { authority, hostActor, playerActor, player, publication: new DrizzlePartyPublication(fixture.database) };
+  return {
+    authority,
+    hostActor,
+    playerActor,
+    player,
+    publication: new DrizzlePartyPublication(fixture.database, new PartyCommandPolicy(), new DrizzleSessionAccess()),
+  };
 }
 
 describe('DrizzlePartyPublication', () => {

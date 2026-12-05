@@ -1,12 +1,13 @@
 import { Field, InputType, Int } from '@nestjs/graphql';
+import { PARTY_READING_TIME_LIMITS } from '@pleey/domain/party';
 import { IsBoolean, IsInt, IsOptional, Max, Min } from 'class-validator';
 
 @InputType()
 export class PartySettingsInput {
   @Field(() => Int, { nullable: true })
   @IsInt()
-  @Min(0)
-  @Max(30)
+  @Min(PARTY_READING_TIME_LIMITS.min)
+  @Max(PARTY_READING_TIME_LIMITS.max)
   @IsOptional()
   questionReadingTimeSeconds?: number;
 

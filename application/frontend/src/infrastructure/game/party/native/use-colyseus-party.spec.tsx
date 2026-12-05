@@ -13,11 +13,16 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { PartyJourneyStatus } from '../../../../application/game/party/shared/ports/party-journey';
+import { PartyCommandReconciliationPolicy } from '../../../../domains/game/party/services/party-command-reconciliation-policy';
+import type {
+  PartyEntryIntent,
+  PreparedPartyConnection,
+} from '../../../../domains/game/party/services/party-connection-policy';
+import { PartyConnectionPolicy } from '../../../../domains/game/party/services/party-connection-policy';
 import { ClientUpdateRequiredError } from '../../../../domains/shared/errors/client-update-required-error';
 import { PartyFixtureFactory } from '../../../../test-utils/fixtures/party-fixture-factory';
 import type { ColyseusPartyClient, NativePartyRoom } from './colyseus-party-client';
 import type { ColyseusPartyProjection } from './colyseus-party-projection';
-import type { PartyEntryIntent, PreparedPartyConnection } from './party-connection-workflow';
 import { useColyseusParty } from './use-colyseus-party';
 
 // Native decoding and hooks are real. Only network/application adapters are replaced.
@@ -94,6 +99,8 @@ function clientFixture() {
     connect,
     execute,
     properties: {
+      connectionPolicy: new PartyConnectionPolicy(),
+      commandPolicy: new PartyCommandReconciliationPolicy(),
       client: { prepare, connect, execute } as unknown as ColyseusPartyClient,
       projection: projection as unknown as ColyseusPartyProjection,
       identitySessionId: 'native-session',

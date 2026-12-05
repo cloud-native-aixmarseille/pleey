@@ -9,7 +9,9 @@ import {
   identityJobQueues,
 } from '@pleey/backend-identity/infrastructure';
 import { createJobClient, JobClientMode, type PgBoss } from '@pleey/backend-jobs/runtime';
+import { PartyIdentityMutationPolicy } from '@pleey/backend-parties/domain';
 import { PgBossPartyIdentityDelivery } from '@pleey/backend-parties/infrastructure';
+import { DrizzleGuestParticipationRetirement } from '@pleey/backend-parties/persistence';
 import { v7 as uuidv7 } from 'uuid';
 
 /** Real ordinary work sharing the serving process's bounded pool, as in the bundle image. */
@@ -37,7 +39,12 @@ export class GuestCleanupLoad {
       this.failures.push(error);
     });
     await this.jobs.start();
-    const retirement = new DrizzleGuestRetirement(database, this.jobs, new GuestRetirementPolicy());
+    const retirement = new DrizzleGuestRetirement(
+      database,
+      this.jobs,
+      new GuestRetirementPolicy(),
+      new DrizzleGuestParticipationRetirement(new PartyIdentityMutationPolicy()),
+    );
     const delivery = new PgBossPartyIdentityDelivery(this.jobs);
     this.retirement = new RetireGuestUseCase(retirement, {
       execute: (operation, signal) => delivery.expire(operation, signal),

@@ -7,8 +7,6 @@ import { GameTypeIdentifier } from '../../../../application/game/types/shared/se
 import { collectPaginatedItems } from '../../../../application/shared/services/collect-paginated-items';
 import type { PredictionManagementRepository } from '../../../../domains/game/types/prediction/ports/prediction-management.repository';
 import type {
-  PlayableContentImportCreationInput,
-  PlayableContentImportCreationResult,
   PlayableGameMetadataInput,
   PlayableManagementItem,
   PlayableManagementItemInput,
@@ -18,8 +16,6 @@ import type { ProjectId } from '../../../../domains/project/entities/project';
 import { createDomainError } from '../../../../domains/shared/errors/domain-error';
 import { GraphqlClient } from '../../../graphql/client/graphql-client';
 import {
-  CreatePredictionFromImportManagementDocument,
-  type CreatePredictionFromImportManagementMutation,
   CreatePredictionManagementDocument,
   CreatePredictionPromptManagementDocument,
   type CreatePredictionPromptManagementMutation,
@@ -74,20 +70,6 @@ export class GraphqlPredictionManagementRepository implements PredictionManageme
     }
 
     return this.gameTypeIdentifier.parse(result.createPrediction.predictionId);
-  }
-
-  async createPredictionFromImport(
-    projectId: ProjectId,
-    input: PlayableContentImportCreationInput,
-  ): Promise<PlayableContentImportCreationResult> {
-    const result = await this.graphqlClient.request(CreatePredictionFromImportManagementDocument, {
-      input: { ...input, projectId },
-    });
-
-    return this.mapImportCreationResult(result.createPredictionFromImport, {
-      fileName: input.file.name,
-      projectId,
-    });
   }
 
   async load(predictionId: GameTypeId): Promise<PlayableManagementState<PredictionPromptId>> {
@@ -196,26 +178,5 @@ export class GraphqlPredictionManagementRepository implements PredictionManageme
       points: prompt.points,
       options: prompt.options,
     });
-  }
-
-  private mapImportCreationResult(
-    result: CreatePredictionFromImportManagementMutation['createPredictionFromImport'] | null | undefined,
-    context: Record<string, unknown>,
-  ): PlayableContentImportCreationResult {
-    if (!result) {
-      throw createDomainError(
-        {
-          code: 'PREDICTION_IMPORT_CREATION_RESULT_MISSING',
-          message: 'Prediction import creation did not return a prediction',
-          messageKey: 'PREDICTION_IMPORT_CREATION_RESULT_MISSING',
-        },
-        context,
-      );
-    }
-
-    return {
-      gameTypeId: this.gameTypeIdentifier.parse(result.predictionId),
-      importedCount: result.promptCount,
-    };
   }
 }

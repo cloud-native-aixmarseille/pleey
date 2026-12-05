@@ -1,4 +1,5 @@
 import { AppConfigurationError, AppEnvironment } from '@pleey/backend-configuration';
+import { FileStorageConfiguration } from '@pleey/backend-file-storage/configuration';
 import { GamesConfiguration } from '@pleey/backend-games/configuration';
 import { IdentityConfiguration } from '@pleey/backend-identity/configuration';
 import { MediaConfiguration } from '@pleey/backend-media/configuration';
@@ -16,13 +17,26 @@ export class AppConfiguration {
     const environment = this.environment;
     return Object.freeze({
       capabilities: this.capabilities,
+      fileStorage:
+        this.capabilities[Capability.MEDIA] || this.capabilities[Capability.IMPORTS]
+          ? new FileStorageConfiguration(environment).read()
+          : null,
+      importLimits: {
+        maximumBytes: this.capabilities[Capability.IMPORTS]
+          ? environment.getBoundedInteger('PLAYABLE_CONTENT_IMPORT_MAX_FILE_SIZE_BYTES', 1, 50 * 1024 * 1024)
+          : 1024,
+        maximumItems:
+          this.capabilities[Capability.IMPORTS] && environment.has('IMPORT_MAX_ITEMS')
+            ? environment.getBoundedInteger('IMPORT_MAX_ITEMS', 1, 10000)
+            : 1000,
+      },
       identity: {
         ...new IdentityConfiguration(environment).read(this.capabilities),
         email: this.capabilities[Capability.EMAIL],
       },
-      ...(this.capabilities[Capability.MEDIA]
-        ? new MediaConfiguration(environment).read()
-        : { mediaStorage: null, mediaProcessing: null }),
+      mediaAccessTtlSeconds: this.capabilities[Capability.MEDIA]
+        ? new MediaConfiguration(environment).readAccessTtl()
+        : null,
       ...(this.capabilities[Capability.IMPORTS]
         ? new GamesConfiguration(environment).read()
         : { playableContentImportMaxFileSizeBytes: 1024 }),

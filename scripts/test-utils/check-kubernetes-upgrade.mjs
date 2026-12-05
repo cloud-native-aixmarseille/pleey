@@ -44,7 +44,7 @@ apply({
     },
   },
 });
-for (const name of ["pleey-runtime", "pleey-postgresql-bootstrap", "candidate-pulls"]) {
+for (const name of ["pleey-runtime", "pleey-postgresql-bootstrap", "pleey-storage", "candidate-pulls"]) {
   try {
     const source = get(`secret/${name}`, "pleey");
     apply({ apiVersion: "v1", kind: "Secret", metadata: { name }, type: source.type, data: source.data });
@@ -83,7 +83,7 @@ secret("pleey-test-ca", { "ca.crt": get("secret/pleey-previous-postgresql-ca").d
 function fixture(name, environment, command, source = "fixture-seed") {
   const definition = get(`job/${source}`, "pleey");
   const pod = definition.spec.template;
-  const labels = { "app.kubernetes.io/instance": "pleey", "app.kubernetes.io/name": "backend-migrate" };
+  const labels = { "app.kubernetes.io/instance": "pleey", "app.kubernetes.io/name": "upgrade" };
   pod.metadata = { labels };
   pod.spec.containers[0].env = environment;
   pod.spec.containers[0].command = command;
@@ -119,13 +119,13 @@ fixture("previous-schema-and-data", databaseEnv("upgrade-source"), [
   const {join, dirname} = require('node:path');
   const load = createRequire('/workspace/application/backend/src/platform/database/package.json');
   const {Pool} = load('pg');
-  const {readPreviousMigrationCatalog} = load('@pleey/backend-database/migrations');
-  const root = dirname(load.resolve('@pleey/backend-database/package.json'));
+  const upgrade = createRequire('/workspace/application/upgrade/package.json');
+  const {readPreviousMigrationCatalog, previousMigrationDirectory} = upgrade('@pleey/upgrade/migrations');
   const pool = new Pool({connectionString:process.env.DATABASE_URL,max:1});
   (async () => {
     await pool.query('CREATE TABLE _prisma_migrations (migration_name TEXT, checksum TEXT, finished_at TIMESTAMPTZ, rolled_back_at TIMESTAMPTZ)');
     for (const migration of readPreviousMigrationCatalog()) {
-      await pool.query(readFileSync(join(root, 'previous-migrations', migration.name, 'migration.sql'), 'utf8'));
+      await pool.query(readFileSync(join(previousMigrationDirectory, migration.name, 'migration.sql'), 'utf8'));
       await pool.query('INSERT INTO _prisma_migrations VALUES ($1,$2,now(),NULL)', [migration.name,migration.checksum]);
     }
     await pool.query(${JSON.stringify(readFileSync(new URL("./previous-installation.sql", import.meta.url), "utf8"))});
@@ -152,10 +152,10 @@ writeFileSync(join(directory, "previous.dump"), backup, { mode: 0o600 });
 const values = JSON.parse(readFileSync(join(directory, "values.json"), "utf8"));
 values.postgresql = { enabled: true };
 values.valkey = { enabled: false };
-values.seaweedfs = { enabled: false };
+values.seaweedfs = { enabled: true };
 values["frontend-web"].enabled = false;
 for (const role of ["http", "realtime", "worker", "bundle"]) values.backend.roles[role].enabled = false;
-values.backend.roles.migrate.enabled = false;
+values.backend.roles.upgrade.enabled = false;
 values.routing = { enabled: false, media: { enabled: false } };
 values.backend.config.caBundleSecret = { name: "pleey-test-ca", key: "ca.crt" };
 const valuesFile = join(directory, "upgrade-values.json");
@@ -211,7 +211,9 @@ uri.pathname = "/pleey";
 runtime.DATABASE_URL = Buffer.from(uri.href).toString("base64");
 secret("pleey-runtime", runtime);
 secret("pleey-test-ca", { "ca.crt": get("secret/pleey-postgresql-ca").data["ca.crt"] });
-values.backend.roles.migrate.enabled = true;
+values.backend.roles.upgrade.enabled = true;
+values.backend.config.environment.PLEEY_CAPABILITY_MEDIA = "false";
+values.backend.config.environment.PLEEY_CAPABILITY_IMPORTS = "false";
 values.backend.config.secretRevision = "previous-chart-restored";
 upgrade();
 fixture(
@@ -243,6 +245,38 @@ const imported = JSON.parse(
   ),
 );
 assert.deepEqual(imported, { accounts: 2, sessions: 0, participants: 2, private: true });
+fixture(
+  "converted-media-readable",
+  [
+    ...databaseEnv("pleey-runtime"),
+    ...["FILE_STORAGE_S3_ACCESS_KEY_ID", "FILE_STORAGE_S3_SECRET_ACCESS_KEY"].map((name) => ({
+      name,
+      valueFrom: { secretKeyRef: { name: "pleey-runtime", key: name } },
+    })),
+  ],
+  [
+    "node",
+    "-e",
+    `
+const assert = require('node:assert/strict');
+const load = require('node:module').createRequire('/workspace/application/upgrade/package.json');
+const {createDatabase} = load('@pleey/backend-database/runtime');
+const {createFileStorage, FileStorageProvider} = load('@pleey/backend-file-storage/infrastructure');
+const {FileReference} = load('@pleey/backend-file-storage/contracts');
+const database = createDatabase({connectionString:process.env.DATABASE_URL,maxConnections:1,connectionTimeoutMs:2000,statementTimeoutMs:5000});
+(async () => {
+  const {rows:[asset]} = await database.$client.query("SELECT a.*, f.sha256 FROM questions q JOIN media_assets a ON a.id=q.media_asset_id JOIN staged_files f ON f.reference=a.object_key WHERE q.id='00000000-0000-4000-8000-000000000011'");
+  assert.equal(asset.mime_type, 'image/webp'); assert.equal(asset.width, 4); assert.equal(asset.height, 4);
+  const files = await createFileStorage({provider:FileStorageProvider.S3,timeoutMs:10000,endpoint:'http://pleey-seaweedfs-s3:8333',publicEndpoint:'http://pleey-seaweedfs-s3:8333',region:'us-east-1',bucket:'pleey-media',accessKeyId:process.env.FILE_STORAGE_S3_ACCESS_KEY_ID,secretAccessKey:process.env.FILE_STORAGE_S3_SECRET_ACCESS_KEY,virtualHostStyle:false});
+  const chunks = []; for await (const chunk of files.read(new FileReference(asset.object_key))) chunks.push(chunk);
+  const bytes = Buffer.concat(chunks);
+  assert.equal(bytes.length, asset.byte_size);
+  assert.equal(require('node:crypto').createHash('sha256').update(bytes).digest('hex'), asset.sha256);
+  assert.equal((await database.$client.query('SELECT count(*) FROM media')).rows[0].count, '0');
+})().finally(() => database.$client.end());
+`,
+  ],
+);
 assert.equal(get("cluster/pleey-previous-postgresql").metadata.uid, originalCluster.metadata.uid);
 console.log(
   "Previous chart ownership, logical restore and native schema import passed with retained users, parties, scores and provenance; old credentials and sessions are retired.",

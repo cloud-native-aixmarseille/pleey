@@ -142,6 +142,7 @@ export function PlayableContentManagementScreen(props: PlayableContentManagement
                         itemNumber={selectedItem ? selectedItem.position + 1 : null}
                         onSave={() => void viewModel.saveItem()}
                         setEditorState={viewModel.setEditorState}
+                        onMediaApplied={viewModel.applyMedia}
                         translationRoot={props.translationRoot}
                       />
                     </div>

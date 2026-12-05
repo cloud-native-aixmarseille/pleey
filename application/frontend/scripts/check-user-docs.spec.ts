@@ -69,7 +69,7 @@ describe("screenshot freshness guard", () => {
       "e2e/tests/usage/guides.spec.ts",
       "e2e/usage.config.ts",
       "e2e/playwright.config.ts",
-      "application/backend/src/runtimes/migrate/development/seed.ts",
+      "application/upgrade/development/seed.ts",
     ];
     for (const file of inputs) {
       fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });

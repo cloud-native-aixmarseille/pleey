@@ -1,5 +1,5 @@
-import { DatabasePartyStatus, parties } from '@pleey/backend-database/schema';
-import { PartyCommandKind, PartyRole } from '@pleey/domain/party';
+import { parties } from '@pleey/backend-database/schema';
+import { PartyCommandKind, PartyStatus } from '@pleey/domain/party';
 import { eq } from 'drizzle-orm';
 import type {
   PartyPasswordCommand,
@@ -8,12 +8,16 @@ import type {
   PartyPasswordResult,
 } from '../../application/host/ports/party-password-persistence.js';
 import { PartyCommandNotAvailableError } from '../../domain/errors/index.js';
+import { PartyCommandPolicy } from '../../domain/shared/services/party-command-policy.js';
 import { DrizzlePartyCommandBoundary } from './drizzle-party-command-boundary.js';
 
 const PASSWORD_RECEIPT_PREFIX = `${PartyCommandKind.PASSWORD}:`;
 
 export class DrizzlePartyPasswordPersistence implements PartyPasswordPersistence {
-  constructor(private readonly commands: DrizzlePartyCommandBoundary) {}
+  constructor(
+    private readonly commands: DrizzlePartyCommandBoundary,
+    private readonly policy: PartyCommandPolicy,
+  ) {}
   async replace(
     command: PartyPasswordCommand,
     verifier: string,
@@ -22,14 +26,15 @@ export class DrizzlePartyPasswordPersistence implements PartyPasswordPersistence
       command,
       `${PASSWORD_RECEIPT_PREFIX}${verifier}`,
       async (transaction, { party }) => {
-        if (party.status === DatabasePartyStatus.ENDED || command.actor.role !== PartyRole.HOST)
-          throw new PartyCommandNotAvailableError({ operation: 'drizzle-party-password-persistence' });
         const [protection] = await transaction
           .select({ private: parties.isPrivate })
           .from(parties)
           .where(eq(parties.id, party.id));
-        if (!protection.private)
-          throw new PartyCommandNotAvailableError({ operation: 'drizzle-party-password-persistence' });
+        this.policy.assertPasswordChange(
+          command.actor.role,
+          PartyStatus[party.status.toUpperCase() as keyof typeof PartyStatus],
+          protection.private,
+        );
         await transaction
           .update(parties)
           .set({ passwordHash: verifier, passwordResetRequired: false })

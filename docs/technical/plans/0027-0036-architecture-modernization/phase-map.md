@@ -1,6 +1,6 @@
 # Six production releases
 
-The owner approved these revised boundaries in [ADR 0040](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md) and completed all six detailed phase reviews on 2026-12-01. Each row is one complete implementation PR, merged only after its acceptance checks. Phase 01 merged in [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616) on 2026-12-03, including the structural revision from [ADR 0042](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md). Phase 02 is in [PR #623](https://github.com/cloud-native-aixmarseille/pleey/pull/623); Phases 03-06 have not started. Implementation and qualification evidence is tracked in the [plan index](index.md).
+The owner approved these revised boundaries in [ADR 0040](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md) and completed all six detailed phase reviews on 2026-12-01. Each row is one complete implementation PR, merged only after its acceptance checks. Phase 01 merged in [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616) on 2026-12-03, including the structural revision from [ADR 0042](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md). Phase 02 merged in [PR #623](https://github.com/cloud-native-aixmarseille/pleey/pull/623) on 2026-12-05. Phase 03 is implemented in [PR #633](https://github.com/cloud-native-aixmarseille/pleey/pull/633), with final artifact qualification tracked there; Phases 04-06 have not started. Implementation and qualification evidence is tracked in the [plan index](index.md).
 
 | Phase | Implementation plan                                                                | PR outcome                                                                  | Prerequisite                       |
 | ----- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------- |
@@ -14,6 +14,12 @@ The owner approved these revised boundaries in [ADR 0040](../../architecture/adr
 Read the [shared execution contract](index.md#implementation-review-and-execution) before any phase. Each plan is complete for its release and links to canonical ADR contracts instead of copying them.
 
 ## Ownership across releases
+
+[ADR 0044](../../architecture/adr/0044-isolate-release-migrations-from-serving-code.md),
+validated in P03-M on 2026-12-05, refines the Phase 02 migration ownership below.
+Phase 03 separates `@pleey/upgrade` and its dedicated image from the current
+database/client model. Later releases extend that one upgrade owner; they do not
+reintroduce historical converters or old-format readers in serving packages.
 
 | Foundation                                                                              | Established once                          | Later permitted extension                                                              |
 | --------------------------------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------- |

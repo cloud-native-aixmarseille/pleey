@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { DatabasePartySettingsMapper } from '@pleey/backend-database/mapping';
+import { randomInt } from 'node:crypto';
 import {
+  DatabaseMediaAssetStatus,
   DatabasePartyStatus,
   mediaAssets,
   parties,
@@ -12,7 +13,10 @@ import {
   roundExecutions,
   scores,
 } from '@pleey/backend-database/schema';
+import { QuizPlayableContentPolicy } from '@pleey/backend-games/domain';
 import { lockGameForAuthoring } from '@pleey/backend-games/infrastructure';
+import { DrizzlePlayableContentReader } from '@pleey/backend-games/persistence';
+import { DrizzleSessionAccess } from '@pleey/backend-identity/persistence';
 import {
   DEFAULT_PARTY_SETTINGS,
   PartyAnswerOutcome,
@@ -20,18 +24,22 @@ import {
   PartyRole,
   PartyRoundState,
   PartyRuntimePhase,
+  PartySettingsPolicy,
 } from '@pleey/domain/party';
 import { and, eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { describe, expect, it } from 'vitest';
 import type { PartyHostCommand } from '../../application/host/ports/party-host-persistence.js';
+import { PartyAnswerBatch } from '../../application/player/services/party-answer-batch.js';
 import { HostPartyCommandPolicy } from '../../domain/host/services/host-party-command-policy.js';
 import { HostPartyLifecyclePolicy } from '../../domain/host/services/host-party-lifecycle-policy.js';
 import { PartyAnswerPolicy } from '../../domain/player/services/party-answer-policy.js';
 import { PartyTimerEvent } from '../../domain/shared/entities/party-timer-event.js';
 import type { PlayedPartyContent } from '../../domain/shared/entities/played-party-content.js';
+import { PartyCommandPolicy } from '../../domain/shared/services/party-command-policy.js';
 import { PartyRecoveryPolicy } from '../../domain/shared/services/party-recovery-policy.js';
 import { PartyTimerPolicy } from '../../domain/shared/services/party-timer-policy.js';
+import { PlayedContentPolicy } from '../../domain/shared/services/played-content-policy.js';
 import { NativePartyFixture } from '../../test-utils/fixtures/integration/native-party.fixture.js';
 import { DrizzlePlayedContent } from '../content/drizzle-played-content.js';
 import { DrizzlePartyLockStore } from '../ownership/drizzle-party-lock-store.js';
@@ -61,7 +69,7 @@ describe('PostgreSQL authoritative party lifecycle', () => {
             objectKey: 'played-image',
             uri: '/media/played-image',
             mimeType: 'image/png',
-            status: 'ready',
+            status: DatabaseMediaAssetStatus.READY,
             byteSize: 1,
           })
           .returning();
@@ -97,10 +105,14 @@ describe('PostgreSQL authoritative party lifecycle', () => {
         if (!acquired.acquired) throw new Error('Expected owner');
         const authority = { partyId: party.id, workerInstanceId, leaseToken, generation: acquired.fencingToken };
         const hostCommands = new DrizzlePartyHostPersistence(
-          new DrizzlePartyCommandBoundary(fixture.database),
+          new DrizzlePartyCommandBoundary(fixture.database, new PartyCommandPolicy(), new DrizzleSessionAccess()),
           new HostPartyCommandPolicy(new HostPartyLifecyclePolicy()),
-          new DrizzlePlayedContent(lockGameForAuthoring),
-          new DatabasePartySettingsMapper(),
+          new DrizzlePlayedContent(
+            lockGameForAuthoring,
+            new PlayedContentPolicy(randomInt),
+            new DrizzlePlayableContentReader(new QuizPlayableContentPolicy()),
+          ),
+          new PartySettingsPolicy(),
         );
         const timers = new DrizzlePartyTimerPersistence(fixture.database, new PartyTimerPolicy());
         const recovery = new DrizzleRecoverParty(fixture.database, new PartyRecoveryPolicy());
@@ -159,7 +171,11 @@ describe('PostgreSQL authoritative party lifecycle', () => {
           .where(eq(roundExecutions.id, firstExecution));
         expect(await timers.advance(authority, firstExecution, PartyTimerEvent.OPEN)).toBe(true);
         expect(await timers.advance(authority, firstExecution, PartyTimerEvent.OPEN)).toBe(false);
-        const answers = new DrizzlePartyAnswerPersistence(fixture.database, new PartyAnswerPolicy());
+        const answers = new DrizzlePartyAnswerPersistence(
+          fixture.database,
+          new PartyAnswerBatch(new PartyAnswerPolicy(), new PartyCommandPolicy()),
+          new DrizzleSessionAccess(),
+        );
         const selected = played.stages[0].actions.find((action) => action.isCorrect);
         assert(selected);
         expect(

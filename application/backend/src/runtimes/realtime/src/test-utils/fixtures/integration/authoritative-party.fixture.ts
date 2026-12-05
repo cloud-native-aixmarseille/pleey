@@ -1,14 +1,18 @@
+import { randomInt } from 'node:crypto';
 import { Server } from '@colyseus/core';
 import { type Room as BrowserRoom, Client } from '@colyseus/sdk';
 import { Locks, LocksEvents, LocksStorage } from '@nestjs/locks';
-import { DatabasePartySettingsMapper } from '@pleey/backend-database/mapping';
 import { parties } from '@pleey/backend-database/schema';
+import { QuizPlayableContentPolicy } from '@pleey/backend-games/domain';
 import { lockGameForAuthoring } from '@pleey/backend-games/infrastructure';
-import { IdentityTransferPolicy } from '@pleey/backend-identity/domain';
-import { identityTransferView, NativePasswordService } from '@pleey/backend-identity/infrastructure';
+import { DrizzlePlayableContentReader } from '@pleey/backend-games/persistence';
+import { IdentityParticipationPolicy, IdentityTransferPolicy } from '@pleey/backend-identity/domain';
+import { NativePasswordService } from '@pleey/backend-identity/infrastructure';
+import { DrizzleSessionAccess, IdentityParticipationTransaction } from '@pleey/backend-identity/persistence';
 import type { MediaAccessIssuer } from '@pleey/backend-media/contracts';
 import {
   AttachPartyConnectionUseCase,
+  PartyAnswerBatch,
   RefreshPartyProjectionUseCase,
   ReplacePartyPasswordUseCase,
 } from '@pleey/backend-parties/application';
@@ -17,9 +21,14 @@ import {
   HostPartyLifecyclePolicy,
   PartyAdmissionPolicy,
   PartyAnswerPolicy,
+  PartyCommandPolicy,
+  PartyIdentityMutationPolicy,
+  PartyParticipationPolicy,
+  PartyProjectionPolicy,
   PartyRecoveryPolicy,
   PartyTimerPolicy,
   PartyVisibilityPolicy,
+  PlayedContentPolicy,
 } from '@pleey/backend-parties/domain';
 import {
   DrizzlePartyAdmission,
@@ -44,6 +53,7 @@ import {
   PARTY_PROTOCOL_VERSION,
   PartyConnectionIntent,
   type PartySettings,
+  PartySettingsPolicy,
 } from '@pleey/domain/party';
 import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
@@ -93,9 +103,13 @@ export class AuthoritativePartyFixture {
     const database = this.database.database;
     const workerId = uuidv7();
     this.storage.registerSource(new DrizzlePartyLockStore(database, workerId));
-    const settings = new DatabasePartySettingsMapper();
+    const settings = new PartySettingsPolicy();
     const lifecycle = new HostPartyLifecyclePolicy();
-    const reader = new DrizzlePartyProjectionReader(database, settings);
+    const reader = new DrizzlePartyProjectionReader(
+      database,
+      settings,
+      new DrizzlePlayableContentReader(new QuizPlayableContentPolicy()),
+    );
     const timerPolicy = new PartyTimerPolicy();
     const timers = new DrizzlePartyTimerPersistence(database, timerPolicy);
     const sessions = new RealtimeSessionAuthentication(
@@ -117,28 +131,48 @@ export class AuthoritativePartyFixture {
       ownership: new NestPartyOwnership(this.locks, workerId, 10_000),
       lanes: new QueuedPartyCommandLaneFactory(1024),
       attachment: new AttachPartyConnectionUseCase(
-        new DrizzlePartyAdmission(database, new PartyAdmissionPolicy(), settings),
+        new DrizzlePartyAdmission(database, new PartyAdmissionPolicy(), settings, new DrizzleSessionAccess()),
         new NativePasswordService(),
       ),
       passwords: new ReplacePartyPasswordUseCase(
         new NativePasswordService(),
-        new DrizzlePartyPasswordPersistence(new DrizzlePartyCommandBoundary(database)),
+        new DrizzlePartyPasswordPersistence(
+          new DrizzlePartyCommandBoundary(database, new PartyCommandPolicy(), new DrizzleSessionAccess()),
+          new PartyCommandPolicy(),
+        ),
       ),
-      answers: new DrizzlePartyAnswerPersistence(database, new PartyAnswerPolicy()),
+      answers: new DrizzlePartyAnswerPersistence(
+        database,
+        new PartyAnswerBatch(new PartyAnswerPolicy(), new PartyCommandPolicy()),
+        new DrizzleSessionAccess(),
+      ),
       host: new DrizzlePartyHostPersistence(
-        new DrizzlePartyCommandBoundary(database),
+        new DrizzlePartyCommandBoundary(database, new PartyCommandPolicy(), new DrizzleSessionAccess()),
         new HostPartyCommandPolicy(lifecycle),
-        new DrizzlePlayedContent(lockGameForAuthoring),
+        new DrizzlePlayedContent(
+          lockGameForAuthoring,
+          new PlayedContentPolicy(randomInt),
+          new DrizzlePlayableContentReader(new QuizPlayableContentPolicy()),
+        ),
         settings,
       ),
-      participation: new DrizzlePartyParticipationPersistence(new DrizzlePartyCommandBoundary(database)),
+      participation: new DrizzlePartyParticipationPersistence(
+        new DrizzlePartyCommandBoundary(database, new PartyCommandPolicy(), new DrizzleSessionAccess()),
+        new PartyParticipationPolicy(),
+      ),
       timers,
-      identities: new DrizzlePartyIdentityMutations(database, new IdentityTransferPolicy(), identityTransferView),
+      identities: new DrizzlePartyIdentityMutations(
+        database,
+        new PartyIdentityMutationPolicy(),
+        new IdentityParticipationTransaction(new IdentityParticipationPolicy(new IdentityTransferPolicy())),
+      ),
       recovery: new DrizzleRecoverParty(database, new PartyRecoveryPolicy()),
       reader,
       refresh: new RefreshPartyProjectionUseCase(reader, timers, timerPolicy),
-      publication: new NativePartyPublication(new DrizzlePartyPublication(database)),
-      projector: new PartyStateProjector(lifecycle, new PartyVisibilityPolicy()),
+      publication: new NativePartyPublication(
+        new DrizzlePartyPublication(database, new PartyCommandPolicy(), new DrizzleSessionAccess()),
+      ),
+      projector: new PartyStateProjector(new PartyProjectionPolicy(lifecycle, new PartyVisibilityPolicy())),
       reportFailure: () => {
         this.failures++;
       },

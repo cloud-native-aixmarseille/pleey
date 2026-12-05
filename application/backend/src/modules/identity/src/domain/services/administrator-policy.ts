@@ -1,3 +1,5 @@
+import { AccountRole } from '../enums/account-role.js';
+
 interface AdministratorState {
   readonly role: string;
   readonly banned: boolean;
@@ -8,7 +10,12 @@ interface AdministratorState {
 /** Installation administration is independent of organization ownership and party hosting. */
 export class AdministratorPolicy {
   isEnabled(state: AdministratorState): boolean {
-    return state.role.split(',').includes('admin') && !state.banned && !state.isAnonymous && state.deletedAt === null;
+    return (
+      state.role.split(',').includes(AccountRole.ADMINISTRATOR) &&
+      !state.banned &&
+      !state.isAnonymous &&
+      state.deletedAt === null
+    );
   }
 
   mayChange(current: AdministratorState, replacement: AdministratorState, enabledCount: number): boolean {

@@ -1,17 +1,14 @@
-import { PLAYABLE_CONTENT_LIMITS } from '@pleey/domain/game';
-import { injectable } from 'inversify';
+import { PLAYABLE_CONTENT_LIMITS, PlayableContentValuePolicy } from '@pleey/domain/game';
+import { inject, injectable } from 'inversify';
 import { type PlayableItemEditorState, type PlayableItemKindConfig } from './playable-content-management-types.js';
 import { resolvePlayableItemKindOption } from './playable-item-kind-option.js';
-import { playableMediaUploadPolicy } from './playable-media-upload-policy';
 
 export type PlayableManagementValidationIssueCode =
   | 'missingText'
   | 'missingOutcome'
   | 'missingCorrectOption'
   | 'invalidTimeLimit'
-  | 'invalidPoints'
-  | 'unsupportedMediaType'
-  | 'mediaTooLarge';
+  | 'invalidPoints';
 
 export interface PlayableManagementValidationIssue {
   readonly code: PlayableManagementValidationIssueCode;
@@ -19,6 +16,7 @@ export interface PlayableManagementValidationIssue {
 
 @injectable()
 export class PlayableItemEditorValidator {
+  constructor(@inject(PlayableContentValuePolicy) private readonly values: PlayableContentValuePolicy) {}
   validate(
     editorState: PlayableItemEditorState,
     itemKindConfig?: PlayableItemKindConfig,
@@ -50,22 +48,15 @@ export class PlayableItemEditorValidator {
       issues.push({ code: 'missingCorrectOption' });
     }
 
-    if (Number.parseInt(editorState.timeLimit, 10) < PLAYABLE_CONTENT_LIMITS.minTimeLimitSeconds) {
+    if (
+      editorState.timeLimit !== null &&
+      (!/^\d+$/u.test(editorState.timeLimit) || !this.values.isValidTimeLimit(Number(editorState.timeLimit)))
+    ) {
       issues.push({ code: 'invalidTimeLimit' });
     }
 
-    if (Number.parseInt(editorState.points, 10) < PLAYABLE_CONTENT_LIMITS.minPoints) {
+    if (!/^\d+$/u.test(editorState.points) || !this.values.isValidPoints(Number(editorState.points))) {
       issues.push({ code: 'invalidPoints' });
-    }
-
-    if (editorState.mediaFile) {
-      if (!playableMediaUploadPolicy.acceptedMimeTypes.some((mimeType) => mimeType === editorState.mediaFile?.type)) {
-        issues.push({ code: 'unsupportedMediaType' });
-      }
-
-      if (editorState.mediaFile.size > playableMediaUploadPolicy.maxBytes) {
-        issues.push({ code: 'mediaTooLarge' });
-      }
     }
 
     return issues;

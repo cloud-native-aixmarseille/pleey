@@ -36,7 +36,7 @@ const PROJECT_OVERRIDES = {
         return false;
       }
 
-      if (targetRelativePath.includes("/entities/")) {
+      if (targetRelativePath.includes("/entities/") || targetRelativePath.includes("/value-objects/")) {
         return false;
       }
 

@@ -138,7 +138,7 @@ export class DashboardWorkspaceFacade implements DashboardWorkspaceGateway {
 
     this.workspaceSelection.setOrganizationId(nextOrganizationId);
 
-    if (nextOrganizationId === null) {
+    if (nextOrganizationId === null || nextOrganizationId !== restoredSelection.organizationId) {
       this.workspaceSelection.setProjectId(null);
     }
 

@@ -21,6 +21,8 @@ import {
   type GuestUsernameGeneratorPort,
   GuestUsernameGeneratorPortToken,
 } from '../../../../domains/game/party/player/ports/guest-username-generator.port';
+import { PartyCommandReconciliationPolicy } from '../../../../domains/game/party/services/party-command-reconciliation-policy';
+import { PartyConnectionPolicy } from '../../../../domains/game/party/services/party-connection-policy';
 import {
   type PrivatePartyPasswordGeneratorPort,
   PrivatePartyPasswordGeneratorPortToken,
@@ -42,6 +44,12 @@ import { PredictionPartyGameTypeRuntimeView } from './services/prediction-party-
 import { QuizPartyGameTypeRuntimeView } from './services/quiz-party-game-type-runtime-view';
 
 export const partyContainerModule = new ContainerModule(({ bind }) => {
+  bind(PartyCommandReconciliationPolicy)
+    .toDynamicValue(() => new PartyCommandReconciliationPolicy())
+    .inSingletonScope();
+  bind(PartyConnectionPolicy)
+    .toDynamicValue(() => new PartyConnectionPolicy())
+    .inSingletonScope();
   bind(ColyseusPartyClient).toSelf().inSingletonScope();
   bind(ColyseusPartyProjection).toSelf().inSingletonScope();
   bind(AppPartyProviderFactory).toSelf().inSingletonScope();

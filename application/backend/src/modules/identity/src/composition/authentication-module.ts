@@ -9,12 +9,18 @@ import {
   type ParticipationIdentityTransfer,
   ParticipationIdentityTransferProvider,
 } from '../application/linking/ports/identity-transfer.js';
+import { CompleteAuthenticationTransferUseCase } from '../application/linking/use-cases/complete-authentication-transfer-use-case.js';
 import { ProcessIdentityTransferUseCase } from '../application/linking/use-cases/process-identity-transfer-use-case.js';
 import {
   type DefaultWorkspaceProvisioning,
   DefaultWorkspaceProvisioningProvider,
 } from '../application/session/ports/default-workspace-provisioning.js';
+import { InitializeAuthenticatedSessionUseCase } from '../application/session/use-cases/initialize-authenticated-session-use-case.js';
+import { PrepareAuthenticationUseCase } from '../application/session/use-cases/prepare-authentication-use-case.js';
+import { AccountRecoveryPolicy } from '../domain/services/account-recovery-policy.js';
 import { AdministratorPolicy } from '../domain/services/administrator-policy.js';
+import { AuthenticationEntryPolicy } from '../domain/services/authentication-entry-policy.js';
+import { AuthenticationMutationPolicy } from '../domain/services/authentication-mutation-policy.js';
 import { IdentityTransferPolicy } from '../domain/services/identity-transfer-policy.js';
 import { PasswordService } from '../domain/services/password-service.js';
 import {
@@ -92,15 +98,19 @@ export class AuthenticationModule {
             passwords: NativePasswordService,
           ) => {
             const logger = new Logger('NativeAuthentication');
-            const reset = configuration.email ? new DrizzlePasswordResetDelivery(database, jobs) : null;
+            const administrators = new AdministratorPolicy();
+            const reset = configuration.email
+              ? new DrizzlePasswordResetDelivery(database, jobs, new AccountRecoveryPolicy())
+              : null;
             return createAuthentication(configuration.authentication, {
               database,
-              administrators: new AdministratorPolicy(),
+              administrators,
+              mutations: new AuthenticationMutationPolicy(administrators),
               requestLimits: new AuthenticationRequestLimits(database, configuration.authentication.secret),
-              workspaces,
+              initializeSession: new InitializeAuthenticatedSessionUseCase(workspaces),
               transfers,
-              processTransfer,
-              captcha,
+              prepare: new PrepareAuthenticationUseCase(new AuthenticationEntryPolicy(), transfers, captcha),
+              completeTransfer: new CompleteAuthenticationTransferUseCase(transfers, processTransfer),
               passwords,
               resetDelivery: reset ? (userId, token, locale) => reset.accept(userId, token, locale) : null,
               reportFailure: () => logger.error('AUTHENTICATION_OPERATION_FAILED'),

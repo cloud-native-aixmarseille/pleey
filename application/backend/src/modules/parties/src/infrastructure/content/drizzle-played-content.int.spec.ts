@@ -1,8 +1,12 @@
+import { randomInt } from 'node:crypto';
 import { games, predictionOptions, predictionPrompts, predictions } from '@pleey/backend-database/schema';
+import { QuizPlayableContentPolicy } from '@pleey/backend-games/domain';
 import { lockGameForAuthoring } from '@pleey/backend-games/infrastructure';
+import { DrizzlePlayableContentReader } from '@pleey/backend-games/persistence';
 import { DEFAULT_PARTY_SETTINGS } from '@pleey/domain/party';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import { PlayedContentPolicy } from '../../domain/shared/services/played-content-policy.js';
 import { NativePartyFixture } from '../../test-utils/fixtures/integration/native-party.fixture.js';
 import { DrizzlePlayedContent } from './drizzle-played-content.js';
 
@@ -35,7 +39,11 @@ describe('DrizzlePlayedContent', () => {
             { promptId: prompts[0].id, text: 'Second choice', position: 0, isCorrect: true },
           ])
           .returning();
-        const content = new DrizzlePlayedContent(lockGameForAuthoring);
+        const content = new DrizzlePlayedContent(
+          lockGameForAuthoring,
+          new PlayedContentPolicy(randomInt),
+          new DrizzlePlayableContentReader(new QuizPlayableContentPolicy()),
+        );
         // Act
         const played = await fixture.database.transaction(async (transaction) => {
           await content.lockForStart(transaction, party.id, host.user.id);

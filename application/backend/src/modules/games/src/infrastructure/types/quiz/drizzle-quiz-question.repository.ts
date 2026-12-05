@@ -45,7 +45,6 @@ export class DrizzleQuizQuestionRepository implements QuizQuestionRepository {
       await this.lockParent(transaction, parentId);
       const current = await this.orderedStages(transaction, parentId);
       const target = Math.max(0, Math.min(data.position ?? current.length, current.length));
-      if (data.media) await this.mediaLifecycle.attach(transaction, data.media);
       const [stage] = await transaction
         .insert(questions)
         .values({
@@ -55,7 +54,6 @@ export class DrizzleQuizQuestionRepository implements QuizQuestionRepository {
           type: data.type,
           timeLimit: data.timeLimit,
           points: data.points,
-          mediaAssetId: data.media?.id,
         })
         .returning();
       await this.replaceOptions(transaction, stage.id, data);
@@ -118,10 +116,6 @@ export class DrizzleQuizQuestionRepository implements QuizQuestionRepository {
       const previousPosition = order.indexOf(id);
       order.splice(previousPosition, 1);
       order.splice(Math.max(0, Math.min(data.position ?? previousPosition, order.length)), 0, id);
-      if (data.media !== undefined && data.media?.id !== current.mediaAssetId) {
-        if (data.media) await this.mediaLifecycle.attach(transaction, data.media);
-        if (current.mediaAssetId) await this.mediaLifecycle.retire(transaction, current.mediaAssetId);
-      }
       await transaction
         .update(questions)
         .set({
@@ -129,9 +123,10 @@ export class DrizzleQuizQuestionRepository implements QuizQuestionRepository {
           type: data.type,
           timeLimit: data.timeLimit,
           points: data.points,
-          mediaAssetId: data.media === undefined ? undefined : (data.media?.id ?? null),
+          ...(data.clearMedia ? { mediaAssetId: null, mediaProcessingSubmissionId: null } : {}),
         })
         .where(eq(questions.id, id));
+      if (data.clearMedia && current.mediaAssetId) await this.mediaLifecycle.retire(transaction, current.mediaAssetId);
       await this.replaceOptions(transaction, id, data);
       await persistStageOrder(transaction, questions, order);
       const [record] = await this.readStages(transaction, eq(questions.id, id), 1);

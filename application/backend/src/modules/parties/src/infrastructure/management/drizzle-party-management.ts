@@ -1,5 +1,4 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { DatabasePartySettingsMapper } from '@pleey/backend-database/mapping';
 import { type Database, InjectDrizzle } from '@pleey/backend-database/runtime';
 import {
   DatabasePartyStatus,
@@ -11,13 +10,16 @@ import {
   users,
 } from '@pleey/backend-database/schema';
 import { GameIdentifier } from '@pleey/backend-games/api';
+import { DrizzlePlayableContentReader } from '@pleey/backend-games/persistence';
 import { UserIdentifier } from '@pleey/backend-identity/api';
+import { DrizzleSessionAccess } from '@pleey/backend-identity/persistence';
 import { jobTransaction, PgBoss } from '@pleey/backend-jobs/runtime';
 import { OperationalError } from '@pleey/backend-primitives/errors';
 import { ThemeIdentifier } from '@pleey/backend-themes/api';
 import { OrganizationIdentifier, ProjectIdentifier } from '@pleey/backend-workspaces/api';
 import type { GameId } from '@pleey/domain/game';
 import type { UserId } from '@pleey/domain/identity';
+import { PartySettingsPolicy } from '@pleey/domain/party';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import {
   type CreatePartyCommand,
@@ -27,15 +29,12 @@ import {
 } from '../../application/shared/ports/party-management.port.js';
 import { PartyRuntimeOperationKind } from '../../application/shared/ports/party-runtime-operations.js';
 import { PartyIdentifier } from '../../application/shared/services/identifiers/party-identifier.js';
-import { GameNotFoundError } from '../../domain/errors/index.js';
 import { PartyCommandNotAvailableError } from '../../domain/errors/party-command-not-available.error.js';
 import { PinAlreadyInUseError } from '../../domain/errors/pin-already-in-use.error.js';
 import { GamePermissionPolicy } from '../../domain/management/services/game-permission-policy.js';
-import { currentPartyIdentity } from '../commands/current-party-identity.js';
 import { type AuthoredGameLock, AuthoredGameLockProvider } from '../content/authored-game-lock.js';
 import { PARTY_RUNTIME_QUEUE } from '../runtime/party-runtime-queue.js';
 import { DrizzlePartyHistory } from './drizzle-party-history.js';
-import { partyStageCount } from './party-stage-count.js';
 import { PartySummaryMapper } from './party-summary-mapper.js';
 
 const activeStatuses = [DatabasePartyStatus.WAITING, DatabasePartyStatus.ACTIVE, DatabasePartyStatus.PAUSED];
@@ -48,9 +47,11 @@ export class DrizzlePartyManagement extends PartyManagementPort {
     private readonly partyIdentifier: PartyIdentifier,
     @Inject(PgBoss) private readonly jobs: PgBoss,
     private readonly history: DrizzlePartyHistory,
-    private readonly settings: DatabasePartySettingsMapper,
+    private readonly settings: PartySettingsPolicy,
     private readonly policy: GamePermissionPolicy,
     @Inject(AuthoredGameLockProvider) private readonly lockAuthoredGame: AuthoredGameLock,
+    private readonly sessionAccess: DrizzleSessionAccess,
+    private readonly authored: DrizzlePlayableContentReader,
   ) {
     super();
   }
@@ -72,8 +73,8 @@ export class DrizzlePartyManagement extends PartyManagementPort {
       organizationId: new OrganizationIdentifier().parse(scope.organization.id),
       projectDefaultThemeId: themes.parse(scope.project.defaultThemeId),
       organizationDefaultThemeId: themes.parse(scope.organization.defaultThemeId),
-      projectDefaultSettings: this.settings.toOptionalPartySettings(scope.project.defaultPartySettings),
-      organizationDefaultSettings: this.settings.toOptionalPartySettings(scope.organization.defaultPartySettings),
+      projectDefaultSettings: this.settings.normalizeOptional(scope.project.defaultPartySettings),
+      organizationDefaultSettings: this.settings.normalizeOptional(scope.organization.defaultPartySettings),
     };
   }
 
@@ -106,11 +107,10 @@ export class DrizzlePartyManagement extends PartyManagementPort {
       return await this.database.transaction(async (transaction) => {
         // Same user -> authoring lock order as first start. This also serializes host claims.
         await transaction.select({ id: users.id }).from(users).where(eq(users.id, command.hostUserId)).for('update');
-        const host = await currentPartyIdentity(transaction, {
-          userId: command.hostUserId,
-          sessionId: command.sessionId,
-        });
-        if (host.isAnonymous) throw new PartyCommandNotAvailableError({ reason: 'registeredHostRequired' });
+        const access = await this.sessionAccess.read(transaction, [command.sessionId]);
+        const host = access.current({ userId: command.hostUserId, sessionId: command.sessionId });
+        if (!host) throw new PartyCommandNotAvailableError({ reason: 'sessionRevoked' });
+        this.policy.assertHost(host.isAnonymous);
         const game = await this.lockAuthoredGame(transaction, command.gameId);
         const [project] = await transaction
           .select({ organizationId: projects.organizationId })
@@ -127,7 +127,7 @@ export class DrizzlePartyManagement extends PartyManagementPort {
             ),
           )
           .for('share');
-        if (!member) throw new GameNotFoundError({ gameId: game.id });
+        this.policy.assertMembership(game.id, Boolean(member));
         const [gameConflict] = await transaction
           .select({ partyId: parties.id, hostUserId: parties.hostId })
           .from(parties)
@@ -142,8 +142,11 @@ export class DrizzlePartyManagement extends PartyManagementPort {
           hostUserId: host.id,
           gameConflict: gameConflict ?? null,
           hostConflicts,
-          stageCount: await partyStageCount(transaction, game.id),
+          stageCount: await this.authored.count(transaction, game.id),
         });
+        const finalAccess = await this.sessionAccess.read(transaction, [command.sessionId]);
+        if (!finalAccess.current({ userId: command.hostUserId, sessionId: command.sessionId }))
+          throw new PartyCommandNotAvailableError({ reason: 'sessionRevoked' });
         const [party] = await transaction
           .insert(parties)
           .values({
@@ -152,7 +155,7 @@ export class DrizzlePartyManagement extends PartyManagementPort {
             pin: command.pin,
             passwordHash: command.privatePartyPasswordHash,
             isPrivate: Boolean(command.privatePartyPasswordHash),
-            settings: this.settings.toPersistedPartySettings(command.settings),
+            settings: this.settings.copy(command.settings),
             themeDocument: command.themeDocument,
           })
           .returning();

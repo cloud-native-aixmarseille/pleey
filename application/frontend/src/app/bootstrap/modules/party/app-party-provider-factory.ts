@@ -13,6 +13,8 @@ import {
   type PartyManagementPort,
   PartyManagementPortToken,
 } from '../../../../domains/game/party/host/ports/party-management.port';
+import { PartyCommandReconciliationPolicy } from '../../../../domains/game/party/services/party-command-reconciliation-policy';
+import { PartyConnectionPolicy } from '../../../../domains/game/party/services/party-connection-policy';
 import {
   type PrivatePartyPasswordGeneratorPort,
   PrivatePartyPasswordGeneratorPortToken,
@@ -40,11 +42,15 @@ function AppPartyProvider({
   dependencies,
   client,
   projection,
+  connectionPolicy,
+  commandPolicy,
   runtimeRegistry,
 }: PropsWithChildren<{
   readonly dependencies: PartyDependencies;
   readonly client: ColyseusPartyClient;
   readonly projection: ColyseusPartyProjection;
+  readonly connectionPolicy: PartyConnectionPolicy;
+  readonly commandPolicy: PartyCommandReconciliationPolicy;
   readonly runtimeRegistry: AppPartyGameTypeRuntimeRegistry;
 }>) {
   const { identity, sessionStatus, checkSession } = useAuth();
@@ -52,6 +58,8 @@ function AppPartyProvider({
   const journey = useColyseusParty({
     client,
     projection,
+    connectionPolicy,
+    commandPolicy,
     identitySessionId: identity?.sessionId ?? null,
     identityAvailable: sessionStatus === IdentitySessionStatus.AVAILABLE,
     identityChecked:
@@ -117,6 +125,8 @@ export class AppPartyProviderFactory extends BaseAppProviderFactory {
     @inject(AppPartyGameTypeRuntimeRegistry) private readonly runtimeRegistry: AppPartyGameTypeRuntimeRegistry,
     @inject(ColyseusPartyClient) private readonly client: ColyseusPartyClient,
     @inject(ColyseusPartyProjection) private readonly projection: ColyseusPartyProjection,
+    @inject(PartyConnectionPolicy) private readonly connectionPolicy: PartyConnectionPolicy,
+    @inject(PartyCommandReconciliationPolicy) private readonly commandPolicy: PartyCommandReconciliationPolicy,
   ) {
     super();
   }
@@ -134,7 +144,14 @@ export class AppPartyProviderFactory extends BaseAppProviderFactory {
     };
     return createElement(
       AppPartyProvider,
-      { dependencies, client: this.client, projection: this.projection, runtimeRegistry: this.runtimeRegistry },
+      {
+        dependencies,
+        client: this.client,
+        projection: this.projection,
+        runtimeRegistry: this.runtimeRegistry,
+        connectionPolicy: this.connectionPolicy,
+        commandPolicy: this.commandPolicy,
+      },
       children,
     );
   }

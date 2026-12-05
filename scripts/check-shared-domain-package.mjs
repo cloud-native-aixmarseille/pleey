@@ -17,6 +17,7 @@ const EXPECTED_EXPORT_ENTRIES = [
   "./pagination",
   "./party",
   "./permissions",
+  "./processing",
   "./project",
   "./theme",
 ].sort();

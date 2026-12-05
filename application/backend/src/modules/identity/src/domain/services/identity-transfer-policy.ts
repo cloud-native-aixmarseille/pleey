@@ -1,19 +1,90 @@
 import { IdentityTransferChoice, IdentityTransferConflictKind, IdentityTransferState } from '@pleey/domain/identity';
+import { IdentityTransferErrorCode } from '../enums/identity-transfer-error-code.js';
+import { IdentityTransferError } from '../errors/identity-transfer.error.js';
 import {
+  type IdentityAuthority,
   IdentityTransferActionKind,
   type IdentityTransferView,
   type TransferConflict,
   type TransferConsent,
   type TransferParticipation,
+  type VerifiedIdentityTransfer,
 } from '../types/identity-transfer.js';
 
 export class IdentityTransferPolicy {
+  static readonly preparationLifetimeMs = 3_600_000;
+  static readonly verifiedLifetimeMs = 86_400_000;
+  static readonly terminalRetentionMs = 30 * 86_400_000;
+  static readonly applyingStates = [IdentityTransferState.VERIFIED, IdentityTransferState.APPLYING];
   static readonly protectedStates = [
     IdentityTransferState.PREPARED,
     IdentityTransferState.VERIFIED,
     IdentityTransferState.APPLYING,
     IdentityTransferState.NEEDS_DECISION,
   ];
+
+  prepare(
+    authority: IdentityAuthority,
+    source: { readonly isAnonymous: boolean } | undefined,
+    existing: { readonly sourceUserId: string | null; readonly sourceSessionId: string } | undefined,
+    alreadyActive: boolean,
+  ): void {
+    if (!source?.isAnonymous) throw new IdentityTransferError(IdentityTransferErrorCode.GUEST_SOURCE_REQUIRED);
+    if (existing) {
+      if (existing.sourceUserId !== authority.userId || existing.sourceSessionId !== authority.sessionId)
+        throw new IdentityTransferError(IdentityTransferErrorCode.CONFLICT);
+      return;
+    }
+    if (alreadyActive) throw new IdentityTransferError(IdentityTransferErrorCode.ALREADY_ACTIVE);
+  }
+
+  verify(
+    proof: VerifiedIdentityTransfer,
+    intent:
+      | {
+          readonly sourceUserId: string | null;
+          readonly sourceSessionId: string;
+          readonly targetUserId: string | null;
+          readonly state: IdentityTransferState;
+        }
+      | undefined,
+    target: { readonly anonymous: boolean } | undefined,
+  ): boolean {
+    if (
+      !intent ||
+      intent.sourceUserId !== proof.source.userId ||
+      intent.sourceSessionId !== proof.source.sessionId ||
+      (intent.targetUserId !== null && intent.targetUserId !== proof.target.userId)
+    )
+      throw new IdentityTransferError(IdentityTransferErrorCode.CONFLICT);
+    if (!target || target.anonymous || proof.source.userId === proof.target.userId)
+      throw new IdentityTransferError(IdentityTransferErrorCode.REGISTERED_TARGET_REQUIRED);
+    if (intent.state === IdentityTransferState.PREPARED) return true;
+    if (
+      [
+        ...IdentityTransferPolicy.applyingStates,
+        IdentityTransferState.NEEDS_DECISION,
+        IdentityTransferState.COMPLETED,
+      ].includes(intent.state)
+    )
+      return false;
+    throw new IdentityTransferError(IdentityTransferErrorCode.EXPIRED);
+  }
+
+  assertIdentities(
+    source: { readonly isAnonymous: boolean } | undefined,
+    target: { readonly isAnonymous: boolean; readonly banned: boolean; readonly deletedAt: Date | null } | undefined,
+    retiring: boolean,
+  ): void {
+    if (!source?.isAnonymous || !target || target.isAnonymous || target.banned || target.deletedAt)
+      throw new IdentityTransferError(IdentityTransferErrorCode.AUTHORITY_LOST);
+    if (retiring) throw new IdentityTransferError(IdentityTransferErrorCode.IDENTITY_RETIRED);
+  }
+
+  assertReader(userId: string, sourceId: string | null, targetId: string | null): void {
+    if (userId !== sourceId && userId !== targetId)
+      throw new IdentityTransferError(IdentityTransferErrorCode.UNAUTHORIZED);
+  }
 
   decide(view: IdentityTransferView, generation: number, choice: IdentityTransferChoice) {
     if (view.generation !== generation || !IdentityTransferPolicy.protectedStates.includes(view.state)) return null;
@@ -38,16 +109,27 @@ export class IdentityTransferPolicy {
   }
 
   next(view: IdentityTransferView, source: TransferParticipation | null, targets: readonly TransferParticipation[]) {
-    if (!source) return { state: IdentityTransferState.COMPLETED, consent: view.consent, action: null };
+    if (!source)
+      return {
+        state: IdentityTransferState.COMPLETED,
+        consent: view.consent,
+        action: null,
+        terminal: true,
+        generation: view.generation,
+      };
     const conflict = this.conflict(source, targets);
     if (conflict && !this.permits(view.consent, conflict))
       return {
         state: IdentityTransferState.NEEDS_DECISION,
+        terminal: false,
+        generation: view.generation + 1,
         consent: { conflict, choice: null },
         action: null,
       };
     return {
       state: IdentityTransferState.APPLYING,
+      terminal: false,
+      generation: view.generation,
       consent: view.consent,
       action: { kind: this.actionKind(conflict), source: this.snapshot(source), target: conflict?.target ?? null },
     };

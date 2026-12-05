@@ -6,6 +6,7 @@ import {
   roundExecutions,
   scores,
 } from '@pleey/backend-database/schema';
+import { DrizzleSessionAccess } from '@pleey/backend-identity/persistence';
 import {
   DEFAULT_PARTY_SETTINGS,
   type PartyActionId,
@@ -20,7 +21,9 @@ import { eq, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { describe, expect, it } from 'vitest';
 import type { SubmitPartyAnswer } from '../../application/player/ports/party-answer-persistence.js';
+import { PartyAnswerBatch } from '../../application/player/services/party-answer-batch.js';
 import { PartyAnswerPolicy } from '../../domain/player/services/party-answer-policy.js';
+import { PartyCommandPolicy } from '../../domain/shared/services/party-command-policy.js';
 import type { PartyStageCatalogEntry } from '../../domain/types/shared/entities/party-stage-catalog-entry.js';
 import { NativePartyFixture } from '../../test-utils/fixtures/integration/native-party.fixture.js';
 import { DrizzlePartyLockStore } from '../ownership/drizzle-party-lock-store.js';
@@ -95,7 +98,11 @@ describe('DrizzlePartyAnswerPersistence', () => {
       try {
         await fixture.open(serverUrl);
         const { input, identity, alternativeId, stage } = await openRound(fixture);
-        const persistence = new DrizzlePartyAnswerPersistence(fixture.database, new PartyAnswerPolicy());
+        const persistence = new DrizzlePartyAnswerPersistence(
+          fixture.database,
+          new PartyAnswerBatch(new PartyAnswerPolicy(), new PartyCommandPolicy()),
+          new DrizzleSessionAccess(),
+        );
         const submit = async (request: SubmitPartyAnswer) => {
           const [result] = await persistence.acceptBatch([request], stage);
           if (result.status === 'rejected') throw result.reason;
@@ -148,7 +155,11 @@ describe('DrizzlePartyAnswerPersistence', () => {
       try {
         await fixture.open(serverUrl);
         const { input, round, party, alternativeId, stage } = await openRound(fixture);
-        const persistence = new DrizzlePartyAnswerPersistence(fixture.database, new PartyAnswerPolicy());
+        const persistence = new DrizzlePartyAnswerPersistence(
+          fixture.database,
+          new PartyAnswerBatch(new PartyAnswerPolicy(), new PartyCommandPolicy()),
+          new DrizzleSessionAccess(),
+        );
         const submit = async (request: SubmitPartyAnswer) => {
           const [result] = await persistence.acceptBatch([request], stage);
           if (result.status === 'rejected') throw result.reason;

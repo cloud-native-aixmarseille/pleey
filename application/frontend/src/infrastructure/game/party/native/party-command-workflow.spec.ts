@@ -2,7 +2,8 @@ import { GameErrorCode } from '@pleey/domain/errors';
 import { PartyCommandKind, type PartyRealtimeCommand } from '@pleey/domain/party';
 import { describe, expect, it, vi } from 'vitest';
 import { createActor, waitFor } from 'xstate';
-import { partyCommandWorkflow } from './party-command-workflow';
+import { PartyCommandReconciliationPolicy } from '../../../../domains/game/party/services/party-command-reconciliation-policy';
+import { createPartyCommandWorkflow } from './party-command-workflow';
 
 describe('Party command reconciliation', () => {
   it('retains the same uncertain command across a denied retry until its receipt is recovered', async () => {
@@ -20,7 +21,7 @@ describe('Party command reconciliation', () => {
         Object.assign(new Error('Rejected'), { name: 'rejected', reason: { code: 'PARTY_ACCESS_DENIED' } }),
       )
       .mockResolvedValueOnce({ commandId: command.commandId });
-    const actor = createActor(partyCommandWorkflow).start();
+    const actor = createActor(createPartyCommandWorkflow(new PartyCommandReconciliationPolicy())).start();
     try {
       actor.send({ type: 'SUBMIT', execution: { command, execute } });
       await waitFor(actor, (state) => state.matches('uncertain'));
@@ -49,7 +50,7 @@ describe('Party command reconciliation', () => {
       roundExecutionId: crypto.randomUUID(),
       selectedActionId: crypto.randomUUID(),
     };
-    const actor = createActor(partyCommandWorkflow).start();
+    const actor = createActor(createPartyCommandWorkflow(new PartyCommandReconciliationPolicy())).start();
     try {
       actor.send({ type: 'SUBMIT', execution: { command, execute: vi.fn().mockRejectedValue(new Error('Timeout')) } });
       await waitFor(actor, (state) => state.matches('uncertain'));
@@ -81,7 +82,7 @@ describe('Party command reconciliation', () => {
     const pending = new Promise<unknown>((resolve) => {
       settle = resolve;
     });
-    const actor = createActor(partyCommandWorkflow).start();
+    const actor = createActor(createPartyCommandWorkflow(new PartyCommandReconciliationPolicy())).start();
     try {
       actor.send({ type: 'SUBMIT', execution: { command, execute: vi.fn().mockRejectedValue(denied) } });
       await waitFor(actor, (state) => state.matches('idle'));

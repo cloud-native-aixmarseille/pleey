@@ -6,8 +6,7 @@ type GraphqlRequestMock = (
   operation: string,
   variables?: Record<string, unknown>,
   options?: {
-    readonly authToken?: string;
-    readonly skipAuthRefresh?: boolean;
+    readonly signal?: AbortSignal;
   },
 ) => Promise<unknown>;
 
@@ -30,8 +29,7 @@ class GraphqlClientDouble extends GraphqlClient {
     operation: string,
     variables?: TVariables,
     options?: {
-      readonly authToken?: string;
-      readonly skipAuthRefresh?: boolean;
+      readonly signal?: AbortSignal;
     },
   ): Promise<TData> {
     return this.requestMockImpl(operation, variables, options) as Promise<TData>;

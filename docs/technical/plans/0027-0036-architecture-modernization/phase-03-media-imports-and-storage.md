@@ -1,17 +1,21 @@
 # Phase 03: Durable media, imports and storage
 
-- Plan status: P03-N/S/Q/R owner validated on 2026-12-01; implementation not started.
+Apply [business module ownership](../../development/index.md#business-module-ownership) and [ADR 0046](../../architecture/adr/0046-enforce-business-module-ownership.md): owners supply atomic operations and plain requirements; shared pipelines do not implement peer rules.
+
+- Plan status: P03-N/S/Q/R owner validated on 2026-12-01; implementation delivered in PR #633 from merged Phase 02 commit `84138833e74b86aa3af65cc191a26736869650ef` (2026-12-05). Final artifact CI governs merge.
 - Structural refinement: [ADR 0042 B15](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md#b15-runtime-specific-adapter-ownership-validated-2026-12-02), validated on 2026-12-02, assigns processing adapters to the worker runtime and keeps rules/ports in their business modules.
+- Upgrade refinement: P03-M in [ADR 0044](../../architecture/adr/0044-isolate-release-migrations-from-serving-code.md) was owner validated on 2026-12-05: `@pleey/upgrade` and its image replace `backend-migrate`; required conversions complete before activation. The ADR records the implemented boundary and local qualification.
+- Responsibility refinement: [ADR 0045](../../architecture/adr/0045-enforce-business-rule-ownership.md) applies to the Phase 03 audit and inherited runtime code; core policies own decisions, while adapters retain atomicity and native integration.
 - Approved scope: [ADR 0040](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md).
 - Prerequisite: [Phase 02](phase-02-core-runtime-cutover.md) merged and deployable.
-- Proposed PR: `feat(processing): deliver durable media and imports`.
+- Implementation PR: [#633, durable media and imports](https://github.com/cloud-native-aixmarseille/pleey/pull/633).
 - Next release: [Phase 04](phase-04-distributed-parties-and-handover.md).
 
 Read the [shared execution contract](index.md#implementation-review-and-execution). This release replaces synchronous processing and provider-specific delivery while consuming the final identity, Drizzle, capability and pg-boss foundations. It must work without distributed parties or Temporal.
 
 ## Owner validation
 
-Inherited choices: GraphQL/Apollo and atomic import publication from [ADR 0030](../../architecture/adr/0030-retain-graphql-for-management.md); OpenDAL, the four supported storage families, default SeaweedFS and capability semantics from [ADR 0037](../../architecture/adr/0037-separate-product-capabilities-from-deployment-profiles.md); native pg-boss and existing Sharp/FFmpeg/FFprobe processing. No additional job framework, storage router or live-toggle system is proposed.
+Inherited choices: GraphQL/Apollo and atomic import publication from [ADR 0030](../../architecture/adr/0030-retain-graphql-for-management.md); OpenDAL, S3-compatible and filesystem storage, default SeaweedFS and capability semantics from [ADR 0037's validated release scope](../../architecture/adr/0037-separate-product-capabilities-from-deployment-profiles.md#phase-03-provider-scope-validated-2026-12-05); native pg-boss and existing Sharp/FFmpeg/FFprobe processing. No additional job framework, storage router or live-toggle system is proposed.
 
 | ID    | Selection to validate     | Recommendation and consequence                                                                                                                                                                                      | Status               |
 | ----- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
@@ -19,16 +23,22 @@ Inherited choices: GraphQL/Apollo and atomic import publication from [ADR 0030](
 | P03-S | Storage contracts         | Infrastructure implements framework-free `FileStorage` operations using opaque `FileReference` values; separate authorized media delivery and private import-input ports prevent accidental grants for source input | Validated 2026-12-01 |
 | P03-Q | Consumer organization     | Distinct native pg-boss queues and concurrency budgets for imports and media; configured ordinary-worker pools reuse one worker artifact and typed application handlers                                             | Validated 2026-12-01 |
 | P03-R | Submission reconciliation | Client-generated submission identity plus a durable server receipt; identical deliberate imports receive distinct identities, while uncertain retries reconcile the original submission                             | Validated 2026-12-01 |
+| P03-M | Release upgrade ownership | Standalone `@pleey/upgrade` and dedicated image replace `backend-migrate`; required conversions finish before activation under ADR 0044                                                                             | Validated 2026-12-05 |
+
+P03-M was additionally validated on 2026-12-05: the standalone upgrade package,
+dedicated image and maintenance/storage/activation contract in ADR 0044.
+It supersedes ordinary-worker historical conversion and the shared database
+package's migration-history ownership.
 
 Record qualified upload/item limits, processing concurrency, grant lifetimes and finite staging retention in configuration documentation. These operational values must protect accepted unfinished work and must not silently change the approved stored-history policy.
 
 ## Starting points
 
-Apply the [official Nest module audit](../../architecture/adr/0039-separate-management-and-game-runtimes-in-one-workspace.md#official-nest-module-audit): retain OpenDAL's approved provider coverage, native pg-boss and transactional application receipts. `@nestjs/storage` would require extra provider adapters, while `@nestjs/outbox` would duplicate delivery ownership. `@nestjs/idempotency` does not replace atomic submission/publication receipts. Reuse the selected adapter's native bounded upload/streaming support; preserve Sharp/FFmpeg processing. This phase extends Phase 02 integrations without replacing them.
+Apply the [official Nest module audit](../../architecture/adr/0039-separate-management-and-game-runtimes-in-one-workspace.md#official-nest-module-audit): retain the qualified OpenDAL integration, native pg-boss and transactional application receipts. The narrower release scope removes the earlier provider-coverage obstacle for `@nestjs/storage`, but adds no required behavior to the qualified common interface. `@nestjs/outbox` would duplicate delivery ownership; `@nestjs/idempotency` does not replace atomic submission/publication receipts. Reuse the selected adapter's native bounded upload/streaming support; preserve Sharp/FFmpeg processing. This phase extends Phase 02 integrations without replacing them.
 
-Inspect the retained [media application service](../../../../application/backend/src/modules/media/src/application/services/media-mutation.service.ts), [upload source port](../../../../application/backend/src/modules/media/src/application/ports/media-upload-source.port.ts), [S3 implementation](../../../../application/backend/src/modules/media/src/infrastructure/s3-media-object-storage.ts), [processor](../../../../application/backend/src/modules/media/src/infrastructure/processing/sharp-ffmpeg-media-processor.ts) and [media configuration token](../../../../application/backend/src/modules/media/src/infrastructure/media-config.token.ts). Phase 02 will already have replaced their Prisma persistence consumers; use those final adapters rather than recreating them.
+Follow the [media processing use cases](../../../../application/backend/src/modules/media/src/application/processing), [shared storage contract](../../../../application/backend/src/platform/file-storage/src/contracts/file-storage.ts), [OpenDAL adapter](../../../../application/backend/src/platform/file-storage/src/infrastructure/open-dal-file-storage.ts), [worker processor](../../../../application/backend/src/runtimes/worker/src/infrastructure/media/sharp-ffmpeg-media-processor.ts) and [media configuration token](../../../../application/backend/src/modules/media/src/infrastructure/media-config.token.ts). These complete this cutover using the existing Drizzle foundation.
 
-Reuse the existing [quiz import use case](../../../../application/backend/src/modules/games/src/application/types/quiz/use-cases/create-quiz-from-import-use-case.ts), [prediction import use case](../../../../application/backend/src/modules/games/src/application/types/prediction/use-cases/create-prediction-from-import-use-case.ts), parsers, authoring validation, permissions, frontend forms and media presentation. Preserve all supported input formats and existing editor/host media audiences. This phase adds neither player media, avatar redesign nor new binary archive formats.
+Reuse the [import parsers](../../../../application/backend/src/modules/games/src/application/types/shared/services/playable-content-import), authoring validation, permissions, frontend forms and media presentation through the [durable import use cases](../../../../application/backend/src/modules/games/src/application/imports). Preserve all supported input formats and existing editor/host media audiences. This phase adds neither player media, avatar redesign nor new binary archive formats.
 
 ## Ordered implementation
 
@@ -40,7 +50,7 @@ Apply the validated P03-S boundary from ADR 0037: one `FileStorage` contract wit
 
 Implement that shared contract and provider integration in `@pleey/backend-file-storage` at `application/backend/src/platform/file-storage/`, following [ADR 0042 B05](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md#b05-file-storage-package-ownership-validated-2026-12-02). Its contract export must not load provider SDKs; provider implementation exports are infrastructure-only and cannot import business modules or roles. Keep narrow authorized-media/private-import adapters and business rules in their owning modules. Introduce the real package with this phase's complete implementation and update package/import lint in the same change.
 
-Use the official OpenDAL Node binding for S3-compatible services, persistent filesystem, Azure Blob Storage and Google Cloud Storage. Qualify the actual binding's native binaries and operations on both image architectures, not the broader Rust catalog. Keep provider clients, credentials, signing and native errors behind the adapter. Expose bounded streams and opaque references; reject unsafe paths, names and untrusted redirect destinations.
+Use the official OpenDAL Node binding for S3-compatible services and persistent filesystem. Native Azure Blob Storage and Google Cloud Storage are deferred; remove their unfinished branches and configuration from this release. Qualify the actual binding's native binaries and operations on both image architectures, not the broader Rust catalog. Keep provider clients, credentials, signing and native errors behind the adapter. Expose bounded streams and opaque references; reject unsafe paths, names and untrusted redirect destinations.
 
 Every authorized media request uses one application URL and the same permission/audience/readiness checks. Object storage uses a bounded signed redirect; persistent filesystem uses HTTP streaming. Implement GET, HEAD, ranges, content disposition, MIME type, cancellation, backpressure and private caching on the actual HTTP adapter. Never proxy object bytes through a room or grant import-source downloads to browsers.
 
@@ -58,7 +68,7 @@ Implement the validated P03-N records from ADR 0030: `ImportSubmission` and `Med
 
 Authorize and validate bounded input before durable acceptance. Stream input to a private, immutable staged object, complete and verify it, then atomically record the submission and native pg-boss work in the existing application transaction. Return accepted only after commit. Apply validated P03-R: generate the submission identity in the browser, reuse it for uncertain retries and reconcile lost replies by that identity and protected scope. Check current access before receipt replay and reject a reused identity with different immutable semantic input. An explicit new submission receives a new identity even for identical content. Do not promise an atomic transaction spanning object storage and the database.
 
-Handlers load durable input and parse/process outside short publication transactions. Import validation reports useful item/field locations without leaking other users' content. Invalid input fails the whole submission; no partially published quiz/prediction or silent item skipping. Preserve Phase 02's duration/points rules without another normalization migration.
+Handlers load durable input and parse/process outside short publication transactions. Import validation reports useful item/field locations without leaking other users' content. Invalid input fails the whole submission; no partially published quiz/prediction or silent item skipping. Apply ADR 0030's approved duration/points rules. Its [2026-12-05 implementation correction](../../architecture/adr/0030-retain-graphql-for-management.md#implementation-correction-2026-12-05) records the missing Phase 02 normalization now delivered by migration 0010, without changing played history.
 
 Publish an imported resource, all its items, result receipt and successful submission status in one authorized transaction. Recheck current permissions and publication preconditions. On redelivery, reconcile the durable receipt rather than creating another resource. Use pg-boss retries for transient failures; validation/permission failures have explicit terminal outcomes. A corrected file is a new submission.
 
@@ -74,7 +84,30 @@ When media is disabled or unavailable, preserve stored references, text gameplay
 
 ### 4. Finish cleanup, migration and operations
 
-Inventory legacy object keys, database references and migration helpers. Preserve reachable existing media by retaining compatible key/reference semantics or performing an explicit verified migration with resumable receipts. Changing provider configuration does not copy data: document a controlled transfer of objects/metadata, verify references/checksums and switch only after success. Never silently delete the old store.
+Implement validated P03-M: replace `backend-migrate` with `@pleey/upgrade`
+at `application/upgrade/` and the `upgrade` image. Move historical SQL,
+provenance checks, account/media conversion and their tests to that package.
+Remove old-format runtime readers and ordinary migration consumers. Complete
+required conversions before release activation under
+[ADR 0044](../../architecture/adr/0044-isolate-release-migrations-from-serving-code.md#decision).
+Existing Phase 03 evidence predates this extraction and does not qualify it.
+
+Update workspace/build/test discovery, architecture checks, image contents,
+release manifests, Compose/Helm configuration and generated documentation in
+the same cutover. Generate the serving schema contract from the upgrade-owned
+history; preserve published SQL checksums and current restore behavior. Verify
+that serving artifacts cannot import or bundle upgrade code. Reuse existing
+upgrade/restore cases at their new owner, extending them only for the changed
+activation/storage contract.
+
+Inventory legacy object keys, database references and migration helpers.
+Preserve reachable existing media through the verified, restartable upgrade.
+Compatible object keys may remain, but current readers must use only the final
+representation. Missing required conversion storage fails preflight, including
+when media delivery is disabled; fresh installations without media/imports
+require none. Changing provider configuration does not copy data: document a
+controlled transfer, verify references/checksums and switch only after success.
+Never silently delete the old store.
 
 Use bounded cleanup through the existing job foundation for unaccepted staging objects and terminal temporary artifacts. Prove that cleanup cannot remove input referenced by unfinished/retryable work, ready output, played content or a recovery set. Record finite retention and retry handling; do not use object age alone as evidence that an accepted job is abandoned.
 
@@ -88,7 +121,7 @@ Remove direct S3 SDK consumers replaced by OpenDAL, old provider-specific config
 
 | ID      | Required proof                                                                                                                                                 | Layer                                              |
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| P03-T01 | Supported storage contract on S3/SeaweedFS, filesystem, actual Azure and actual Google Cloud; native AMD64/ARM64 binding loads                                 | Provider integration and images                    |
+| P03-T01 | Supported storage contract on S3/SeaweedFS and persistent filesystem; native AMD64/ARM64 binding loads                                                         | Provider integration and images                    |
 | P03-T02 | Media/import capability combinations provision exactly required services; external configuration never also provisions the default store                       | Startup plus Compose/Helm                          |
 | P03-T03 | One authorized media URL delivers GET/HEAD/ranges correctly; private caching, expired grants, unsafe paths/origins, cancellation and backpressure are enforced | Actual HTTP/provider integration                   |
 | P03-T04 | Upload failure, lost acceptance reply, database rollback and duplicate delivery cannot lose accepted input or create duplicate work/results                    | Storage/database/pg-boss failure injection         |
@@ -102,14 +135,23 @@ Remove direct S3 SDK consumers replaced by OpenDAL, old provider-specific config
 | P03-T12 | SeaweedFS restart/replacement restores metadata and objects; exposed endpoints/credentials follow the approved private topology                                | Actual Compose/Helm                                |
 | P03-T13 | Provider-specific application branches, old synchronous paths and duplicate schedulers are removed; guides/generated contracts are current                     | Reference/guard/build checks                       |
 
-Mocks or emulators supplement but do not replace the real cloud-provider qualification required by ADR 0037. Run the root checks introduced in Phase 01, affected existing tests, full product smoke and provider/deployment gates. Record actual storage costs/resources and clean up test data through the isolated installation's lifecycle.
+On 2026-12-05 the owner approved releasing S3/filesystem and deferring native Azure/GCS until real-service qualification is available, as recorded in ADR 0037. All remaining gates above still apply; native cloud adapters are not included or advertised in this release.
+
+Mocks supplement but do not replace real S3/SeaweedFS and persistent filesystem qualification. Run the root checks introduced in Phase 01, affected existing tests, full product smoke and provider/deployment gates. Record actual storage costs/resources and clean up test data through the isolated installation's lifecycle.
 
 ## Merge and handoff
 
-- [ ] Owner validated P03-N/S/Q/R and the implementation records qualified bounds and retention.
-- [ ] Every enabled supported provider and submission path is complete, including upgrade, failure, disabled behavior and restore.
-- [ ] P03 acceptance outcomes have actual evidence; CI passes on the final commit.
-- [ ] No request, UI or accepted job depends on Temporal or a future fleet implementation.
-- [ ] Phase 04 adds distribution without replacing storage, job publication, identity or persistence.
+- [x] Owner validated P03-N/S/Q/R and the implementation records qualified bounds and retention.
+- [x] Owner validated P03-M's standalone upgrade package and execution contract on 2026-12-05.
+- [x] P03-M extraction, serving-dependency enforcement and local upgrade/restore qualification are complete.
+- [x] Every supported provider and submission path is implemented, including upgrade, failure, disabled behavior and restore.
+- [x] Local acceptance evidence is recorded in ADRs 0039 and 0044; the PR tracks final artifact qualification.
+- [x] No request, UI or accepted job depends on Temporal or a future fleet implementation.
+- [x] The Phase 04 handoff retains the finalized storage, job publication, identity and persistence boundaries.
+
+Merge requires successful CI on the final commit, including native AMD64/ARM64
+images, mixed-load acceptance and Helm recovery. Use the live checks on
+[PR #633](https://github.com/cloud-native-aixmarseille/pleey/pull/633) for that gate;
+local checks and earlier commits' CI are not substitutes.
 
 Integration reference: [official OpenDAL Node binding](https://opendal.apache.org/docs/nodejs/). Available binding capabilities must still pass the provider and image gates above.

@@ -11,6 +11,8 @@ import { OperationalError } from '@pleey/backend-primitives/errors';
 import { IdentityTransferChoice, IdentityTransferState } from '@pleey/domain/identity';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { IdentityTransferStore } from '../application/linking/ports/identity-transfer.js';
+import { IdentityTransferErrorCode } from '../domain/enums/identity-transfer-error-code.js';
+import { IdentityTransferError } from '../domain/errors/identity-transfer.error.js';
 import { IdentityTransferPolicy } from '../domain/services/identity-transfer-policy.js';
 import {
   type IdentityAuthority,
@@ -35,13 +37,7 @@ export class DrizzleIdentityTransferStore implements IdentityTransferStore {
     return this.database.transaction(async (transaction) => {
       const [source] = await transaction.select().from(users).where(eq(users.id, authority.userId)).for('update');
       await this.assertSession(transaction, authority);
-      if (!source?.isAnonymous) throw new OperationalError('GUEST_LINK_SOURCE_REQUIRED');
       const [existing] = await transaction.select().from(identityTransfers).where(eq(identityTransfers.id, intentId));
-      if (existing) {
-        if (existing.sourceUserId !== authority.userId || existing.sourceSessionId !== authority.sessionId)
-          throw new OperationalError('IDENTITY_TRANSFER_CONFLICT');
-        return identityTransferView(existing);
-      }
       const [active] = await transaction
         .select({ id: identityTransfers.id })
         .from(identityTransfers)
@@ -52,7 +48,8 @@ export class DrizzleIdentityTransferStore implements IdentityTransferStore {
           ),
         )
         .limit(1);
-      if (active) throw new OperationalError('IDENTITY_TRANSFER_ALREADY_ACTIVE');
+      this.policy.prepare(authority, source, existing, Boolean(active));
+      if (existing) return identityTransferView(existing);
       const [intent] = await transaction
         .insert(identityTransfers)
         .values({
@@ -60,7 +57,7 @@ export class DrizzleIdentityTransferStore implements IdentityTransferStore {
           sourceIdentityId: authority.userId,
           sourceUserId: authority.userId,
           sourceSessionId: authority.sessionId,
-          expiresAt: sql`clock_timestamp() + interval '1 hour'`,
+          expiresAt: sql`clock_timestamp() + ${IdentityTransferPolicy.preparationLifetimeMs} * interval '1 millisecond'`,
         })
         .returning();
       return identityTransferView(intent);
@@ -77,31 +74,11 @@ export class DrizzleIdentityTransferStore implements IdentityTransferStore {
         .from(identityTransfers)
         .where(eq(identityTransfers.id, proof.intentId))
         .for('update');
-      if (
-        !intent ||
-        intent.sourceUserId !== proof.source.userId ||
-        intent.sourceSessionId !== proof.source.sessionId ||
-        (intent.targetUserId !== null && intent.targetUserId !== proof.target.userId)
-      )
-        throw new OperationalError('IDENTITY_TRANSFER_CONFLICT');
       const [target] = await transaction
         .select({ anonymous: users.isAnonymous })
         .from(users)
         .where(eq(users.id, proof.target.userId));
-      if (!target || target.anonymous || proof.source.userId === proof.target.userId)
-        throw new OperationalError('REGISTERED_LINK_TARGET_REQUIRED');
-      if (intent.state !== IdentityTransferState.PREPARED) {
-        if (
-          [
-            IdentityTransferState.VERIFIED,
-            IdentityTransferState.APPLYING,
-            IdentityTransferState.NEEDS_DECISION,
-            IdentityTransferState.COMPLETED,
-          ].includes(intent.state)
-        )
-          return;
-        throw new OperationalError('IDENTITY_TRANSFER_EXPIRED');
-      }
+      if (!this.policy.verify(proof, intent, target)) return;
       const [verified] = await transaction
         .update(identityTransfers)
         .set({
@@ -109,12 +86,12 @@ export class DrizzleIdentityTransferStore implements IdentityTransferStore {
           targetSessionId: proof.target.sessionId,
           state: IdentityTransferState.VERIFIED,
           verifiedAt: sql`clock_timestamp()`,
-          expiresAt: sql`clock_timestamp() + interval '24 hours'`,
+          expiresAt: sql`clock_timestamp() + ${IdentityTransferPolicy.verifiedLifetimeMs} * interval '1 millisecond'`,
           generation: sql`${identityTransfers.generation} + 1`,
         })
         .where(and(eq(identityTransfers.id, intent.id), sql`${identityTransfers.expiresAt} > clock_timestamp()`))
         .returning();
-      if (!verified) throw new OperationalError('IDENTITY_TRANSFER_EXPIRED');
+      if (!verified) throw new IdentityTransferError(IdentityTransferErrorCode.EXPIRED);
       await this.dispatch(transaction, verified);
     });
   }
@@ -138,12 +115,12 @@ export class DrizzleIdentityTransferStore implements IdentityTransferStore {
       await this.authorize(transaction, intent, authority);
       const view = identityTransferView(intent);
       const decision = this.policy.decide(view, generation, choice);
-      if (!decision) throw new OperationalError('IDENTITY_TRANSFER_DECISION_CHANGED');
+      if (!decision) throw new IdentityTransferError(IdentityTransferErrorCode.DECISION_CHANGED);
       const [current] = await transaction
         .select({ expired: sql<boolean>`${identityTransfers.expiresAt} <= clock_timestamp()` })
         .from(identityTransfers)
         .where(eq(identityTransfers.id, intentId));
-      if (current.expired) throw new OperationalError('IDENTITY_TRANSFER_EXPIRED');
+      if (current.expired) throw new IdentityTransferError(IdentityTransferErrorCode.EXPIRED);
       const [accepted] = await transaction
         .update(identityTransfers)
         .set({
@@ -162,7 +139,7 @@ export class DrizzleIdentityTransferStore implements IdentityTransferStore {
   async next(intentId: string): Promise<IdentityTransferAction | null> {
     return this.database.transaction(async (transaction) => {
       const intent = await this.lockTransfer(transaction, intentId);
-      if (![IdentityTransferState.VERIFIED, IdentityTransferState.APPLYING].includes(intent.state)) return null;
+      if (!IdentityTransferPolicy.applyingStates.includes(intent.state)) return null;
       if (await this.expireLocked(transaction, intent)) return null;
       if (!intent.sourceUserId || !intent.targetUserId) throw new OperationalError('IDENTITY_TRANSFER_PROOF_MISSING');
       const currentUsers = await transaction
@@ -171,19 +148,11 @@ export class DrizzleIdentityTransferStore implements IdentityTransferStore {
         .where(inArray(users.id, [intent.sourceUserId, intent.targetUserId]));
       const sourceUser = currentUsers.find((user) => user.id === intent.sourceUserId);
       const targetUser = currentUsers.find((user) => user.id === intent.targetUserId);
-      if (
-        !sourceUser?.isAnonymous ||
-        !targetUser ||
-        targetUser.isAnonymous ||
-        targetUser.banned ||
-        targetUser.deletedAt
-      )
-        throw new OperationalError('IDENTITY_TRANSFER_AUTHORITY_LOST');
       const retiring = await transaction
         .select()
         .from(identityRetirements)
         .where(inArray(identityRetirements.userId, [intent.sourceUserId, intent.targetUserId]));
-      if (retiring.length) throw new OperationalError('IDENTITY_RETIRED');
+      this.policy.assertIdentities(sourceUser, targetUser, retiring.length > 0);
       const [source] = await transaction
         .select()
         .from(partyParticipants)
@@ -200,10 +169,8 @@ export class DrizzleIdentityTransferStore implements IdentityTransferStore {
         .set({
           state: decision.state,
           consent: decision.consent,
-          ...(decision.state === IdentityTransferState.COMPLETED ? { terminalAt: sql`clock_timestamp()` } : {}),
-          ...(decision.state === IdentityTransferState.NEEDS_DECISION
-            ? { generation: sql`${identityTransfers.generation} + 1` }
-            : {}),
+          ...(decision.terminal ? { terminalAt: sql`clock_timestamp()` } : {}),
+          generation: decision.generation,
         })
         .where(eq(identityTransfers.id, intentId));
       if (!decision.action) return null;
@@ -242,7 +209,9 @@ export class DrizzleIdentityTransferStore implements IdentityTransferStore {
     const removable = this.database
       .select({ id: identityTransfers.id })
       .from(identityTransfers)
-      .where(sql`${identityTransfers.terminalAt} < clock_timestamp() - interval '30 days'`)
+      .where(
+        sql`${identityTransfers.terminalAt} < clock_timestamp() - ${IdentityTransferPolicy.terminalRetentionMs} * interval '1 millisecond'`,
+      )
       .orderBy(identityTransfers.terminalAt, identityTransfers.id)
       .limit(limit);
     await this.database.delete(identityTransfers).where(inArray(identityTransfers.id, removable));
@@ -311,8 +280,7 @@ export class DrizzleIdentityTransferStore implements IdentityTransferStore {
   }
 
   private async authorize(transaction: DatabaseTransaction, intent: TransferRecord, authority: IdentityAuthority) {
-    if (authority.userId !== intent.sourceUserId && authority.userId !== intent.targetUserId)
-      throw new OperationalError('UNAUTHORIZED');
+    this.policy.assertReader(authority.userId, intent.sourceUserId, intent.targetUserId);
     await this.assertSession(transaction, authority);
   }
 

@@ -1,7 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ProjectAccessService } from '@pleey/backend-workspaces/api';
 import type { GameTypeId, SelectableOptionInput } from '@pleey/domain/game';
+import { PlayableContentValuePolicy } from '@pleey/domain/game';
 import { type UserId } from '@pleey/domain/identity';
+import { GameValidationFailedError } from '../../../../domain/errors/game-validation-failed.error.js';
 import type { PredictionPrompt } from '../../../../domain/types/prediction/entities/prediction-prompt.js';
 import { PredictionErrorCode } from '../../../../domain/types/prediction/enums/prediction-error-code.enum.js';
 import { PredictionNotFoundError } from '../../../../domain/types/prediction/errors/index.js';
@@ -15,7 +17,7 @@ interface CreatePredictionPromptCommand {
   readonly predictionId: GameTypeId;
   readonly position?: number;
   readonly promptText: string;
-  readonly timeLimit: number;
+  readonly timeLimit: number | null;
   readonly points: number;
   readonly options: readonly SelectableOptionInput[];
 }
@@ -29,6 +31,7 @@ export class CreatePredictionPromptUseCase {
     private readonly promptRepository: PredictionPromptRepository,
     private readonly accessGuard: ProjectAccessService,
     private readonly optionPolicy: SelectableOptionPolicy,
+    private readonly valuePolicy: PlayableContentValuePolicy,
   ) {}
 
   async execute(command: CreatePredictionPromptCommand, userId: UserId): Promise<PredictionPrompt> {
@@ -38,6 +41,9 @@ export class CreatePredictionPromptUseCase {
     }
 
     await this.accessGuard.assertCanManageProject(prediction.projectId, userId);
+    if (!this.valuePolicy.isValidTimeLimit(command.timeLimit) || !this.valuePolicy.isValidPoints(command.points)) {
+      throw new GameValidationFailedError({ reason: 'invalidAuthoredValues' });
+    }
     const options = this.optionPolicy.normalize(command.options);
     this.optionPolicy.assertMultipleChoiceOptions(options, {
       invalidCorrectOption: PredictionErrorCode.INVALID_CORRECT_OPTION,
