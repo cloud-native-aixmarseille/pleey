@@ -1,16 +1,14 @@
-import { OperationalError } from '@pleey/backend-primitives/errors';
-import { IdentityTransferState } from '@pleey/domain/identity';
 import type { BetterAuthPlugin } from 'better-auth';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
-import type { IdentityTransferStore } from '../application/linking/ports/identity-transfer.js';
-import type { ProcessIdentityTransferUseCase } from '../application/linking/use-cases/process-identity-transfer-use-case.js';
-import type { IdentityTransferView } from '../domain/types/identity-transfer.js';
+import {
+  AuthenticationTransferOutcome,
+  CompleteAuthenticationTransferUseCase,
+} from '../application/linking/use-cases/complete-authentication-transfer-use-case.js';
 
 export const LINK_INTENT_HEADER = 'x-pleey-link-intent';
 
 export function nativeLinkingGuard(
-  transfers: IdentityTransferStore,
-  processTransfer: ProcessIdentityTransferUseCase,
+  completeTransfer: CompleteAuthenticationTransferUseCase,
   revokeSession: (headers: Headers, token: string) => Promise<void>,
 ): BetterAuthPlugin {
   return {
@@ -22,18 +20,15 @@ export function nativeLinkingGuard(
           handler: createAuthMiddleware(async (context) => {
             const source = await getSessionFromCtx(context, { disableRefresh: true });
             const target = context.context.newSession;
-            if (!source?.user.isAnonymous || !target || target.user.isAnonymous) return;
-            const intentId = context.headers?.get(LINK_INTENT_HEADER);
-            let view: IdentityTransferView | undefined;
-            try {
-              if (!intentId) throw new OperationalError('IDENTITY_TRANSFER_PROOF_MISSING');
-              await processTransfer.execute(intentId, AbortSignal.timeout(5_000));
-              view = await transfers.read({ userId: source.user.id, sessionId: source.session.id }, intentId);
-              if (view.state === IdentityTransferState.COMPLETED) return;
-            } catch {
-              // A native sign-in may have committed even when a later hook failed. Never expose its
-              // target cookie/token as a successful identity switch before the transfer is settled.
-            }
+            const completion = await completeTransfer.execute(
+              source
+                ? { userId: source.user.id, sessionId: source.session.id, anonymous: Boolean(source.user.isAnonymous) }
+                : null,
+              target ? { anonymous: Boolean(target.user.isAnonymous) } : null,
+              context.headers?.get(LINK_INTENT_HEADER) ?? null,
+              AbortSignal.timeout(5_000),
+            );
+            if (completion.kind === AuthenticationTransferOutcome.PUBLISH_SESSION || !target) return;
 
             const targetHeaders = new Headers({
               origin: new URL(context.context.baseURL).origin,
@@ -56,12 +51,12 @@ export function nativeLinkingGuard(
                 message: 'IDENTITY_TRANSFER_RECONCILIATION_REQUIRED',
               });
             }
-            if (!view)
+            if (completion.kind === AuthenticationTransferOutcome.UNAVAILABLE)
               throw new APIError('SERVICE_UNAVAILABLE', {
                 code: 'IDENTITY_TRANSFER_RECONCILIATION_REQUIRED',
                 message: 'IDENTITY_TRANSFER_RECONCILIATION_REQUIRED',
               });
-            return context.json({ status: 'identity-transfer-pending', transfer: view });
+            return context.json({ status: 'identity-transfer-pending', transfer: completion.transfer });
           }),
         },
       ],

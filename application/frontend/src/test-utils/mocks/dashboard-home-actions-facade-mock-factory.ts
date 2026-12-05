@@ -1,14 +1,12 @@
 import { vi } from 'vitest';
 import type { DashboardHomeActionsFacade } from '../../application/workspace/dashboard/facades/dashboard-home-actions.facade';
+import { ImportSubmissionFixtureFactory } from '../fixtures/import-submission-fixture-factory';
 
 export class DashboardHomeActionsFacadeMockFactory {
   create(overrides: Partial<DashboardHomeActionsFacade> = {}): DashboardHomeActionsFacade {
     return {
       createGame: vi.fn().mockResolvedValue(null),
-      createGameFromImport: vi.fn().mockResolvedValue({
-        importedCount: 0,
-        route: null,
-      }),
+      imports: new ImportSubmissionFixtureFactory().create().recovery,
       getImportExampleProvider: vi.fn().mockReturnValue(null),
       resolveImportAcceptedFileTypes: vi
         .fn()

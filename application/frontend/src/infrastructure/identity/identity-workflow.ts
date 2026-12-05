@@ -1,16 +1,10 @@
 import { assign, fromPromise, setup } from 'xstate';
+import type { IdentityLinking } from '../../domains/identity/entities/identity-linking';
 import {
-  type IdentityAccessResult,
-  IdentityAccessResultKind,
-  type IdentityLinking,
-} from '../../domains/identity/entities/identity-linking';
-import { AuthError } from '../../domains/identity/errors/auth-error';
-import { AuthErrorCode } from '../../domains/identity/errors/auth-error-code';
+  IdentityLinkingPolicy,
+  type IdentityWorkflowResult,
+} from '../../domains/identity/services/identity-linking-policy';
 
-export type IdentityWorkflowResult =
-  | IdentityAccessResult
-  | { readonly kind: 'link-state'; readonly transfer: IdentityLinking }
-  | { readonly kind: 'signed-out' };
 interface IdentityOperation {
   readonly id: string;
   readonly execute: () => Promise<IdentityWorkflowResult>;
@@ -24,61 +18,51 @@ interface IdentityWorkflowContext {
 }
 
 /** Product coordination only. Credentials and current session state remain in Better Auth. */
-export const identityWorkflow = setup({
-  types: {
-    context: {} as IdentityWorkflowContext,
-    events: {} as
-      | { type: 'RUN'; operation: IdentityOperation }
-      | { type: 'PREPARE_LINK'; id: string; sessionId: string },
-  },
-  actors: { execute: fromPromise<IdentityWorkflowResult, IdentityOperation>(({ input }) => input.execute()) },
-}).createMachine({
-  id: 'identity-workflow',
-  initial: 'ready',
-  context: { operation: null, completed: null, linking: null, intentId: null, linkSessionId: null },
-  on: {
-    PREPARE_LINK: {
-      actions: assign({
-        intentId: ({ event }) => event.id,
-        linkSessionId: ({ event }) => event.sessionId,
-        linking: ({ context, event }) =>
-          context.intentId === event.id && context.linkSessionId === event.sessionId ? context.linking : null,
-      }),
+export function createIdentityWorkflow(policy: IdentityLinkingPolicy) {
+  return setup({
+    types: {
+      context: {} as IdentityWorkflowContext,
+      events: {} as
+        | { type: 'RUN'; operation: IdentityOperation }
+        | { type: 'PREPARE_LINK'; id: string; sessionId: string },
     },
-  },
-  states: {
-    ready: {
-      on: {
-        RUN: { target: 'executing', actions: assign({ operation: ({ event }) => event.operation, completed: null }) },
+    actors: { execute: fromPromise<IdentityWorkflowResult, IdentityOperation>(({ input }) => input.execute()) },
+  }).createMachine({
+    id: 'identity-workflow',
+    initial: 'ready',
+    context: { operation: null, completed: null, linking: null, intentId: null, linkSessionId: null },
+    on: {
+      PREPARE_LINK: {
+        actions: assign({
+          intentId: ({ event }) => event.id,
+          linkSessionId: ({ event }) => event.sessionId,
+          linking: ({ context, event }) => policy.preserveLink(context, event.id, event.sessionId),
+        }),
       },
     },
-    executing: {
-      invoke: {
-        src: 'execute',
-        input: ({ context }) => context.operation!,
-        onDone: {
-          target: 'ready',
-          actions: assign({
-            completed: ({ context, event }) => ({
-              id: context.operation!.id,
-              ...(event.output.kind === IdentityAccessResultKind.LINKING
-                ? { error: new AuthError(AuthErrorCode.LINK_PENDING, { operation: 'identityLinking' }) }
-                : {}),
+    states: {
+      ready: {
+        on: {
+          RUN: { target: 'executing', actions: assign({ operation: ({ event }) => event.operation, completed: null }) },
+        },
+      },
+      executing: {
+        invoke: {
+          src: 'execute',
+          input: ({ context }) => context.operation!,
+          onDone: {
+            target: 'ready',
+            actions: assign(({ context, event }) => policy.completion(context.operation!.id, event.output, context)),
+          },
+          onError: {
+            target: 'ready',
+            actions: assign({
+              completed: ({ context, event }) => ({ id: context.operation!.id, error: event.error }),
+              operation: null,
             }),
-            linking: ({ event }) => ('transfer' in event.output ? event.output.transfer : null),
-            intentId: ({ context, event }) => ('transfer' in event.output ? context.intentId : null),
-            linkSessionId: ({ context, event }) => ('transfer' in event.output ? context.linkSessionId : null),
-            operation: null,
-          }),
-        },
-        onError: {
-          target: 'ready',
-          actions: assign({
-            completed: ({ context, event }) => ({ id: context.operation!.id, error: event.error }),
-            operation: null,
-          }),
+          },
         },
       },
     },
-  },
-});
+  });
+}

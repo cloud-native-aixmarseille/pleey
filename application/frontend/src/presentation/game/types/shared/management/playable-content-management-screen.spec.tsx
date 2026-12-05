@@ -1,13 +1,23 @@
+import { PlayableContentValuePolicy } from '@pleey/domain/game';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
+import { MediaSubmissionFixtureFactory } from '../../../../../test-utils/fixtures/media-submission-fixture-factory';
 import { GameTypeIdentifierMockFactory } from '../../../../../test-utils/mocks/game-type-identifier-mock-factory';
 import { renderWithUiProvider } from '../../../../../test-utils/render-with-ui-provider';
 import { provideWorkspaceDependencies } from '../../../../workspace/shared/contexts/workspace-dependencies-context';
 import { PlayableContentManagementScreen } from './playable-content-management-screen';
 import { PlayableItemEditorValidator } from './playable-item-editor-validator';
 
+vi.mock('../../../../identity/contexts/auth-context', async (importOriginal) => {
+  const { AuthContextMockFactory } = await import('src/test-utils/mocks/auth-context-mock-factory');
+  return new AuthContextMockFactory().createPartialModule(importOriginal, { isAuthenticated: true });
+});
+vi.mock('../../../../shared/media/media-access-context', async () => {
+  const { createMediaAccessFixture } = await import('src/test-utils/fixtures/media-access.fixture');
+  return { useMediaAccess: () => createMediaAccessFixture().access };
+});
 const gameTypeIdentifier = new GameTypeIdentifierMockFactory().create();
 const gameTypeId = gameTypeIdentifier.parse(12);
 
@@ -147,11 +157,12 @@ describe('PlayableContentManagementScreen', () => {
             parseOrNull: () => null,
           },
           themeManagementFacade: {} as never,
+          mediaRecovery: new MediaSubmissionFixtureFactory().create().recovery,
           organizationFormFacade: {} as never,
           organizationIdentifier: {
             parseOrNull: () => null,
           },
-          playableItemEditorValidator: new PlayableItemEditorValidator(),
+          playableItemEditorValidator: new PlayableItemEditorValidator(new PlayableContentValuePolicy()),
           projectFormFacade: {} as never,
           projectIdentifier: {
             parseOrNull: () => null,
@@ -200,7 +211,6 @@ describe('PlayableContentManagementScreen', () => {
       expect(gateway.createItem).toHaveBeenCalledWith(gameTypeId, {
         clearMedia: undefined,
         kind: 'multiple',
-        mediaFile: null,
         options: [
           { id: null, isCorrect: true, position: 0, text: 'Alpha' },
           { id: null, isCorrect: false, position: 1, text: 'Beta' },
@@ -533,11 +543,10 @@ describe('PlayableContentManagementScreen', () => {
     expect(screen.getByDisplayValue('Broken question')).toBeInTheDocument();
   });
 
-  it('passes an uploaded media file when creating an item', async () => {
+  it('requires a saved question before offering durable media submission', async () => {
     // Arrange
     arrangeGatewayDefaults();
     const user = userEvent.setup();
-    const mediaFile = new File(['png'], 'clue.png', { type: 'image/png' });
     renderScreen({ allowMedia: true });
 
     await user.click(await screen.findByRole('button', { name: 'game.types.quiz.management.createItem' }));
@@ -545,8 +554,10 @@ describe('PlayableContentManagementScreen', () => {
     fireEvent.change(textboxes[0], { target: { value: 'New question' } });
     fireEvent.change(textboxes[1], { target: { value: 'Alpha' } });
     fireEvent.change(textboxes[2], { target: { value: 'Beta' } });
-    const mediaInput = screen.getByLabelText('game.types.quiz.management.mediaPickerLabel', { selector: 'input' });
-    await user.upload(mediaInput, mediaFile);
+    expect(screen.getByText('shared.processing.saveQuestionFirst')).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText('game.types.quiz.management.mediaPickerLabel', { selector: 'input' }),
+    ).not.toBeInTheDocument();
 
     // Act
     await user.click(screen.getAllByRole('button', { name: 'game.types.quiz.management.createItem' }).at(-1)!);
@@ -556,7 +567,6 @@ describe('PlayableContentManagementScreen', () => {
       expect(gateway.createItem).toHaveBeenCalledWith(
         gameTypeId,
         expect.objectContaining({
-          mediaFile,
           text: 'New question',
         }),
       );
@@ -566,35 +576,29 @@ describe('PlayableContentManagementScreen', () => {
   it.each([
     { type: 'image/gif', size: 1, errorKey: 'unsupportedMediaType' },
     { type: 'image/png', size: 5 * 1024 * 1024 + 1, errorKey: 'mediaTooLarge' },
-  ])(
-    'blocks a dropped file with $errorKey and associates the error with its picker',
-    async ({ type, size, errorKey }) => {
-      // Arrange
-      arrangeGatewayDefaults();
-      const user = userEvent.setup();
-      const file = new File([new Uint8Array(size)], 'prompt', { type });
-      renderScreen({ allowMedia: true });
-      await user.click(await screen.findByRole('button', { name: 'game.types.quiz.management.createItem' }));
-      const textboxes = screen.getAllByRole('textbox');
-      fireEvent.change(textboxes[0], { target: { value: 'New question' } });
-      fireEvent.change(textboxes[1], { target: { value: 'Alpha' } });
-      fireEvent.change(textboxes[2], { target: { value: 'Beta' } });
+  ])('blocks a dropped file with $errorKey and associates the error with its picker', async ({ type, size }) => {
+    // Arrange
+    arrangeGatewayDefaults();
+    const file = new File([new Uint8Array(size)], 'prompt', { type });
+    renderScreen({ allowMedia: true });
+    await screen.findByDisplayValue('First question');
+    const textboxes = screen.getAllByRole('textbox');
+    fireEvent.change(textboxes[0], { target: { value: 'New question' } });
+    fireEvent.change(textboxes[1], { target: { value: 'Alpha' } });
+    fireEvent.change(textboxes[2], { target: { value: 'Beta' } });
 
-      // Act
-      fireEvent.drop(screen.getByRole('group', { name: 'game.types.quiz.management.mediaPickerLabel' }), {
-        dataTransfer: { files: [file] },
-      });
+    // Act
+    fireEvent.drop(screen.getByRole('group', { name: 'game.types.quiz.management.mediaPickerLabel' }), {
+      dataTransfer: { files: [file] },
+    });
 
-      // Assert
-      const input = screen.getByLabelText('game.types.quiz.management.mediaPickerLabel', { selector: 'input' });
-      expect(input).toHaveAttribute('aria-invalid', 'true');
-      expect(input).toHaveAccessibleDescription(
-        `game.types.quiz.management.mediaHelpText game.types.quiz.management.validation.${errorKey}`,
-      );
-      expect(input.getAttribute('accept')).not.toContain('*');
-      expect(screen.getByRole('alert')).toHaveTextContent(`game.types.quiz.management.validation.${errorKey}`);
-      expect(screen.getAllByRole('button', { name: 'game.types.quiz.management.createItem' }).at(-1)).toBeDisabled();
-      expect(gateway.createItem).not.toHaveBeenCalled();
-    },
-  );
+    // Assert
+    const input = screen.getByLabelText('game.types.quiz.management.mediaPickerLabel', { selector: 'input' });
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription(`shared.processing.mediaHelp shared.processing.invalid`);
+    expect(input.getAttribute('accept')).not.toContain('*');
+    expect(screen.getByRole('alert')).toHaveTextContent('shared.processing.invalid');
+    expect(screen.getByRole('button', { name: 'shared.processing.submit' })).toBeDisabled();
+    expect(gateway.createItem).not.toHaveBeenCalled();
+  });
 });

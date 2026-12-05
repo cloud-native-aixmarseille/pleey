@@ -4,11 +4,21 @@ import type { ActionPermission } from '@pleey/domain/permissions';
 import {
   ActivePartyExistsError,
   GameAlreadyHasActivePartyError,
+  GameNotFoundError,
   HostAlreadyHasActivePartyForGameError,
+  PartyCommandNotAvailableError,
   PartyStagesNotAvailableError,
 } from '../../errors/index.js';
 
 export class GamePermissionPolicy {
+  assertHost(anonymous: boolean): void {
+    if (anonymous) throw new PartyCommandNotAvailableError({ reason: 'registeredHostRequired' });
+  }
+
+  assertMembership(gameId: string, isMember: boolean): void {
+    if (!isMember) throw new GameNotFoundError({ gameId });
+  }
+
   assertCanCreate(input: {
     gameId: string;
     hostUserId: string;

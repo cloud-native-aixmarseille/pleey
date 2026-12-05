@@ -34,10 +34,15 @@
     },
     "./i18n/fr/game.json": "./src/i18n/fr/game.json",
     "./i18n/en/game.json": "./src/i18n/en/game.json",
-    "./migration": {
-      "pleey-source": "./src/exports/migration.ts",
-      "types": "./dist/exports/migration.d.ts",
-      "default": "./dist/exports/migration.js"
+    "./deployment": {
+      "pleey-source": "./src/exports/deployment.ts",
+      "types": "./dist/exports/deployment.d.ts",
+      "default": "./dist/exports/deployment.js"
+    },
+    "./persistence": {
+      "pleey-source": "./src/exports/persistence.ts",
+      "types": "./dist/exports/persistence.d.ts",
+      "default": "./dist/exports/persistence.js"
     }
   },
   "scripts": {
@@ -66,7 +71,8 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "uuid": "^14.0.3",
-    "@pleey/backend-jobs": "workspace:*"
+    "@pleey/backend-jobs": "workspace:*",
+    "@pleey/backend-media": "workspace:*"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",

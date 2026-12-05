@@ -1,15 +1,14 @@
-import { DatabasePartySettingsMapper } from '@pleey/backend-database/mapping';
 import { DatabasePartyStatus, parties, partyParticipants, roundExecutions } from '@pleey/backend-database/schema';
 import {
   PartyCommandKind,
   PartyHostAction,
   PartyParticipantStatus,
   PartyRoundState,
+  PartySettingsPolicy,
   PartyStatus,
 } from '@pleey/domain/party';
 import { and, count, eq, gte, sql } from 'drizzle-orm';
 import type { PartyHostCommand, PartyHostPersistence } from '../../application/host/ports/party-host-persistence.js';
-import { PartyCommandNotAvailableError } from '../../domain/errors/index.js';
 import {
   HostPartyCommandPolicy,
   HostRoundChangeKind,
@@ -26,7 +25,7 @@ export class DrizzlePartyHostPersistence implements PartyHostPersistence {
     private readonly commands: DrizzlePartyCommandBoundary,
     private readonly policy: HostPartyCommandPolicy,
     private readonly content: DrizzlePlayedContent,
-    private readonly settings: DatabasePartySettingsMapper,
+    private readonly settings: PartySettingsPolicy,
   ) {}
 
   execute(input: PartyHostCommand) {
@@ -34,9 +33,8 @@ export class DrizzlePartyHostPersistence implements PartyHostPersistence {
       input,
       ['host', input.action, input.roundExecutionId],
       async (transaction, { party }) => {
-        if (party.currentRoundExecutionId !== input.roundExecutionId)
-          throw new PartyCommandNotAvailableError({ reason: 'roundChanged' });
-        const settings = this.settings.toPartySettings(party.settings);
+        this.policy.assertRound(party.currentRoundExecutionId, input.roundExecutionId);
+        const settings = this.settings.normalize(party.settings);
         const played =
           input.action === PartyHostAction.START
             ? await this.content.capture(transaction, party.id, settings)

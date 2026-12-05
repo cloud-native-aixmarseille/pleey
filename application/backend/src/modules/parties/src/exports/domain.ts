@@ -3,9 +3,14 @@ export { HostPartyLifecyclePolicy } from '../domain/host/services/host-party-lif
 export { GamePermissionPolicy } from '../domain/management/services/game-permission-policy.js';
 export { PartyAdmissionPolicy } from '../domain/player/services/party-admission-policy.js';
 export { PartyAnswerPolicy } from '../domain/player/services/party-answer-policy.js';
+export { PartyIdentityMutationPolicy } from '../domain/player/services/party-identity-mutation-policy.js';
+export { PartyParticipationPolicy } from '../domain/player/services/party-participation-policy.js';
 export { PartyTimerEvent } from '../domain/shared/entities/party-timer-event.js';
 export type { PlayedPartyContent } from '../domain/shared/entities/played-party-content.js';
+export { PartyCommandPolicy } from '../domain/shared/services/party-command-policy.js';
+export { PartyProjectionPolicy } from '../domain/shared/services/party-projection-policy.js';
 export { PartyRecoveryPolicy } from '../domain/shared/services/party-recovery-policy.js';
 export { PartySettingsResolver } from '../domain/shared/services/party-settings-resolver.js';
 export { PartyTimerPolicy } from '../domain/shared/services/party-timer-policy.js';
 export { PartyVisibilityPolicy } from '../domain/shared/services/party-visibility-policy.js';
+export { PlayedContentPolicy } from '../domain/shared/services/played-content-policy.js';

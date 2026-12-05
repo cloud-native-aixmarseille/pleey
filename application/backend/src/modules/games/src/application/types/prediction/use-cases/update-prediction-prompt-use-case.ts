@@ -1,7 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ProjectAccessService } from '@pleey/backend-workspaces/api';
 import type { SelectableOptionInput } from '@pleey/domain/game';
+import { PlayableContentValuePolicy } from '@pleey/domain/game';
 import { type UserId } from '@pleey/domain/identity';
+import { GameValidationFailedError } from '../../../../domain/errors/game-validation-failed.error.js';
 import type {
   PredictionPrompt,
   PredictionPromptId,
@@ -21,7 +23,7 @@ interface UpdatePredictionPromptCommand {
   readonly promptId: PredictionPromptId;
   readonly position?: number;
   readonly promptText: string;
-  readonly timeLimit: number;
+  readonly timeLimit: number | null;
   readonly points: number;
   readonly options: readonly SelectableOptionInput[];
 }
@@ -35,6 +37,7 @@ export class UpdatePredictionPromptUseCase {
     private readonly promptRepository: PredictionPromptRepository,
     private readonly accessGuard: ProjectAccessService,
     private readonly optionPolicy: SelectableOptionPolicy,
+    private readonly valuePolicy: PlayableContentValuePolicy,
   ) {}
 
   async execute(command: UpdatePredictionPromptCommand, userId: UserId): Promise<PredictionPrompt> {
@@ -52,6 +55,9 @@ export class UpdatePredictionPromptUseCase {
     }
 
     await this.accessGuard.assertCanManageProject(prediction.projectId, userId);
+    if (!this.valuePolicy.isValidTimeLimit(command.timeLimit) || !this.valuePolicy.isValidPoints(command.points)) {
+      throw new GameValidationFailedError({ reason: 'invalidAuthoredValues' });
+    }
     const options = this.optionPolicy.normalize(command.options);
     this.optionPolicy.assertMultipleChoiceOptions(options, {
       invalidCorrectOption: PredictionErrorCode.INVALID_CORRECT_OPTION,

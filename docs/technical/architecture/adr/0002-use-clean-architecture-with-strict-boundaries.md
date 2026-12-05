@@ -5,6 +5,8 @@
 - Accepted date: 2025-11-17
 - Backend DI refinement: [ADR 0042 B16](./0042-review-backend-feature-and-runtime-boundaries.md#b16-nest-dependency-injection-boundary-validated-2026-12-02), owner validated on 2026-12-02, permits Nest injection decorators in backend domain/application classes. It supersedes strict framework independence for those implementation classes; the remaining dependency boundaries and framework-free shared contracts are retained.
 
+- Responsibility refinement: [ADR 0045](./0045-enforce-business-rule-ownership.md) records the owner's 2026-12-06 enforcement request for business rules, including atomic adapters and release upgrades.
+
 ## Context
 
 Pleey contains multiple long-lived product domains, including identity, organizations, games, parties, and realtime gameplay. The project must remain evolvable while integrating frameworks such as NestJS, React, Prisma, Apollo, Mantine, and Socket.IO.

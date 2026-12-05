@@ -11,7 +11,14 @@ import {
 } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { and, count, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { AdministratorPolicy } from '../domain/services/administrator-policy.js';
+import { AccountRole } from '../domain/enums/account-role.js';
+import { AuthenticationMutationErrorCode } from '../domain/enums/authentication-mutation-error-code.js';
+import { AuthenticationMutationError } from '../domain/errors/authentication-mutation.error.js';
+import {
+  AuthenticationMutationKind,
+  AuthenticationMutationPolicy,
+  AuthenticationRecordKind,
+} from '../domain/services/authentication-mutation-policy.js';
 
 interface NativeMutation {
   readonly model: string;
@@ -27,7 +34,7 @@ interface NativeMutation {
  */
 export function guardedAuthenticationDatabase(
   database: Database,
-  administrators: AdministratorPolicy,
+  policy: AuthenticationMutationPolicy,
 ): DBAdapterInstance {
   return (options: BetterAuthOptions) => {
     const bind = (transaction?: DatabaseTransaction): DBAdapter => {
@@ -36,13 +43,13 @@ export function guardedAuthenticationDatabase(
       const original = { ...native };
       const perform = <T>(
         mutation: NativeMutation,
-        kind: 'create' | 'update' | 'delete' | 'consume',
+        kind: AuthenticationMutationKind,
         effect: (adapter: DBAdapter) => Promise<T>,
       ): Promise<T> => {
         const run = async (transaction: DatabaseTransaction, adapter: DBAdapter) => {
-          await guardNativeMutation(transaction, adapter, mutation, kind, administrators);
+          const decision = await guardNativeMutation(transaction, adapter, mutation, kind, policy);
           const result = await effect(adapter);
-          if (mutation.model === 'user' && mutation.update?.banned === true) {
+          if (decision.revokeSessions) {
             // Native Admin suspension issues these as separate calls. Enlist revocation in the
             // same transaction so a later callback failure cannot leave a suspended user's sessions.
             const ids = await mutationIdentityIds(adapter, mutation, kind);
@@ -58,17 +65,34 @@ export function guardedAuthenticationDatabase(
       };
       // Mutating the instance retains native adapter symbols, including its schema qualification.
       return Object.assign(native, {
-        create: ((input) => perform(input, 'create', (adapter) => adapter.create(input))) satisfies DBAdapter['create'],
-        update: ((input) => perform(input, 'update', (adapter) => adapter.update(input))) satisfies DBAdapter['update'],
+        create: ((input) =>
+          perform(input, AuthenticationMutationKind.CREATE, (adapter) =>
+            adapter.create(input),
+          )) satisfies DBAdapter['create'],
+        update: ((input) =>
+          perform(input, AuthenticationMutationKind.UPDATE, (adapter) =>
+            adapter.update(input),
+          )) satisfies DBAdapter['update'],
         updateMany: ((input) =>
-          perform(input, 'update', (adapter) => adapter.updateMany(input))) satisfies DBAdapter['updateMany'],
-        delete: ((input) => perform(input, 'delete', (adapter) => adapter.delete(input))) satisfies DBAdapter['delete'],
+          perform(input, AuthenticationMutationKind.UPDATE, (adapter) =>
+            adapter.updateMany(input),
+          )) satisfies DBAdapter['updateMany'],
+        delete: ((input) =>
+          perform(input, AuthenticationMutationKind.DELETE, (adapter) =>
+            adapter.delete(input),
+          )) satisfies DBAdapter['delete'],
         deleteMany: ((input) =>
-          perform(input, 'delete', (adapter) => adapter.deleteMany(input))) satisfies DBAdapter['deleteMany'],
+          perform(input, AuthenticationMutationKind.DELETE, (adapter) =>
+            adapter.deleteMany(input),
+          )) satisfies DBAdapter['deleteMany'],
         consumeOne: ((input) =>
-          perform(input, 'consume', (adapter) => adapter.consumeOne(input))) satisfies DBAdapter['consumeOne'],
+          perform(input, AuthenticationMutationKind.CONSUME, (adapter) =>
+            adapter.consumeOne(input),
+          )) satisfies DBAdapter['consumeOne'],
         incrementOne: ((input) =>
-          perform(input, 'update', (adapter) => adapter.incrementOne(input))) satisfies DBAdapter['incrementOne'],
+          perform(input, AuthenticationMutationKind.UPDATE, (adapter) =>
+            adapter.incrementOne(input),
+          )) satisfies DBAdapter['incrementOne'],
         transaction: <T>(callback: (adapter: DBTransactionAdapter) => Promise<T>): Promise<T> =>
           executor.transaction((transaction) => callback(bind(transaction))),
       });
@@ -81,11 +105,11 @@ async function guardNativeMutation(
   transaction: DatabaseTransaction,
   native: DBAdapter,
   mutation: NativeMutation,
-  kind: 'create' | 'update' | 'delete' | 'consume',
-  administrators: AdministratorPolicy,
-): Promise<void> {
+  kind: AuthenticationMutationKind,
+  policy: AuthenticationMutationPolicy,
+): Promise<{ readonly revokeSessions: boolean }> {
   const { model } = mutation;
-  if (model === 'verification' && kind === 'consume') {
+  if (model === 'verification' && kind === AuthenticationMutationKind.CONSUME) {
     const verification = await native.findOne<{ identifier: string; value: string }>({
       model,
       where: mutation.where ?? [],
@@ -99,35 +123,28 @@ async function guardNativeMutation(
         .where(eq(schema.users.id, verification.value))
         .for('update');
     }
-    return;
+    return { revokeSessions: false };
   }
-  if (!['user', 'session', 'account'].includes(model)) return;
+  if (!Object.values(AuthenticationRecordKind).includes(model as AuthenticationRecordKind))
+    return { revokeSessions: false };
   const values = mutation.data ?? mutation.update ?? mutation.set ?? {};
   const endpoint = getCurrentAuthEndpointContext();
   const actor = endpoint.context.session;
-  const administering = endpoint.path?.startsWith('/admin/') === true;
-  if (kind === 'update' && model !== 'user' && ('userId' in values || 'id' in values)) {
-    throw new APIError('FORBIDDEN', {
-      code: 'IDENTITY_REASSIGNMENT_FORBIDDEN',
-      message: 'IDENTITY_REASSIGNMENT_FORBIDDEN',
-    });
-  }
-  if (model === 'user' && kind === 'delete') {
-    // Guest retirement uses its guarded canonical persistence operation; account deletion is not exposed.
-    throw new APIError('FORBIDDEN', { code: 'ACCOUNT_DELETION_DISABLED', message: 'ACCOUNT_DELETION_DISABLED' });
-  }
-  const changesAdministration =
-    model === 'user' &&
-    kind !== 'create' &&
-    ['role', 'banned', 'banExpires', 'deletedAt', 'isAnonymous'].some((field) => field in values);
-  if (changesAdministration || administering) {
+  const request = {
+    record: model as AuthenticationRecordKind,
+    kind,
+    values,
+    administering: endpoint.path?.startsWith('/admin/') === true,
+    localBootstrap: endpoint.path === '/admin/create-user' && !endpoint.headers && !endpoint.request,
+  };
+  let installationExists = true;
+  if (policy.requiresAdministrationLock(request)) {
     const [installation] = await transaction
       .select({ id: schema.installationState.id })
       .from(schema.installationState)
       .where(eq(schema.installationState.id, 1))
       .for('update');
-    if (!installation)
-      throw new APIError('SERVICE_UNAVAILABLE', { code: 'INSTALLATION_NOT_READY', message: 'INSTALLATION_NOT_READY' });
+    installationExists = Boolean(installation);
   }
   const identities = await mutationIdentityIds(native, mutation, kind);
   const lockIds = [...new Set([...identities, ...(actor ? [actor.user.id] : [])])].sort();
@@ -140,145 +157,90 @@ async function guardNativeMutation(
           .where(inArray(schema.users.id, lockIds))
           .orderBy(schema.users.id)
           .for('update');
-  if (actor) {
-    const user = locked.find((user) => user.id === actor.user.id);
-    const [session] = await transaction
-      .select({ id: schema.authSessions.id })
-      .from(schema.authSessions)
-      .where(
-        and(
-          eq(schema.authSessions.id, actor.session.id),
-          eq(schema.authSessions.userId, actor.user.id),
-          sql`${schema.authSessions.expiresAt} > clock_timestamp()`,
-        ),
-      );
-    if (!user || user.banned || user.deletedAt || !session) {
-      throw new APIError('UNAUTHORIZED', { code: 'SESSION_REVOKED', message: 'SESSION_REVOKED' });
-    }
-    if (administering && !administrators.isEnabled(user)) {
-      throw new APIError('FORBIDDEN', { code: 'ADMINISTRATOR_REQUIRED', message: 'ADMINISTRATOR_REQUIRED' });
-    }
-  } else if (administering) {
-    const [{ total }] = await transaction
-      .select({ total: count() })
-      .from(schema.users)
-      .where(sql`'admin' = ANY(string_to_array(${schema.users.role}, ','))`);
-    // The only unauthenticated native admin operation is first-administrator bootstrap from
-    // the local official CLI. HTTP always carries headers/request and cannot use this exception.
-    if (
-      endpoint.path !== '/admin/create-user' ||
-      endpoint.headers ||
-      endpoint.request ||
-      total !== 0 ||
-      values.role !== 'admin'
-    ) {
-      // Creating the credential for the just-created bootstrap user is in the same native transaction.
-      const bootstrapAccount =
-        model === 'account' &&
-        kind === 'create' &&
-        endpoint.path === '/admin/create-user' &&
-        !endpoint.headers &&
-        !endpoint.request &&
-        locked.length === 1 &&
-        locked[0].role === 'admin' &&
-        total === 1;
-      if (!bootstrapAccount)
-        throw new APIError('UNAUTHORIZED', { code: 'ADMINISTRATOR_REQUIRED', message: 'ADMINISTRATOR_REQUIRED' });
-    }
-  }
-  if (model === 'user' && kind === 'create') {
-    if (!administering && typeof values.role === 'string' && values.role.split(',').includes('admin')) {
-      throw new APIError('FORBIDDEN', { code: 'ADMINISTRATOR_REQUIRED', message: 'ADMINISTRATOR_REQUIRED' });
-    }
-    if (values.isAnonymous === true && values.role !== undefined && values.role !== 'user') {
-      throw new APIError('FORBIDDEN', {
-        code: 'GUEST_ADMINISTRATION_FORBIDDEN',
-        message: 'GUEST_ADMINISTRATION_FORBIDDEN',
-      });
-    }
-    if (administering && values.emailVerified === true) {
-      throw new APIError('FORBIDDEN', { code: 'MAILBOX_PROOF_REQUIRED', message: 'MAILBOX_PROOF_REQUIRED' });
-    }
-    return;
-  }
-  if (identities.length === 0) return;
-  const current = locked.filter((user) => identities.includes(user.id));
-  if (kind !== 'delete') {
-    const retiring = await transaction
-      .select({ id: schema.identityRetirements.userId })
-      .from(schema.identityRetirements)
-      .where(inArray(schema.identityRetirements.userId, identities));
-    if (
-      retiring.length > 0 ||
-      current.length !== identities.length ||
-      current.some((user) => user.deletedAt !== null)
-    ) {
-      throw new APIError('UNAUTHORIZED', { code: 'IDENTITY_RETIRED', message: 'IDENTITY_RETIRED' });
-    }
-    if (model === 'session' && current.some((user) => user.banned)) {
-      throw new APIError('FORBIDDEN', { code: 'USER_BANNED', message: 'USER_BANNED' });
-    }
-    if (model === 'account' && current.some((user) => user.isAnonymous)) {
-      throw new APIError('FORBIDDEN', {
-        code: 'GUEST_ACCOUNT_MUTATION_FORBIDDEN',
-        message: 'GUEST_ACCOUNT_MUTATION_FORBIDDEN',
-      });
-    }
-  }
-  if (changesAdministration) {
-    if (values.banExpires instanceof Date) {
-      throw new APIError('BAD_REQUEST', {
-        code: 'EXPLICIT_REACTIVATION_REQUIRED',
-        message: 'EXPLICIT_REACTIVATION_REQUIRED',
-      });
-    }
-    if (current.some((user) => user.isAnonymous)) {
-      throw new APIError('FORBIDDEN', {
-        code: 'GUEST_ADMINISTRATION_FORBIDDEN',
-        message: 'GUEST_ADMINISTRATION_FORBIDDEN',
-      });
-    }
-    const [{ total }] = await transaction
-      .select({ total: count() })
-      .from(schema.users)
-      .where(
-        and(
-          sql`'admin' = ANY(string_to_array(${schema.users.role}, ','))`,
-          eq(schema.users.banned, false),
-          eq(schema.users.isAnonymous, false),
-          isNull(schema.users.deletedAt),
-        ),
-      );
-    let remaining = total;
-    for (const user of current) {
-      const replacement = {
-        role: typeof values.role === 'string' ? values.role : user.role,
-        banned: typeof values.banned === 'boolean' ? values.banned : user.banned,
-        isAnonymous: typeof values.isAnonymous === 'boolean' ? values.isAnonymous : user.isAnonymous,
-        deletedAt: values.deletedAt instanceof Date ? values.deletedAt : user.deletedAt,
-      };
-      if (!administrators.mayChange(user, replacement, remaining)) {
-        throw new APIError('CONFLICT', { code: 'LAST_ENABLED_ADMINISTRATOR', message: 'LAST_ENABLED_ADMINISTRATOR' });
-      }
-      if (administrators.isEnabled(user) && !administrators.isEnabled(replacement)) remaining--;
-    }
-  }
-  if (model === 'user' && typeof values.email === 'string') {
-    for (const user of current) {
-      if (user.email === values.email) continue;
+  const [session] = actor
+    ? await transaction
+        .select({ id: schema.authSessions.id })
+        .from(schema.authSessions)
+        .where(
+          and(
+            eq(schema.authSessions.id, actor.session.id),
+            eq(schema.authSessions.userId, actor.user.id),
+            sql`${schema.authSessions.expiresAt} > clock_timestamp()`,
+          ),
+        )
+    : [];
+  const [administrators] =
+    !actor && request.administering
+      ? await transaction
+          .select({ total: count() })
+          .from(schema.users)
+          .where(sql`${AccountRole.ADMINISTRATOR} = ANY(string_to_array(${schema.users.role}, ','))`)
+      : [];
+  const retiring = identities.length
+    ? await transaction
+        .select({ id: schema.identityRetirements.userId })
+        .from(schema.identityRetirements)
+        .where(inArray(schema.identityRetirements.userId, identities))
+    : [];
+  const [enabled] = policy.changesAdministration(request)
+    ? await transaction
+        .select({ total: count() })
+        .from(schema.users)
+        .where(
+          and(
+            sql`${AccountRole.ADMINISTRATOR} = ANY(string_to_array(${schema.users.role}, ','))`,
+            eq(schema.users.banned, false),
+            eq(schema.users.isAnonymous, false),
+            isNull(schema.users.deletedAt),
+          ),
+        )
+    : [];
+  try {
+    const decision = policy.decide(request, {
+      installationExists,
+      actor: actor ? { userId: actor.user.id, sessionValid: Boolean(session) } : null,
+      users: locked,
+      targetIds: identities,
+      retiringIds: retiring.map((item) => item.id),
+      administratorCount: administrators?.total ?? 0,
+      enabledAdministratorCount: enabled?.total ?? 0,
+    });
+    for (const userId of decision.invalidateRecoveryFor)
       await native.deleteMany({
         model: 'verification',
         where: [
-          { field: 'value', value: user.id },
+          { field: 'value', value: userId },
           { field: 'identifier', operator: 'starts_with', value: 'reset-password:' },
         ],
       });
-    }
+    return decision;
+  } catch (error) {
+    if (!(error instanceof AuthenticationMutationError)) throw error;
+    const status = nativeRejectionStatus(error.code, request.administering && !actor);
+    throw new APIError(status, { code: error.code, message: error.code });
+  }
+}
+
+function nativeRejectionStatus(code: AuthenticationMutationErrorCode, unauthenticatedAdministration: boolean) {
+  switch (code) {
+    case AuthenticationMutationErrorCode.INSTALLATION_NOT_READY:
+      return 'SERVICE_UNAVAILABLE';
+    case AuthenticationMutationErrorCode.SESSION_REVOKED:
+    case AuthenticationMutationErrorCode.IDENTITY_RETIRED:
+      return 'UNAUTHORIZED';
+    case AuthenticationMutationErrorCode.ADMINISTRATOR_REQUIRED:
+      return unauthenticatedAdministration ? 'UNAUTHORIZED' : 'FORBIDDEN';
+    case AuthenticationMutationErrorCode.EXPLICIT_REACTIVATION_REQUIRED:
+      return 'BAD_REQUEST';
+    case AuthenticationMutationErrorCode.LAST_ENABLED_ADMINISTRATOR:
+      return 'CONFLICT';
+    default:
+      return 'FORBIDDEN';
   }
 }
 
 async function mutationIdentityIds(native: DBAdapter, mutation: NativeMutation, kind: string): Promise<string[]> {
-  if (kind === 'create') {
+  if (kind === AuthenticationMutationKind.CREATE) {
     const userId = mutation.data?.userId;
     return typeof userId === 'string' ? [userId] : [];
   }

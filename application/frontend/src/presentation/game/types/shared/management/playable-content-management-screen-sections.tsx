@@ -211,7 +211,7 @@ function ReviewItemSummaryCard({
           </Badge>
         </SplitWrapRow>
         <SupportingText>
-          {t(`${translationRoot}.itemStats`, {
+          {t(`${translationRoot}.${item.timeLimit === null ? 'untimedItemStats' : 'itemStats'}`, {
             points: String(item.points),
             seconds: String(item.timeLimit),
           })}
@@ -319,7 +319,7 @@ export function ReviewPanel({
   const issueCount = itemSummaries.length - readyCount;
   const hasItems = items.length > 0;
   const isReadyForPlay = gameTitle.trim().length > 0 && hasItems && issueCount === 0;
-  const totalDuration = items.reduce((sum, item) => sum + item.timeLimit, 0);
+  const totalDuration = items.reduce((sum, item) => sum + (item.timeLimit ?? 0), 0);
 
   return (
     <ElevatedPanel padding="lg">
@@ -344,9 +344,12 @@ export function ReviewPanel({
           <ReviewMetricCard label={t(`${translationRoot}.incomplete`)} value={String(issueCount)} />
           <ReviewMetricCard
             label={t(`${translationRoot}.reviewTotalDurationLabel`)}
-            value={t(`${translationRoot}.reviewTotalDurationValue`, {
-              seconds: String(totalDuration),
-            })}
+            value={t(
+              `${translationRoot}.${items.some((item) => item.timeLimit === null) ? 'reviewUntimedDurationValue' : 'reviewTotalDurationValue'}`,
+              {
+                seconds: String(totalDuration),
+              },
+            )}
           />
         </ResponsiveGrid>
         <ResponsiveGrid columns={{ base: 1, lg: 2 }} gap="lg">

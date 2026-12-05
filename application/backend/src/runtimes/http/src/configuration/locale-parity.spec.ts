@@ -24,14 +24,14 @@ function listSourceFiles(directory: string): string[] {
     const entryPath = join(directory, entry.name);
 
     if (entry.isDirectory()) {
-      if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === 'coverage') {
+      if (['node_modules', 'dist', 'coverage', 'test-utils'].includes(entry.name)) {
         return [];
       }
 
       return listSourceFiles(entryPath);
     }
 
-    return /\.(ts|tsx)$/.test(entry.name) ? [entryPath] : [];
+    return /\.(ts|tsx)$/.test(entry.name) && !/\.(spec|test)\./.test(entry.name) ? [entryPath] : [];
   });
 }
 

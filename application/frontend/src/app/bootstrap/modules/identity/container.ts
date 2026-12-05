@@ -14,6 +14,7 @@ import { ResetPasswordUseCase } from '../../../../application/identity/use-cases
 import { UpdateProfileUseCase } from '../../../../application/identity/use-cases/update-profile-use-case';
 import { ROUTE_FACTORY, type RouteFactory } from '../../../../application/shared/ports/routing.port';
 import { AuthRepositoryToken } from '../../../../domains/identity/ports/auth-repository';
+import { IdentityLinkingPolicy } from '../../../../domains/identity/services/identity-linking-policy';
 import { GraphqlClient } from '../../../../infrastructure/graphql/client/graphql-client';
 import { CapWidgetAdapter } from '../../../../infrastructure/identity/cap-widget.adapter';
 import { IdentityLinkingHint } from '../../../../infrastructure/identity/identity-linking-hint';
@@ -25,6 +26,9 @@ import { AppAuthProviderFactory } from './app-auth-provider-factory';
 import { AppCaptchaProviderFactory } from './app-captcha-provider-factory';
 
 export const identityContainerModule = new ContainerModule(({ bind }) => {
+  bind(IdentityLinkingPolicy)
+    .toDynamicValue(() => new IdentityLinkingPolicy())
+    .inSingletonScope();
   bind(CaptchaWidgetPortToken).to(CapWidgetAdapter).inSingletonScope();
   bind(AppCaptchaProviderFactory).toSelf().inSingletonScope();
   bind(AppProviderFactoryToken).toService(AppCaptchaProviderFactory);

@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { DatabasePartySettingsMapper } from '@pleey/backend-database/mapping';
 import { ThemeIdentifier } from '@pleey/backend-themes/application';
 import {
   OrganizationAuthorization,
@@ -21,6 +20,7 @@ import {
   DrizzleOrganizationRepository,
   DrizzleProjectRepository,
 } from '@pleey/backend-workspaces/infrastructure';
+import { PartySettingsPolicy } from '@pleey/domain/party';
 import { SharedServicesModule } from '../shared/shared-services.module.js';
 
 @Module({
@@ -34,7 +34,7 @@ import { SharedServicesModule } from '../shared/shared-services.module.js';
     OrganizationIdentifier,
     OrganizationMemberIdentifier,
     ThemeIdentifier,
-    DatabasePartySettingsMapper,
+    PartySettingsPolicy,
     DrizzleOrganizationRepository,
     DrizzleOrganizationMemberRepository,
     { provide: OrganizationRepositoryProvider, useExisting: DrizzleOrganizationRepository },

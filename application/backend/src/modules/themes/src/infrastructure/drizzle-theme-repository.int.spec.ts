@@ -1,4 +1,4 @@
-import { organizations } from '@pleey/backend-database/schema';
+import { DatabaseMediaAssetStatus, mediaAssets, organizations, themeAssets } from '@pleey/backend-database/schema';
 import { describe, expect, it } from 'vitest';
 import { ThemeErrorCode } from '../domain/errors/theme-error.js';
 import { ThemeFixtureFactory } from '../test-utils/fixtures/theme-fixture-factory.js';
@@ -11,7 +11,7 @@ describe('DrizzleThemeRepository', () => {
     { provider: 'PostgreSQL', url: serverUrl, enabled: Boolean(serverUrl) },
   ])('$provider themes', ({ url, enabled }) => {
     it.skipIf(!enabled)(
-      'protects revision updates and scopes filtered pages and binary assets',
+      'protects revision updates and scopes filtered pages and ready assets',
       async () => {
         // Arrange
         const fixture = await ThemePersistenceFixture.open(url);
@@ -40,16 +40,22 @@ describe('DrizzleThemeRepository', () => {
             await fixture.repository.findPage(organizationId, { page: 1, pageSize: 10, search: '  meetup  ' }),
           ).toMatchObject({ totalCount: 1, overallCount: 2, items: [{ id: theme.id, revision: 2 }] });
           expect(await fixture.repository.findById(unrelatedId, theme.id)).toBeNull();
-          const asset = await fixture.repository.createAsset(organizationId, {
-            content: new Uint8Array([0, 255, 7]),
-            width: 10,
-            height: 20,
-          });
+          const [file] = await fixture.database
+            .insert(mediaAssets)
+            .values({
+              objectKey: 'ready/theme',
+              uri: '/private',
+              mimeType: 'image/webp',
+              byteSize: 10,
+              status: DatabaseMediaAssetStatus.READY,
+            })
+            .returning();
+          const [asset] = await fixture.database
+            .insert(themeAssets)
+            .values({ organizationId, mediaAssetId: file.id, width: 10, height: 10 })
+            .returning();
+          expect(await fixture.repository.assetBelongsToOrganization(organizationId, asset.id)).toBe(true);
           expect(await fixture.repository.assetBelongsToOrganization(unrelatedId, asset.id)).toBe(false);
-          expect(await fixture.repository.findAsset(asset.id)).toEqual({
-            content: Buffer.from([0, 255, 7]),
-            mimeType: 'image/webp',
-          });
         } finally {
           await fixture.close();
         }

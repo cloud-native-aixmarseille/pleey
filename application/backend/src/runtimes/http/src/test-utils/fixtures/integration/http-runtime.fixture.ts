@@ -6,9 +6,12 @@ import { AppEnvironment } from '@pleey/backend-configuration';
 import { DrizzleRequestLimiter } from '@pleey/backend-database/limits';
 import { getDrizzleToken } from '@pleey/backend-database/runtime';
 import { games, parties, partyParticipants } from '@pleey/backend-database/schema';
+import { importFailureQueue, importQueue } from '@pleey/backend-games/deployment';
 import { IdentityMaintenanceFixture } from '@pleey/backend-identity/testing';
 import { PgBoss } from '@pleey/backend-jobs/runtime';
+import { mediaJobQueues } from '@pleey/backend-media/infrastructure';
 import { partyRuntimeQueue } from '@pleey/backend-parties/infrastructure';
+import type { CapabilityValues } from '@pleey/domain/capabilities';
 import { DEFAULT_PARTY_SETTINGS } from '@pleey/domain/party';
 import { createHttpRuntime } from '../../../composition/create-http-runtime.js';
 import { loadAppRuntimeConfiguration } from '../../../configuration/load-app-runtime-configuration.js';
@@ -19,21 +22,28 @@ class FixtureResources {}
 
 export class HttpRuntimeFixture {
   readonly identity = new IdentityMaintenanceFixture();
-  readonly capabilities = createStartupCapabilitiesFixture();
-  readonly configuration = loadAppRuntimeConfiguration(
-    new AppEnvironment({
-      APP_VERSION: '0.0.0-qualification',
-      BETTER_AUTH_SECRET: 'test-authentication-secret-at-least-32-bytes',
-      FRONTEND_URL: 'http://localhost:3000',
-      FRONTEND_REQUIRE_HTTPS: 'false',
-    }),
-    this.capabilities.values,
-  );
+  readonly capabilities;
+  readonly configuration;
+  constructor(options: { capabilities?: Partial<CapabilityValues>; environment?: NodeJS.ProcessEnv } = {}) {
+    this.capabilities = createStartupCapabilitiesFixture(options.capabilities);
+    this.configuration = loadAppRuntimeConfiguration(
+      new AppEnvironment({
+        APP_VERSION: '0.0.0-qualification',
+        BETTER_AUTH_SECRET: 'test-authentication-secret-at-least-32-bytes',
+        FRONTEND_URL: 'http://localhost:3000',
+        FRONTEND_REQUIRE_HTTPS: 'false',
+        ...options.environment,
+      }),
+      this.capabilities.values,
+    );
+  }
   application!: INestApplication;
 
   async open(url?: string) {
     await this.identity.open(url);
     await this.identity.jobs.createQueue(partyRuntimeQueue.name, partyRuntimeQueue.options);
+    for (const queue of [importFailureQueue, importQueue, ...mediaJobQueues])
+      await this.identity.jobs.createQueue(queue.name, queue.options);
     const runtime = createHttpRuntime(this.configuration);
     const module = await Test.createTestingModule({
       imports: [

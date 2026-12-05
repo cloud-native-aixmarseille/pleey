@@ -3,7 +3,7 @@ export const dashboardFr = {
     guide: {
       workspace: 'Choisissez une organisation et un projet. Le catalogue affiche les jeux du projet sélectionné.',
       create_game:
-        "Créez un quiz ou un jeu de pronostics, puis ouvrez son éditeur pour ajouter du contenu. Sélectionnez d'abord un projet.",
+        "Sélectionnez un projet, puis créez un quiz ou un jeu de pronostics. Si les imports sont activés, vous pouvez envoyer un fichier et suivre son traitement. Après un rechargement, rouvrez la fenêtre d'import pour retrouver la même demande. Un nouvel envoi crée un autre jeu.",
       create_party:
         "Utilisez la carte d'un jeu pour créer une partie. Vérifiez ses paramètres et son éventuel mot de passe avant de confirmer. Les actions désactivées indiquent ce qui manque.",
       launch:
@@ -88,6 +88,31 @@ export const dashboardFr = {
         hidePasswordCta: 'Masquer',
       },
       import: {
+        disabled:
+          "Le traitement des imports est désactivé sur cette installation. Les fichiers acceptés sont conservés jusqu'à sa réactivation.",
+        status: {
+          queued: 'En attente de traitement',
+          processing: "Traitement de l'import",
+          succeeded: 'Le jeu importé est prêt',
+          failed: "Échec de l'import",
+        },
+        awaitingConfirmation: 'Vérification de la réception de votre import...',
+        notAccepted:
+          "Aucun import accepté n'a été trouvé. Sélectionnez le même fichier et réessayez. L'identifiant de la demande sera conservé.",
+        connectionInterrupted:
+          'La connexion a été interrompue. Le traitement peut continuer. Nous vérifions la même demande.',
+        retainedInput: 'Fichier source : {{fileName}}',
+        failedItem: 'Vérifiez la question {{number}} dans le fichier source.',
+        closeHelp:
+          'Vous pouvez fermer cette fenêtre. Le traitement accepté continue et ce navigateur peut retrouver son état.',
+        openResult: 'Ouvrir le jeu importé',
+        startNew: 'Importer un autre fichier',
+        retrySubmission: 'Réessayer cette demande',
+        refresh: "Vérifier l'état",
+        conflict: 'Cette demande contient un autre fichier. Sélectionnez le fichier original pour la retrouver.',
+        accessRevoked: "Vous n'avez plus la permission de publier cet import.",
+        browserStorageUnavailable:
+          "Le stockage du navigateur est indisponible. Activez-le pour conserver l'identifiant avant l'envoi.",
         title: 'Importer un jeu depuis un fichier',
         description: "Créez un jeu et remplissez-le avec le contenu d'un fichier.",
         typeLabel: 'Type de jeu',
@@ -106,7 +131,7 @@ export const dashboardFr = {
         templateMarkdown: 'Modèle Markdown',
         templatePlaintext: 'Modèle texte brut',
         submit: 'Créer et importer',
-        pending: 'Importation...',
+        pending: 'Envoi en cours...',
         success: 'Le jeu a été importé.',
         emptyError: 'Le fichier sélectionné est vide.',
         unsupportedFormat: "Ce format de fichier n'est pas pris en charge.",

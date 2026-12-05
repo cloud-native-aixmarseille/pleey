@@ -15,7 +15,8 @@ export function createArchitectureFixture() {
     "application/backend/src/modules/games": "@pleey/backend-games",
     "application/backend/src/platform/primitives": "@pleey/backend-primitives",
     "application/backend/src/runtimes/http": "@pleey/backend-http",
-    "application/backend/src/runtimes/migrate": "@pleey/backend-migrate",
+    "application/backend/src/runtimes/admin": "@pleey/backend-admin",
+    "application/upgrade": "@pleey/upgrade",
     "application/frontend": "@pleey/frontend-web",
     "application/domain": "@pleey/domain",
     e2e: "@pleey/e2e",
@@ -28,12 +29,14 @@ export function createArchitectureFixture() {
         name,
         exports: {
           "./public": { "pleey-source": "./src/public.ts" },
+          "./runtime": { "pleey-source": "./src/exports/runtime.ts" },
           "./domain": { "pleey-source": "./src/exports/domain.ts" },
         },
         dependencies:
           directory === "application/backend/src/runtimes/http" ? { "@pleey/backend-identity": "workspace:*" } : {},
       }),
     );
+    write(`${directory}/src/exports/runtime.ts`, "export const value = 1;");
     write(`${directory}/src/public.ts`, "export const value = 1; export type Value = number;");
     write(`${directory}/src/exports/domain.ts`, "export class PrivateRepository {}");
     const link = join(root, "node_modules", name);
@@ -47,6 +50,7 @@ export function createArchitectureFixture() {
     join(root, "scripts/shared/backend-workspaces.cjs"),
   );
   copyFileSync(join(repository, "biome.json"), join(root, "biome.json"));
+  copyFileSync(join(repository, "application/biome-server.json"), join(root, "application/biome-server.json"));
   copyFileSync(join(repository, "application/backend/biome.json"), join(root, "application/backend/biome.json"));
   cpSync(join(repository, "application/backend/biome"), join(root, "application/backend/biome"), { recursive: true });
   copyFileSync(

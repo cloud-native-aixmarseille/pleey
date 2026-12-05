@@ -2,7 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ProjectAccessService } from '@pleey/backend-workspaces/api';
 import type { GameTypeId } from '@pleey/domain/game';
 import { type UserId } from '@pleey/domain/identity';
-import { QuizHasPartiesError, QuizNotFoundError } from '../../../../domain/types/quiz/errors/index.js';
+import { Quiz } from '../../../../domain/types/quiz/entities/quiz.js';
+import { QuizNotFoundError } from '../../../../domain/types/quiz/errors/index.js';
 import type { QuizManagementRepository } from '../../../../domain/types/quiz/ports/quiz-management.repository.js';
 import { QuizManagementRepositoryProvider } from '../../../../domain/types/quiz/ports/quiz-management.repository.js';
 
@@ -22,12 +23,7 @@ export class DeleteQuizUseCase {
 
     await this.accessGuard.assertCanManageProject(quiz.projectId, userId);
 
-    if (await this.quizRepository.hasParties(quiz.gameId)) {
-      throw new QuizHasPartiesError({
-        gameId: quiz.gameId,
-        quizId: quiz.id,
-      });
-    }
+    Quiz.assertDeletable(quiz.gameId, await this.quizRepository.hasParties(quiz.gameId));
 
     await this.quizRepository.delete(quiz.id);
 

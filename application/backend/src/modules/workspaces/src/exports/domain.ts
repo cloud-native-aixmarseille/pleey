@@ -6,6 +6,7 @@ export {
 export { OrganizationRepositoryProvider } from '../domain/organizations/ports/organization.repository.js';
 export type { OrganizationMemberRepository } from '../domain/organizations/ports/organization-member.repository.js';
 export { OrganizationMemberRepositoryProvider } from '../domain/organizations/ports/organization-member.repository.js';
+export { DefaultWorkspacePolicy } from '../domain/organizations/services/default-workspace-policy.js';
 export {
   OrganizationMembershipPolicy,
   OrganizationMembershipPolicyProvider,

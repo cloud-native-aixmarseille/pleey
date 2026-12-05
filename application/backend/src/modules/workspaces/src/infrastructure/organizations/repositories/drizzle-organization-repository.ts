@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { DatabasePartySettingsMapper } from '@pleey/backend-database/mapping';
 import { type Database, InjectDrizzle } from '@pleey/backend-database/runtime';
 import { organizations } from '@pleey/backend-database/schema';
 import { ThemeIdentifier } from '@pleey/backend-themes/api';
+import { PartySettingsPolicy } from '@pleey/domain/party';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { OrganizationIdentifier } from '../../../application/shared/services/identifiers/organization-identifier.js';
 import { Organization, type OrganizationId } from '../../../domain/organizations/entities/organization.js';
@@ -14,7 +14,7 @@ export class DrizzleOrganizationRepository implements OrganizationRepository {
   constructor(
     @InjectDrizzle() private readonly database: Database,
     private readonly organizationIdentifier: OrganizationIdentifier,
-    private readonly partySettingsMapper: DatabasePartySettingsMapper,
+    private readonly partySettings: PartySettingsPolicy,
     private readonly themeIdentifier: ThemeIdentifier,
   ) {}
 
@@ -30,9 +30,7 @@ export class DrizzleOrganizationRepository implements OrganizationRepository {
         description,
         defaultThemeId: defaults.defaultThemeId,
         defaultPartySettings:
-          defaults.defaultPartySettings === null
-            ? null
-            : this.partySettingsMapper.toPersistedPartySettings(defaults.defaultPartySettings),
+          defaults.defaultPartySettings === null ? null : this.partySettings.copy(defaults.defaultPartySettings),
       })
       .returning();
     return this.toDomain(organization);
@@ -51,9 +49,7 @@ export class DrizzleOrganizationRepository implements OrganizationRepository {
         description,
         defaultThemeId: defaults.defaultThemeId,
         defaultPartySettings:
-          defaults.defaultPartySettings === null
-            ? null
-            : this.partySettingsMapper.toPersistedPartySettings(defaults.defaultPartySettings),
+          defaults.defaultPartySettings === null ? null : this.partySettings.copy(defaults.defaultPartySettings),
       })
       .where(and(eq(organizations.id, id), isNull(organizations.deletedAt)))
       .returning();
@@ -95,7 +91,7 @@ export class DrizzleOrganizationRepository implements OrganizationRepository {
       organization.description,
       organization.createdAt,
       organization.updatedAt,
-      this.partySettingsMapper.toOptionalPartySettings(organization.defaultPartySettings),
+      this.partySettings.normalizeOptional(organization.defaultPartySettings),
       this.themeIdentifier.parse(organization.defaultThemeId),
     );
   }

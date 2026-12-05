@@ -1,8 +1,5 @@
-import type {
-  AnonymousParticipationExpiry,
-  GuestRetirement,
-  GuestRetirementOperation,
-} from '../ports/guest-retirement.js';
+import type { GuestRetirementOperation } from '../../../domain/types/guest-retirement.js';
+import type { AnonymousParticipationExpiry, GuestRetirement } from '../ports/guest-retirement.js';
 
 export class RetireGuestUseCase {
   constructor(

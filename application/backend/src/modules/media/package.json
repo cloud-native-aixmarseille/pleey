@@ -54,10 +54,10 @@
       "types": "./dist/exports/persistence.d.ts",
       "default": "./dist/exports/persistence.js"
     },
-    "./migration": {
-      "pleey-source": "./src/exports/migration.ts",
-      "types": "./dist/exports/migration.d.ts",
-      "default": "./dist/exports/migration.js"
+    "./deployment": {
+      "pleey-source": "./src/exports/deployment.ts",
+      "types": "./dist/exports/deployment.d.ts",
+      "default": "./dist/exports/deployment.js"
     }
   },
   "scripts": {
@@ -72,21 +72,18 @@
     "format": "biome format --config-path biome.json --write ."
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1171.0",
-    "@aws-sdk/s3-request-presigner": "^3.1171.0",
-    "@aws-sdk/util-format-url": "^3.972.60",
     "@nestjs/common": "^12.5.1",
     "@pleey/backend-capabilities": "workspace:*",
     "@pleey/backend-configuration": "workspace:*",
     "@pleey/backend-database": "workspace:*",
     "@pleey/backend-primitives": "workspace:*",
     "@pleey/domain": "workspace:*",
-    "@smithy/protocol-http": "^5.6.2",
     "drizzle-orm": "^0.45.4",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "sharp": "^0.35.5",
-    "uuid": "^14.0.3"
+    "uuid": "^14.0.3",
+    "@pleey/backend-file-storage": "workspace:*",
+    "@pleey/backend-jobs": "workspace:*"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",

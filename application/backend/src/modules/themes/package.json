@@ -43,6 +43,11 @@
       "pleey-source": "./src/exports/contracts.ts",
       "types": "./dist/exports/contracts.d.ts",
       "default": "./dist/exports/contracts.js"
+    },
+    "./persistence": {
+      "pleey-source": "./src/exports/persistence.ts",
+      "types": "./dist/exports/persistence.d.ts",
+      "default": "./dist/exports/persistence.js"
     }
   },
   "scripts": {
@@ -58,15 +63,14 @@
   },
   "dependencies": {
     "@nestjs/common": "^12.5.1",
-    "@pleey/backend-capabilities": "workspace:*",
     "@pleey/backend-database": "workspace:*",
     "@pleey/backend-primitives": "workspace:*",
     "@pleey/domain": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "sharp": "^0.35.5",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@pleey/backend-media": "workspace:*"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",

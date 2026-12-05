@@ -74,7 +74,9 @@
     "better-auth": "^1.7.29",
     "@pleey/backend-jobs": "workspace:*",
     "drizzle-orm": "0.45.4",
-    "@pleey/backend-capabilities": "workspace:*"
+    "@pleey/backend-capabilities": "workspace:*",
+    "@pleey/backend-file-storage": "workspace:*",
+    "range-parser": "^2.0.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",

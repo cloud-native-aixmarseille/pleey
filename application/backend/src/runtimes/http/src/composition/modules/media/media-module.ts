@@ -1,24 +1,37 @@
 import { type DynamicModule, Module } from '@nestjs/common';
-import { MediaMutationService } from '@pleey/backend-media/application';
+import { QuizQuestionIdentifier } from '@pleey/backend-games/application';
 import {
-  MediaAccessIssuer,
-  MediaAssetPublisher,
-  MediaObjectStorage,
-  MediaProcessor,
-} from '@pleey/backend-media/domain';
+  DrizzleQuestionMediaPublication,
+  DrizzleQuestionMediaReferences,
+  QuestionMediaModule,
+} from '@pleey/backend-games/persistence';
+import { GetMediaProcessingUseCase, MediaFiles, SubmitMediaProcessingUseCase } from '@pleey/backend-media/application';
+import { MediaAccessIssuer } from '@pleey/backend-media/domain';
 import {
   DrizzleMediaAccessIssuer,
-  DrizzleMediaAssetLifecycle,
-  DrizzleMediaAssetPublisher,
-  LegacyQuestionMediaMigrator,
-  MEDIA_PROCESSING_CONFIG,
-  MEDIA_STORAGE_CONFIG,
-  S3MediaObjectStorage,
-  SharpFfmpegMediaProcessor,
+  MEDIA_ACCESS_TTL_SECONDS,
+  MediaProcessingPersistenceModule,
+  StoredMediaFiles,
 } from '@pleey/backend-media/infrastructure';
+import { DrizzlePartyMediaReferences, PartyMediaReferencesModule } from '@pleey/backend-parties/persistence';
 import { createDomainError } from '@pleey/backend-primitives/errors';
+import {
+  DrizzleThemeMediaPublication,
+  DrizzleThemeMediaReferences,
+  ThemeMediaAccess,
+  ThemeMediaModule,
+} from '@pleey/backend-themes/persistence';
+import { OrganizationIdentifier } from '@pleey/backend-workspaces/api';
+import {
+  DrizzleWorkspacePublicationAccess,
+  WorkspacePublicationAccessModule,
+} from '@pleey/backend-workspaces/persistence';
 import { Capability, CapabilityErrorCode } from '@pleey/domain/capabilities';
+import { MediaDeliveryUrls } from '@pleey/domain/media';
 import type { AppRuntimeConfiguration } from '../../../configuration/app-runtime-configuration.token.js';
+import { MediaProcessingResolver } from '../../../presentation/media/graphql/media-processing-resolver.js';
+import { MediaProcessingUploadReader } from '../../../presentation/media/graphql/media-processing-upload-reader.js';
+import { SharedServicesModule } from '../shared/shared-services.module.js';
 
 @Module({})
 export class MediaModule {
@@ -32,29 +45,43 @@ export class MediaModule {
     return {
       module: MediaModule,
       global: true,
+      imports: [
+        SharedServicesModule,
+        MediaProcessingPersistenceModule.register(
+          [
+            QuestionMediaModule,
+            ThemeMediaModule.register([WorkspacePublicationAccessModule], {
+              provide: ThemeMediaAccess,
+              useExisting: DrizzleWorkspacePublicationAccess,
+            }),
+            PartyMediaReferencesModule,
+          ],
+          [DrizzleQuestionMediaPublication, DrizzleThemeMediaPublication],
+          [DrizzleQuestionMediaReferences, DrizzleThemeMediaReferences, DrizzlePartyMediaReferences],
+        ),
+      ],
       providers: [
-        MediaMutationService,
-        DrizzleMediaAssetLifecycle,
+        GetMediaProcessingUseCase,
+        SubmitMediaProcessingUseCase,
+        QuizQuestionIdentifier,
+        OrganizationIdentifier,
+        MediaProcessingResolver,
+        MediaProcessingUploadReader,
         ...(configuration.capabilities[Capability.MEDIA]
           ? [
-              { provide: MEDIA_STORAGE_CONFIG, useValue: configuration.mediaStorage },
-              { provide: MEDIA_PROCESSING_CONFIG, useValue: configuration.mediaProcessing },
+              { provide: MEDIA_ACCESS_TTL_SECONDS, useValue: configuration.mediaAccessTtlSeconds },
+              MediaDeliveryUrls,
               DrizzleMediaAccessIssuer,
-              DrizzleMediaAssetPublisher,
-              S3MediaObjectStorage,
-              SharpFfmpegMediaProcessor,
-              LegacyQuestionMediaMigrator,
+              StoredMediaFiles,
+              { provide: MediaFiles, useExisting: StoredMediaFiles },
               { provide: MediaAccessIssuer, useExisting: DrizzleMediaAccessIssuer },
-              { provide: MediaAssetPublisher, useExisting: DrizzleMediaAssetPublisher },
-              { provide: MediaObjectStorage, useExisting: S3MediaObjectStorage },
-              { provide: MediaProcessor, useExisting: SharpFfmpegMediaProcessor },
             ]
           : [
               { provide: MediaAccessIssuer, useValue: { issue: unavailable } },
-              { provide: MediaAssetPublisher, useValue: { publish: unavailable, discard: unavailable } },
+              { provide: MediaFiles, useValue: { open: unavailable } },
             ]),
       ],
-      exports: [MediaMutationService, DrizzleMediaAssetLifecycle, MediaAccessIssuer],
+      exports: [MediaProcessingPersistenceModule, MediaAccessIssuer, MediaFiles],
     };
   }
 }

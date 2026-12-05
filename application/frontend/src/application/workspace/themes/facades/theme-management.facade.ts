@@ -2,6 +2,7 @@ import type { PaginationQuery } from '@pleey/domain/pagination';
 import type { ThemeDocument, ThemeId } from '@pleey/domain/theme';
 import { inject, injectable } from 'inversify';
 import type { OrganizationId } from '../../../../domains/organization/entities/organization';
+import type { ThemeDraft, ThemeDraftScope } from '../../../../domains/theme/entities/theme-draft';
 import {
   type SaveThemeCommand,
   type ThemeRepository,
@@ -10,12 +11,7 @@ import {
 import { ThemeDocumentNormalizer } from '../../../../domains/theme/services/theme-document-normalizer';
 import { ThemePaletteGenerator } from '../../../../domains/theme/services/theme-palette-generator';
 import { type ThemeTemplateDownloadPort, ThemeTemplateDownloadPortToken } from '../ports/theme-document-transfer.port';
-import {
-  type ThemeDraft,
-  type ThemeDraftPort,
-  ThemeDraftPortToken,
-  type ThemeDraftScope,
-} from '../ports/theme-draft.port';
+import { type ThemeDraftPort, ThemeDraftPortToken } from '../ports/theme-draft.port';
 import { ThemeDocumentImportService } from '../services/theme-document-import.service';
 import { ThemeDocumentTemplateFactory } from '../services/theme-document-template.factory';
 @injectable()
@@ -56,15 +52,8 @@ export class ThemeManagementFacade {
   save(command: SaveThemeCommand) {
     return this.repository.save({ ...command, document: this.normalize(command.document) });
   }
-  upload(organizationId: OrganizationId, file: File) {
-    return this.repository.upload(organizationId, file);
-  }
-  importDocument(
-    organizationId: OrganizationId,
-    file: File,
-    options: { readonly allowAssetUpload: boolean },
-  ): Promise<ThemeDocument> {
-    return this.importer.execute(organizationId, file, options);
+  importDocument(file: File, options: { readonly allowAssetUpload: boolean }) {
+    return this.importer.execute(file, options);
   }
   downloadTemplate(): void {
     this.templateDownload.download(this.templateFactory.create());

@@ -8,7 +8,6 @@ export class PlayableItemEditorStateFixtureFactory {
       id: null,
       kind: 'multiple',
       media: null,
-      mediaFile: null,
       optionTexts: ['Alpha', 'Beta', 'Gamma', ''],
       points: '1000',
       text: 'Question?',

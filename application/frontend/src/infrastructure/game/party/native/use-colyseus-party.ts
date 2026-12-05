@@ -1,14 +1,9 @@
 import { useRoom, useRoomState } from '@colyseus/react';
 import {
-  PARTY_RUNTIME_NOTICE_KINDS,
   PartyCommandKind,
   PartyConnectionIntent,
   PartyMediaStatus,
   type PartyRealtimeCommand,
-  PartyRoundState,
-  type PartyRuntimeNoticeKind,
-  PartyRuntimePhase,
-  PartyStatus,
 } from '@pleey/domain/party';
 import { useActorRef, useSelector } from '@xstate/react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
@@ -18,6 +13,12 @@ import {
   type PartyJourneyCommand,
   PartyJourneyStatus,
 } from '../../../../application/game/party/shared/ports/party-journey';
+import type { PartyCommandReconciliationPolicy } from '../../../../domains/game/party/services/party-command-reconciliation-policy';
+import type {
+  PartyConnectionPolicy,
+  PartyEntryIntent,
+  PreparedPartyConnection,
+} from '../../../../domains/game/party/services/party-connection-policy';
 import {
   PARTY_MANAGEMENT_ERROR_DEFINITIONS,
   PartyManagementErrorCode,
@@ -26,29 +27,31 @@ import type { MediaAccessGrant } from '../../../../domains/media/ports/media-acc
 import { createDomainError } from '../../../../domains/shared/errors/domain-error';
 import type { ColyseusPartyClient, NativePartyRoom } from './colyseus-party-client';
 import type { ColyseusPartyProjection } from './colyseus-party-projection';
-import { partyCommandWorkflow } from './party-command-workflow';
-import {
-  type PartyEntryIntent,
-  type PreparedPartyConnection,
-  partyConnectionWorkflow,
-} from './party-connection-workflow';
+import { createPartyCommandWorkflow } from './party-command-workflow';
+import { createPartyConnectionWorkflow } from './party-connection-workflow';
 import { partyErrorMessage } from './party-error-message';
 
 export function useColyseusParty({
   client,
   projection,
+  connectionPolicy,
+  commandPolicy,
   identitySessionId,
   identityAvailable,
   identityChecked,
 }: {
   readonly client: ColyseusPartyClient;
   readonly projection: ColyseusPartyProjection;
+  readonly connectionPolicy: PartyConnectionPolicy;
+  readonly commandPolicy: PartyCommandReconciliationPolicy;
   readonly identitySessionId: string | null;
   readonly identityAvailable: boolean;
   readonly identityChecked: boolean;
 }): PartyJourney {
+  const connectionWorkflow = useMemo(() => createPartyConnectionWorkflow(connectionPolicy), [connectionPolicy]);
+  const commandWorkflow = useMemo(() => createPartyCommandWorkflow(commandPolicy), [commandPolicy]);
   const connectionActor = useActorRef(
-    partyConnectionWorkflow.provide({
+    connectionWorkflow.provide({
       actors: {
         prepare: fromPromise<PreparedPartyConnection, PartyEntryIntent>(({ input, signal }) =>
           client.prepare(input, signal),
@@ -56,7 +59,7 @@ export function useColyseusParty({
       },
     }),
   );
-  const commandActor = useActorRef(partyCommandWorkflow);
+  const commandActor = useActorRef(commandWorkflow);
   const connection = useSelector(connectionActor, (state) => state);
   const command = useSelector(commandActor, (state) => state);
   const [notice, setNotice] = useState<PartyJourney['notice']>(null);
@@ -75,11 +78,10 @@ export function useColyseusParty({
   const currentIdentity = Boolean(identityAvailable && attachment?.identitySessionId === identitySessionId);
   const ready = currentIdentity && connection.matches(PartyJourneyStatus.OBSERVING);
   // Retain the last known safety constraint across socket/seat loss. A missing projection is not a safe pause.
-  const timedPlay =
-    currentIdentity && native?.common
-      ? native.common.status === PartyStatus.ACTIVE &&
-        (native.common.roundState === PartyRoundState.READING || native.common.roundState === PartyRoundState.OPEN)
-      : lastTimedPlay;
+  const timedPlay = connectionPolicy.isTimedPlay(
+    currentIdentity && native?.common ? native.common : null,
+    lastTimedPlay,
+  );
   useEffect(() => {
     if (currentIdentity && native?.common) setLastTimedPlay(timedPlay);
   }, [currentIdentity, native?.common, timedPlay]);
@@ -111,17 +113,11 @@ export function useColyseusParty({
       roundId: common.roundExecutionId,
     };
     previousDisplay.current = next;
-    if (!previous || previous.partyId !== next.partyId) return;
-    let kind: PartyRuntimeNoticeKind | null = null;
-    if (next.phase === PartyRuntimePhase.LOBBY && previous.phase !== PartyRuntimePhase.LOBBY)
-      kind = PARTY_RUNTIME_NOTICE_KINDS.RewindParty;
-    else if (previous.roundId && next.roundId && previous.roundId !== next.roundId) {
-      if (next.position < previous.position) kind = PARTY_RUNTIME_NOTICE_KINDS.RewindStage;
-      else if (next.position === previous.position) kind = PARTY_RUNTIME_NOTICE_KINDS.RestartStage;
-    }
+    const kind = connectionPolicy.progressNotice(previous, next);
     if (kind) setNotice({ id: `${common.partyId}:${common.revision}`, kind });
   }, [
     currentIdentity,
+    connectionPolicy,
     native?.common?.partyId,
     native?.common?.phase,
     native?.common?.roundExecutionId,
@@ -187,7 +183,7 @@ export function useColyseusParty({
       !party ||
       !room ||
       !nativeConnection ||
-      (input.kind !== PartyCommandKind.CONTROL && !nativeConnection.canControl)
+      !commandPolicy.canSubmit(input.kind, nativeConnection.canControl)
     ) {
       throw createDomainError(
         PARTY_MANAGEMENT_ERROR_DEFINITIONS[PartyManagementErrorCode.PARTY_COMMAND_NOT_AVAILABLE],
@@ -240,7 +236,7 @@ export function useColyseusParty({
     notice,
     consumeNotice: (id) => setNotice((current) => (current?.id === id ? null : current)),
     status: connection.value as PartyJourney['status'],
-    canReload: command.context.execution === null && !timedPlay,
+    canReload: commandPolicy.canReload(command.context.execution !== null, timedPlay),
     errorMessage: projectionFailed
       ? PartyManagementErrorCode.OBSERVE_FAILED
       : partyErrorMessage(connection.context.error),

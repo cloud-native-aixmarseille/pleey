@@ -191,4 +191,27 @@ describe("pagination guard", () => {
     // Assert
     expect(failures.length > 0).toBe(rejected);
   });
+
+  it.each([
+    ["accepts metadata in another file", "page pageSize totalPages totalCount overallCount", undefined],
+    ["rejects incomplete shared metadata", "page pageSize", "operation.graphql: things must select"],
+    [
+      "identifies invalid fragment fields",
+      "page pageSize totalPages totalCount overallCount missing",
+      'fields.graphql: Cannot query field "missing"',
+    ],
+  ])("%s", async (_name, fields, expectedFailure) => {
+    // Arrange
+    const { checkPaginationOperations } = await import(sharedChecker);
+    const schema =
+      "input PaginationInput { page: Int pageSize: Int } type Item { id: ID! } type Page { items: [Item!]! page: Int! pageSize: Int! totalPages: Int! totalCount: Int! overallCount: Int! } type Query { things(input: PaginationInput): Page! }";
+    const documents = [
+      ["operation.graphql", "query Things($input: PaginationInput!) { things(input: $input) { ...PageFields } }"],
+      ["fields.graphql", `fragment PageFields on Page { items { id } ${fields} }`],
+    ];
+    // Act
+    const failures = checkPaginationOperations(schema, documents, graphql);
+    // Assert
+    expect(failures).toEqual(expectedFailure ? [expect.stringContaining(expectedFailure)] : []);
+  });
 });

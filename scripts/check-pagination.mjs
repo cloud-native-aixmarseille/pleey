@@ -249,24 +249,30 @@ export function checkBackendPagination(projectRoot) {
 export function checkPaginationOperations(schemaText, documents, graphql) {
   const {
     buildSchema,
+    concatAST,
     getNamedType,
     isListType,
     isNonNullType,
     Kind,
     parse,
+    Source,
     TypeInfo,
     validate,
     visit,
     visitWithTypeInfo,
   } = graphql;
   const schema = buildSchema(schemaText);
-  const failures = [];
-  for (const [file, text] of documents) {
-    const document = parse(text);
-    failures.push(...validate(schema, document).map((error) => `${file}: ${error.message}`));
-    const fragments = new Map(
-      document.definitions.filter((d) => d.kind === Kind.FRAGMENT_DEFINITION).map((d) => [d.name.value, d]),
-    );
+  const parsedDocuments = documents.map(([file, text]) => [file, parse(new Source(text, file))]);
+  // Match codegen's document scope: a feature operation may reuse a shared fragment.
+  const combinedDocument = concatAST(parsedDocuments.map(([, document]) => document));
+  const failures = validate(schema, combinedDocument).map((error) => {
+    const sources = [...new Set(error.nodes?.map((node) => node.loc?.source.name).filter(Boolean))];
+    return `${sources.join(", ")}: ${error.message}`;
+  });
+  const fragments = new Map(
+    combinedDocument.definitions.filter((d) => d.kind === Kind.FRAGMENT_DEFINITION).map((d) => [d.name.value, d]),
+  );
+  for (const [file, document] of parsedDocuments) {
     const selectedNames = (set, seen = new Set()) =>
       (set?.selections ?? []).flatMap((s) => {
         if (s.kind === Kind.FIELD) return [s.name.value];

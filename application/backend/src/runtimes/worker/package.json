@@ -9,7 +9,8 @@
   "files": [
     "dist/**",
     "!dist/**/*.spec.*",
-    "!dist/test-utils/**"
+    "!dist/test-utils/**",
+    "!dist/exports/testing.*"
   ],
   "exports": {
     "./runtime": {
@@ -21,6 +22,14 @@
       "pleey-source": "./src/load-worker-configuration.ts",
       "types": "./dist/load-worker-configuration.d.ts",
       "default": "./dist/load-worker-configuration.js"
+    },
+    "./testing": {
+      "pleey-source": "./src/exports/testing.ts"
+    },
+    "./processing": {
+      "pleey-source": "./src/exports/processing.ts",
+      "types": "./dist/exports/processing.d.ts",
+      "default": "./dist/exports/processing.js"
     }
   },
   "scripts": {
@@ -49,7 +58,13 @@
     "@pleey/backend-bootstrap": "workspace:*",
     "@pleey/backend-media": "workspace:*",
     "@pleey/domain": "workspace:*",
-    "@pleey/backend-primitives": "workspace:*"
+    "@pleey/backend-primitives": "workspace:*",
+    "@pleey/backend-file-storage": "workspace:*",
+    "@pleey/backend-games": "workspace:*",
+    "sharp": "^0.35.5",
+    "@pleey/backend-workspaces": "workspace:*",
+    "uuid": "^14.0.3",
+    "@pleey/backend-themes": "workspace:*"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
@@ -57,6 +72,8 @@
     "@vitest/coverage-v8": "^5.1.1",
     "typescript": "^6.0.3",
     "vitest": "^5.1.1",
-    "@nestjs/testing": "^12.5.1"
+    "@nestjs/testing": "^12.5.1",
+    "@pleey/backend-capabilities": "workspace:*",
+    "drizzle-orm": "0.45.4"
   }
 }

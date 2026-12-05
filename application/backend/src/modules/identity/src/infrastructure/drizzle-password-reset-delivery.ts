@@ -10,6 +10,7 @@ import type {
   PasswordResetDeliveryJob,
   PasswordResetMessage,
 } from '../application/recovery/ports/password-reset-delivery.js';
+import { AccountRecoveryPolicy } from '../domain/services/account-recovery-policy.js';
 import { PASSWORD_RESET_DELIVERY_QUEUE } from './identity-job-queues.js';
 
 @Injectable()
@@ -17,17 +18,14 @@ export class DrizzlePasswordResetDelivery implements PasswordResetDelivery {
   constructor(
     @InjectDrizzle() private readonly database: Database,
     private readonly jobs: PgBoss,
+    private readonly policy: AccountRecoveryPolicy,
   ) {}
 
   /** Called only with the token issued by Better Auth's native reset callback. */
   async accept(userId: string, token: string, locale: string): Promise<void> {
     await this.database.transaction(async (transaction) => {
-      const [user] = await transaction
-        .select()
-        .from(users)
-        .where(and(eq(users.id, userId), eq(users.isAnonymous, false), isNull(users.deletedAt)))
-        .for('update');
-      if (!user) return;
+      const [user] = await transaction.select().from(users).where(eq(users.id, userId)).for('update');
+      if (!this.policy.canRecover(user)) return;
       const [verification] = await transaction
         .select()
         .from(authVerifications)
@@ -64,13 +62,14 @@ export class DrizzlePasswordResetDelivery implements PasswordResetDelivery {
   async pending(deliveryId: string): Promise<PasswordResetMessage | null> {
     const [record] = await this.database
       .select({
+        account: { isAnonymous: users.isAnonymous, deletedAt: users.deletedAt, email: users.email },
         email: mailDeliveries.recipient,
         locale: mailDeliveries.locale,
         identifier: authVerifications.identifier,
         expiresAt: authVerifications.expiresAt,
       })
       .from(mailDeliveries)
-      .innerJoin(users, and(eq(users.id, mailDeliveries.userId), eq(users.email, mailDeliveries.recipient)))
+      .innerJoin(users, eq(users.id, mailDeliveries.userId))
       .innerJoin(
         authVerifications,
         and(
@@ -82,12 +81,11 @@ export class DrizzlePasswordResetDelivery implements PasswordResetDelivery {
         and(
           eq(mailDeliveries.id, deliveryId),
           isNull(mailDeliveries.deliveredAt),
-          eq(users.isAnonymous, false),
-          isNull(users.deletedAt),
           gt(authVerifications.expiresAt, sql`clock_timestamp()`),
         ),
       );
-    if (!record?.identifier.startsWith('reset-password:')) return null;
+    if (!record?.identifier.startsWith('reset-password:') || !this.policy.canDeliver(record.account, record.email))
+      return null;
     return {
       deliveryId,
       email: record.email,

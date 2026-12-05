@@ -31,10 +31,9 @@ export interface PlayableItemEditorState {
   readonly id: string | null;
   readonly text: string;
   readonly kind: PlayableItemEditorKind;
-  readonly timeLimit: string;
+  readonly timeLimit: string | null;
   readonly points: string;
   readonly media: PlayableMedia | null;
-  readonly mediaFile: File | null;
   readonly clearMedia: boolean;
   readonly correctPositions: readonly string[];
   readonly optionTexts: readonly string[];

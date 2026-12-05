@@ -77,6 +77,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     "docker/images",
     "application/frontend/src",
     "application/domain",
+    "application/upgrade",
   ];
   const violations = roots.flatMap((root) =>
     walkFiles(root, {

@@ -2,6 +2,7 @@ import { cleanStores } from 'nanostores';
 import { onTestFinished, vi } from 'vitest';
 import { AppAuthProviderFactory } from '../../app/bootstrap/modules/identity/app-auth-provider-factory';
 import { UserIdentifier } from '../../application/identity/shared/services/identifiers/user-identifier';
+import { IdentityLinkingPolicy } from '../../domains/identity/services/identity-linking-policy';
 import { GraphqlClient } from '../../infrastructure/graphql/client/graphql-client';
 import { IdentityLinkingHint } from '../../infrastructure/identity/identity-linking-hint';
 import { NativeAuthRepository } from '../../infrastructure/identity/native-auth.repository';
@@ -56,7 +57,14 @@ export class AppAuthProviderFixtureFactory {
     const workspace = new WorkspaceSelectionPortMockFactory().create();
     const storage = new StoragePortMockFactory().create();
     const hint = new IdentityLinkingHint();
-    const factory = new AppAuthProviderFactory(authentication, repository, hint, workspace, storage);
+    const factory = new AppAuthProviderFactory(
+      authentication,
+      repository,
+      hint,
+      workspace,
+      storage,
+      new IdentityLinkingPolicy(),
+    );
     const publish = (next: NativeBrowserSession | null, unavailable = false) => {
       current = next;
       const atom = authentication.client.$store.atoms.session;

@@ -29,10 +29,3 @@ export class SaveThemeInput {
   @Field(() => String, { nullable: true }) @IsOptional() @IsString() @Matches(THEME_ID_PATTERN) themeId?: string;
   @Field(() => Int, { nullable: true }) @IsOptional() @IsInt() @Min(1) expectedRevision?: number;
 }
-@ObjectType()
-export class ThemeAssetType {
-  @Field(() => ID) id!: string;
-  @Field() url!: string;
-  @Field(() => Int) width!: number;
-  @Field(() => Int) height!: number;
-}

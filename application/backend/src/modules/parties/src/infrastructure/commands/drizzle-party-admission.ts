@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { DatabasePartySettingsMapper } from '@pleey/backend-database/mapping';
 import type { Database } from '@pleey/backend-database/runtime';
 import { parties, partyCommandReceipts, partyParticipants, users } from '@pleey/backend-database/schema';
-import { PartyConnectionIntent, PartyParticipantStatus, PartyRole, PartyStatus } from '@pleey/domain/party';
+import { DrizzleSessionAccess } from '@pleey/backend-identity/persistence';
+import { PartyRole, PartySettingsPolicy, PartyStatus } from '@pleey/domain/party';
 import { and, eq, isNull } from 'drizzle-orm';
 import type {
   PartyAdmission,
@@ -10,17 +10,17 @@ import type {
   PartyAttachmentInput,
 } from '../../application/player/ports/party-admission.js';
 import { PartyCommandNotAvailableError } from '../../domain/errors/party-command-not-available.error.js';
-import { PartyAdmissionPolicy } from '../../domain/player/services/party-admission-policy.js';
+import { PartyAdmissionAction, PartyAdmissionPolicy } from '../../domain/player/services/party-admission-policy.js';
 import type { PartyAuthority } from '../../domain/shared/entities/party-authority.js';
 import type { PartyCommandActor } from '../../domain/shared/entities/party-command-actor.js';
 import { lockPartyAuthority } from '../ownership/lock-party-authority.js';
-import { currentPartyIdentity } from './current-party-identity.js';
 
 export class DrizzlePartyAdmission implements PartyAdmission {
   constructor(
     private readonly database: Database,
     private readonly policy: PartyAdmissionPolicy,
-    private readonly settings: DatabasePartySettingsMapper,
+    private readonly settings: PartySettingsPolicy,
+    private readonly sessionAccess: DrizzleSessionAccess,
   ) {}
 
   async inspect(partyId: string, input: PartyAttachmentInput): Promise<PartyAdmissionChallenge> {
@@ -33,15 +33,14 @@ export class DrizzlePartyAdmission implements PartyAdmission {
       .select({ status: partyParticipants.status })
       .from(partyParticipants)
       .where(and(eq(partyParticipants.partyId, partyId), eq(partyParticipants.userId, input.identity.userId)));
-    const role = input.role ?? (party.hostId === input.identity.userId ? PartyRole.HOST : PartyRole.PLAYER);
-    return {
-      role,
+    return this.policy.challenge({
+      hostId: party.hostId,
+      userId: input.identity.userId,
+      requestedRole: input.role,
+      isPrivate: party.private,
       passwordHash: party.hash,
-      passwordRequired:
-        role === PartyRole.PLAYER &&
-        party.private &&
-        ![PartyParticipantStatus.ADMITTED, PartyParticipantStatus.FINISHED].includes(participant?.status ?? ''),
-    };
+      participantStatus: participant?.status,
+    });
   }
 
   async attach(
@@ -70,7 +69,9 @@ export class DrizzlePartyAdmission implements PartyAdmission {
         .where(and(eq(parties.id, authority.partyId), isNull(parties.deletedAt)))
         .for('update');
       if (!party) throw new PartyCommandNotAvailableError({ operation: 'drizzle-party-admission' });
-      const user = await currentPartyIdentity(transaction, input.identity);
+      const sessionAccess = await this.sessionAccess.read(transaction, [input.identity.sessionId]);
+      const user = sessionAccess.current(input.identity);
+      if (!user) throw new PartyCommandNotAvailableError({ reason: 'sessionRevoked' });
       const controller = { ...input.identity, controllerId: input.connectionId, controllerGeneration: 0 };
       const semanticHash = createHash('sha256')
         .update(
@@ -94,76 +95,71 @@ export class DrizzlePartyAdmission implements PartyAdmission {
             eq(partyCommandReceipts.commandId, input.commandId),
           ),
         );
-      if (receipt && receipt.payloadHash !== semanticHash)
-        throw new PartyCommandNotAvailableError({ reason: 'commandIdConflict' });
-      if (input.role === PartyRole.HOST) {
-        if (party.hostId !== user.id || user.isAnonymous)
-          throw new PartyCommandNotAvailableError({ reason: 'hostRequired' });
-        // Only the first ever host attachment grants control implicitly. Reloads observe.
-        if (party.hostControllerGeneration === 0 && party.hostControllerId === null) {
-          await transaction
-            .update(parties)
-            .set({ hostControllerId: input.connectionId, hostControllerGeneration: 1, revision: party.revision + 1 })
-            .where(eq(parties.id, party.id));
-          await transaction.insert(partyCommandReceipts).values({
-            partyId: party.id,
-            actorScope: scope,
-            commandId: input.commandId,
-            payloadHash: semanticHash,
-            outcome: { kind: 'host-attachment', revision: party.revision + 1 },
-          });
-          return { ...controller, role: PartyRole.HOST, controllerGeneration: 1 };
-        }
-        return { ...controller, role: PartyRole.HOST, controllerGeneration: party.hostControllerGeneration };
-      }
       const [participant] = await transaction
         .select()
         .from(partyParticipants)
         .where(and(eq(partyParticipants.partyId, party.id), eq(partyParticipants.userId, user.id)))
         .for('update');
-      if (
-        participant &&
-        [PartyParticipantStatus.ADMITTED, PartyParticipantStatus.FINISHED].includes(participant.status)
-      ) {
+      const checkedAt = await lockPartyAuthority(transaction, authority);
+      if (!sessionAccess.current(input.identity, checkedAt))
+        throw new PartyCommandNotAvailableError({ reason: 'sessionRevoked' });
+      const decision = this.policy.attachment({
+        role: input.role,
+        intent: input.intent,
+        user,
+        party,
+        participant,
+        receipt,
+        payloadHash: semanticHash,
+        challenge,
+      });
+      if (decision.kind === PartyAdmissionAction.INITIAL_HOST) {
+        await transaction
+          .update(parties)
+          .set({
+            hostControllerId: input.connectionId,
+            hostControllerGeneration: decision.controllerGeneration,
+            revision: party.revision + 1,
+          })
+          .where(eq(parties.id, party.id));
+        await transaction.insert(partyCommandReceipts).values({
+          partyId: party.id,
+          actorScope: scope,
+          commandId: input.commandId,
+          payloadHash: semanticHash,
+          outcome: { kind: 'host-attachment', revision: party.revision + 1 },
+        });
+        return { ...controller, role: PartyRole.HOST, controllerGeneration: decision.controllerGeneration };
+      }
+      if (decision.kind === PartyAdmissionAction.OBSERVE_HOST)
+        return { ...controller, role: PartyRole.HOST, controllerGeneration: decision.controllerGeneration };
+      if (decision.kind === PartyAdmissionAction.REATTACH_PLAYER)
         return {
           ...controller,
           role: PartyRole.PLAYER,
-          participantId: participant.id,
-          controllerGeneration: participant.controllerGeneration,
+          participantId: decision.participantId,
+          controllerGeneration: decision.controllerGeneration,
         };
-      }
-      if (input.intent !== PartyConnectionIntent.JOIN || receipt)
-        throw new PartyCommandNotAvailableError({ reason: 'explicitAdmissionRequired' });
-      if (
-        party.isPrivate &&
-        (!challenge.passwordRequired || !challenge.passwordHash || challenge.passwordHash !== party.passwordHash)
-      ) {
-        throw new PartyCommandNotAvailableError({ reason: 'admissionProtectionChanged' });
-      }
       const [active] = await transaction
         .select({ partyId: partyParticipants.partyId })
         .from(partyParticipants)
         .where(and(eq(partyParticipants.userId, user.id), eq(partyParticipants.activePlayerClaim, true)));
-      const displayName = user.isAnonymous ? (input.displayName?.trim() ?? '') : user.username;
+      const values = this.policy.admissionValues({
+        user,
+        requestedDisplayName: input.displayName,
+        avatarSeed: input.avatarSeed,
+        connectionId: input.connectionId,
+        previousGeneration: participant?.controllerGeneration,
+      });
       this.policy.assertNewPlayer({
         partyId: party.id,
         partyStatus: PartyStatus[party.status.toUpperCase() as keyof typeof PartyStatus],
         activePartyId: active?.partyId ?? null,
         hostIsPlayer: party.hostId === user.id,
-        displayName,
-        settings: this.settings.toPartySettings(party.settings),
+        displayName: values.displayName,
+        settings: this.settings.normalize(party.settings),
         passwordResetRequired: party.passwordResetRequired,
       });
-      const values = {
-        status: PartyParticipantStatus.ADMITTED,
-        activePlayerClaim: true,
-        controllerId: input.connectionId,
-        controllerGeneration: (participant?.controllerGeneration ?? 0) + 1,
-        displayName,
-        avatarSeed: input.avatarSeed ?? user.id,
-        departureReason: null,
-        departedAt: null,
-      };
       const [admitted] = participant
         ? await transaction
             .update(partyParticipants)

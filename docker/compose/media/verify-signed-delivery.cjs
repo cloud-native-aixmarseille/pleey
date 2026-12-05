@@ -1,35 +1,48 @@
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
+const { setTimeout: delay } = require("node:timers/promises");
+const { Readable } = require("node:stream");
 const http = require("node:http");
 const { createRequire } = require("node:module");
 const path = require("node:path");
 
 const repositoryRoot = path.resolve(__dirname, "../../..");
-const backendRoot = path.join(repositoryRoot, "application/backend/src/modules/media");
+const backendRoot = path.join(repositoryRoot, "application/backend/src/platform/file-storage");
 const backendRequire = createRequire(path.join(backendRoot, "package.json"));
-const { S3MediaObjectStorage } = backendRequire("@pleey/backend-media/infrastructure");
-const { S3Client } = backendRequire("@aws-sdk/client-s3");
-const { S3RequestPresigner } = backendRequire("@aws-sdk/s3-request-presigner");
-const { HttpRequest } = backendRequire("@smithy/protocol-http");
-const { formatUrl } = backendRequire("@aws-sdk/util-format-url");
+const { createFileStorage, FileStorageProvider } = backendRequire("@pleey/backend-file-storage/infrastructure");
+const { FileReference, FileReadOperation } = backendRequire("@pleey/backend-file-storage/contracts");
 
 // This smoke check only targets the repository's development Compose services.
 const config = {
+  provider: FileStorageProvider.S3,
+  timeoutMs: 2000,
   endpoint: "http://localhost:8333",
   region: "us-east-1",
   bucket: "pleey-media",
   accessKeyId: "pleey-media-dev",
   secretAccessKey: "pleey-media-development-secret",
-  forcePathStyle: true,
-  publicBaseUrl: "http://media.pleey.localhost/pleey-media",
-  accessTtlSeconds: 300,
+  virtualHostStyle: false,
+  publicEndpoint: "http://media.pleey.localhost",
 };
 function serviceAddress(service) {
-  const id = execFileSync("docker", ["compose", "-f", "docker/compose/development.yaml", "ps", "-q", service], {
-    cwd: repositoryRoot,
-    encoding: "utf8",
-  }).trim();
+  const id = execFileSync(
+    "docker",
+    [
+      "compose",
+      "-f",
+      "docker/compose/development.yaml",
+      "-f",
+      "docker/compose/development.storage.yaml",
+      "ps",
+      "-q",
+      service,
+    ],
+    {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+    },
+  ).trim();
   assert.ok(id, `Start ${service} with development Compose first`);
   const networks = JSON.parse(
     execFileSync("docker", ["inspect", id, "--format", "{{json .NetworkSettings.Networks}}"], { encoding: "utf8" }),
@@ -66,70 +79,55 @@ function read(uri, { origin = false, method = "GET", range } = {}) {
 }
 
 async function main() {
-  const storage = new S3MediaObjectStorage(config);
-  const key = `quiz/${randomUUID()}.webp`;
+  const storage = await createFileStorage(config);
+  const reference = new FileReference(`staging/${randomUUID()}`);
   const content = Buffer.from("private-media-range-probe");
   try {
-    await storage.put(key, {
-      content,
-      mimeType: "image/webp",
-      extension: "webp",
-      width: 1,
-      height: 1,
-      durationSeconds: null,
+    await storage.create(reference, Readable.from([content]), {
+      contentType: "image/webp",
+      maximumBytes: content.length,
     });
-    const grant = await storage.signReadUrl(key);
-    const full = await read(grant.uri);
+    const grant = await storage.grant(reference, FileReadOperation.CONTENT, 60);
+    assert.ok(grant);
+    const uri = grant.url;
+    const unsigned = new URL(uri);
+    unsigned.search = "";
+    const full = await read(uri);
     assert.equal(full.status, 200, `Signed delivery failed: ${full.body}`);
     assert.deepEqual(full.body, content);
     assert.equal(full.headers["cache-control"], "private, no-store");
     assert.equal(full.headers["content-type"], "image/webp");
     assert.equal(full.headers["access-control-allow-origin"], "*");
-    const range = await read(grant.uri, { range: "bytes=0-6" });
+    const range = await read(uri, { range: "bytes=0-6" });
     assert.equal(range.status, 206);
     assert.deepEqual(range.body, content.subarray(0, 7));
     assert.equal(range.headers["cache-control"], "private, no-store");
-    const signedOrigin = await read(grant.uri, { origin: true });
+    const signedOrigin = await read(uri, { origin: true });
     assert.equal(signedOrigin.status, 200);
-    const unsigned = await read(storage.objectUri(key));
-    assert.equal(unsigned.status, 403);
-    assert.equal(unsigned.headers["cache-control"], "private, no-store");
-    assert.equal((await read(storage.objectUri(key), { origin: true })).status, 403);
-    assert.equal((await read(storage.objectUri(key), { range: "bytes=0-6" })).status, 403);
-    assert.equal((await read(grant.uri, { method: "HEAD" })).status, 403);
-    const tampered = new URL(grant.uri);
+    const denied = await read(unsigned.href);
+    assert.equal(denied.status, 403);
+    assert.equal(denied.headers["cache-control"], "private, no-store");
+    assert.equal((await read(unsigned.href, { origin: true })).status, 403);
+    assert.equal((await read(unsigned.href, { range: "bytes=0-6" })).status, 403);
+    assert.equal((await read(uri, { method: "HEAD" })).status, 403);
+    const tampered = new URL(uri);
     tampered.searchParams.set("X-Amz-Signature", "0".repeat(64));
     assert.equal((await read(tampered.toString())).status, 403);
-    const wrongHost = new URL(grant.uri);
+    const wrongHost = new URL(uri);
     wrongHost.hostname = "wrong-host.example.test";
     assert.equal((await read(wrongHost.toString())).status, 403);
-    const url = new URL(storage.objectUri(key));
-    const client = new S3Client({ region: config.region, credentials: config });
-    try {
-      const signer = new S3RequestPresigner({ ...client.config });
-      const expired = await signer.presign(
-        new HttpRequest({
-          protocol: url.protocol,
-          hostname: url.hostname,
-          path: url.pathname,
-          method: "GET",
-          headers: { host: url.host },
-        }),
-        { expiresIn: 60, signingDate: new Date(Date.now() - 120000) },
-      );
-      assert.equal((await read(formatUrl(expired))).status, 403);
-      assert.equal((await read(formatUrl(expired), { origin: true })).status, 403);
-      assert.equal((await read(formatUrl(expired), { range: "bytes=0-6" })).status, 403);
-    } finally {
-      client.destroy();
-    }
-    assert.equal((await read(storage.objectUri(key), { method: "OPTIONS" })).status, 204);
+    const expired = await storage.grant(reference, FileReadOperation.CONTENT, 1);
+    assert.ok(expired);
+    await delay(1500);
+    assert.equal((await read(expired.url)).status, 403);
+    assert.equal((await read(expired.url, { origin: true })).status, 403);
+    assert.equal((await read(expired.url, { range: "bytes=0-6" })).status, 403);
+    assert.equal((await read(unsigned.href, { method: "OPTIONS" })).status, 204);
     process.stdout.write(
       "Signed GET, range, origin privacy, CORS, no-store, tampering, expiry, and HEAD replay checks passed.\n",
     );
   } finally {
-    await storage.delete(key);
-    storage.onModuleDestroy();
+    await storage.delete(reference);
   }
 }
 main().catch((error) => {

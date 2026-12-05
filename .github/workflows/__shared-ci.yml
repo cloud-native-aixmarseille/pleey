@@ -106,6 +106,9 @@ jobs:
         with:
           languages: javascript-typescript
           build-mode: none
+          config: |
+            paths-ignore:
+              - "**/coverage/**"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
@@ -117,8 +120,8 @@ jobs:
           pnpm lint:ci
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
-          pnpm test:ci
-          PLEEY_RUN_LOAD_TESTS=true pnpm --filter @pleey/backend-realtime test src/rooms/party-load.int.spec.ts
+          ./scripts/with-test-storage.sh pnpm test:ci
+          PLEEY_RUN_LOAD_TESTS=true pnpm --filter @pleey/e2e test:contracts contracts/party-processing-load.spec.ts
           pnpm docs:check
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -129,6 +132,8 @@ jobs:
           path: |-
             .github/actions/determine-pr-checks/junit.xml
             .github/actions/determine-pr-checks/coverage/lcov.info
+            application/upgrade/junit.xml
+            application/upgrade/coverage/lcov.info
             application/frontend/junit.xml
             application/frontend/coverage/lcov.info
             application/frontend/biome-report.sarif
@@ -242,11 +247,11 @@ jobs:
             ]
           },
           {
-            "name": "backend-migrate",
+            "name": "upgrade",
             "tag": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
             "context": ".",
             "dockerfile": "docker/images/Dockerfile",
-            "target": "backend-migrate",
+            "target": "upgrade",
             "build-args": {
               "APP_VERSION": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
               "SOURCE_REVISION": "${{ github.sha }}"
@@ -362,7 +367,7 @@ jobs:
           node --input-type=module <<'JS'
           import { appendFileSync } from 'node:fs';
           const images = JSON.parse(process.env.IMAGES);
-          for (const name of ['backend-http', 'backend-realtime', 'backend-worker', 'backend-bundle', 'backend-migrate', 'backend-admin', 'frontend-web', 'e2e']) {
+          for (const name of ['backend-http', 'backend-realtime', 'backend-worker', 'backend-bundle', 'upgrade', 'backend-admin', 'frontend-web', 'e2e']) {
             const image = images[name];
             const reference = `${image.registry}/${image.repository}@${image.digest}`;
             if (!/^[a-z0-9._:/-]+@sha256:[a-f0-9]{64}$/.test(reference)) throw Error('Invalid image reference');
@@ -379,7 +384,7 @@ jobs:
         run: |
           registry_config=$(mktemp -d "$RUNNER_TEMP/pleey-anonymous.XXXXXXXX")
           trap 'rm -rf -- "$registry_config"' EXIT
-          for reference in "$PLEEY_BACKEND_HTTP_IMAGE" "$PLEEY_BACKEND_REALTIME_IMAGE" "$PLEEY_BACKEND_WORKER_IMAGE" "$PLEEY_BACKEND_BUNDLE_IMAGE" "$PLEEY_BACKEND_MIGRATE_IMAGE" "$PLEEY_BACKEND_ADMIN_IMAGE" "$PLEEY_FRONTEND_WEB_IMAGE"; do
+          for reference in "$PLEEY_BACKEND_HTTP_IMAGE" "$PLEEY_BACKEND_REALTIME_IMAGE" "$PLEEY_BACKEND_WORKER_IMAGE" "$PLEEY_BACKEND_BUNDLE_IMAGE" "$PLEEY_UPGRADE_IMAGE" "$PLEEY_BACKEND_ADMIN_IMAGE" "$PLEEY_FRONTEND_WEB_IMAGE"; do
             docker --config "$registry_config" manifest inspect "$reference" > /dev/null
           done
       - name: Scan backend-http candidate
@@ -392,25 +397,7 @@ jobs:
           scanners: vuln
           format: json
           list-all-pkgs: true
-          output: backend-image-scan.json
-      - name: Verify native media package discovery
-        run: |
-          node --input-type=module <<'JS'
-          import { readFileSync } from 'node:fs';
-          const report = JSON.parse(readFileSync('backend-image-scan.json', 'utf8'));
-          const image = report.Metadata.ImageConfig;
-          if (`${image.os}/${image.architecture}` !== process.env.TRIVY_PLATFORM) {
-            throw new Error('Image scan does not match the qualification architecture.');
-          }
-          const packages = new Set(report.Results.filter(result => result.Type === 'debian')
-            .flatMap(result => result.Packages ?? []).map(pkg => pkg.Name));
-          for (const name of ['ffmpeg', 'dumb-init', 'util-linux']) {
-            if (!packages.has(name)) throw new Error(`Native package missing from image scan: ${name}`);
-          }
-          if (![...packages].some(name => name.startsWith('libavcodec'))) {
-            throw new Error('Native media libraries are missing from the image scan.');
-          }
-          JS
+          output: backend-http-image-scan.json
       - name: Scan backend-realtime candidate
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -427,6 +414,32 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
           scanners: vuln
+          format: json
+          list-all-pkgs: true
+          output: backend-image-scan.json
+      - name: Verify native processing package separation
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          const report = JSON.parse(readFileSync('backend-image-scan.json', 'utf8'));
+          const image = report.Metadata.ImageConfig;
+          if (`${image.os}/${image.architecture}` !== process.env.TRIVY_PLATFORM) {
+            throw new Error('Image scan does not match the qualification architecture.');
+          }
+          const http = JSON.parse(readFileSync('backend-http-image-scan.json', 'utf8'));
+          const httpPackages = http.Results.flatMap(result => result.Packages ?? []).map(pkg => pkg.Name);
+          if (httpPackages.some(name => name === 'ffmpeg' || name === 'sharp' || name.startsWith('libavcodec'))) {
+            throw new Error('HTTP image contains processing-only dependencies.');
+          }
+          const packages = new Set(report.Results.filter(result => result.Type === 'debian')
+            .flatMap(result => result.Packages ?? []).map(pkg => pkg.Name));
+          for (const name of ['ffmpeg', 'dumb-init', 'util-linux']) {
+            if (!packages.has(name)) throw new Error(`Native package missing from image scan: ${name}`);
+          }
+          if (![...packages].some(name => name.startsWith('libavcodec'))) {
+            throw new Error('Native media libraries are missing from the image scan.');
+          }
+          JS
       - name: Scan backend-bundle candidate
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -443,10 +456,10 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
           scanners: vuln
-      - name: Scan backend-migrate candidate
+      - name: Scan upgrade candidate
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ env.PLEEY_BACKEND_MIGRATE_IMAGE }}
+          image-ref: ${{ env.PLEEY_UPGRADE_IMAGE }}
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
@@ -462,6 +475,7 @@ jobs:
       - run: |
           ./scripts/check-production-images.sh
           ./scripts/run-browser-tests.sh e2e test:ci
+          PLEEY_TEST_STORAGE_PROVIDER=filesystem ./scripts/run-browser-tests.sh e2e test:ci tests/features/game-delivery.spec.ts
           ./scripts/run-usage-docs.sh check
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()

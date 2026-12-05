@@ -2,12 +2,13 @@ import { PARTY_PROTOCOL_VERSION, PartyConnectionIntent } from '@pleey/domain/par
 import { describe, expect, it, vi } from 'vitest';
 import { createActor, fromPromise, waitFor } from 'xstate';
 import { PartyJourneyStatus } from '../../../../application/game/party/shared/ports/party-journey';
+import type {
+  PartyEntryIntent,
+  PreparedPartyConnection,
+} from '../../../../domains/game/party/services/party-connection-policy';
+import { PartyConnectionPolicy } from '../../../../domains/game/party/services/party-connection-policy';
 import { ClientUpdateRequiredError } from '../../../../domains/shared/errors/client-update-required-error';
-import {
-  type PartyEntryIntent,
-  type PreparedPartyConnection,
-  partyConnectionWorkflow,
-} from './party-connection-workflow';
+import { createPartyConnectionWorkflow } from './party-connection-workflow';
 
 describe('Party attachment coordination', () => {
   it('leaves native reconnect alone and uses membership without the password after seat loss', async () => {
@@ -24,7 +25,7 @@ describe('Party attachment coordination', () => {
     };
     const prepare = vi.fn().mockResolvedValue(prepared);
     const actor = createActor(
-      partyConnectionWorkflow.provide({
+      createPartyConnectionWorkflow(new PartyConnectionPolicy()).provide({
         actors: {
           prepare: fromPromise<PreparedPartyConnection, PartyEntryIntent>(({ input }) => prepare(input)),
         },
@@ -83,7 +84,7 @@ describe('Party attachment coordination', () => {
     };
     const prepare = vi.fn().mockReturnValueOnce(old).mockResolvedValueOnce(fresh);
     const actor = createActor(
-      partyConnectionWorkflow.provide({
+      createPartyConnectionWorkflow(new PartyConnectionPolicy()).provide({
         actors: {
           prepare: fromPromise<PreparedPartyConnection, PartyEntryIntent>(({ input }) => prepare(input)),
         },

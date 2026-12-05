@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { isDomainError } from '@pleey/backend-primitives/errors';
 import { QuizQuestionKind } from '@pleey/domain/game';
 
 import { QuizErrorCode } from '../../../../domain/types/quiz/enums/quiz-error-code.enum.js';
@@ -62,6 +63,9 @@ export class QuizImportQuestionMapper {
       const context = {
         fileName: source.fileName,
         parserErrorCode: error.message,
+        ...(isDomainError(error) && typeof error.context?.itemIndex === 'number'
+          ? { itemIndex: error.context.itemIndex }
+          : {}),
       };
 
       if (error.message === PlayableContentImportParserErrorCode.EMPTY_FILE) {

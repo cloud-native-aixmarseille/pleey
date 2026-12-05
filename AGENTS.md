@@ -23,6 +23,7 @@ Scoped instruction files are grouped by concern under `.github/instructions/` an
 - `.github/instructions/frontend/player-mobile-ux.instructions.md` — player-facing mobile UX density and decluttering rules for player surfaces under `application/frontend/src/presentation/**`
 - `.github/instructions/backend/nestjs.instructions.md` — backend NestJS and transport-boundary rules for `application/backend/**`
 - `.github/instructions/testing/unit-tests.instructions.md` — Vitest unit and integration test conventions for `application/**/*.spec|test.*`
+- `.github/instructions/upgrade/upgrade.instructions.md` - release upgrade package and image rules for `application/upgrade/**` and `docker/images/upgrade/**`
 
 Review and generation instruction files are configured from `.vscode/settings.json` and are used for Copilot features that still support settings-based custom instructions:
 
@@ -33,7 +34,10 @@ Review and generation instruction files are configured from `.vscode/settings.js
 ## ⚠️ Key Rules
 
 - **Never duplicate docs content** — reference the relevant doc file instead
+- **Business modules own their rules and writes**: follow [business module ownership](docs/technical/development/index.md#business-module-ownership). Do not implement peer rules in another module, including in its domain layer.
+- **Business rules never belong in infrastructure**: follow [business rule ownership](docs/technical/development/index.md#business-rule-ownership) and [ADR 0045](docs/technical/architecture/adr/0045-enforce-business-rule-ownership.md). Audit responsibilities as well as imports; passing architecture lint alone is not sufficient.
 - **Every architecture, technology, and design choice starts with an ADR** under `docs/technical/architecture/adr/` — do not start with a free-form proposal
+- **Release upgrade code**: follow the [coding boundary](docs/technical/development/index.md#release-upgrade-code) and [ADR 0044](docs/technical/architecture/adr/0044-isolate-release-migrations-from-serving-code.md). Historical conversions belong in `@pleey/upgrade`; current application packages must not import it. Keep dependency and image isolation checks green.
 - **Module exports and runtime services**: follow [the development rules](docs/technical/development/index.md#module-exports-and-runtime-services); run the module export guard for both applications.
 - **Clean Architecture boundaries are enforced by Biome and dependency-cruiser** - run `pnpm lint:architecture` for package and layer dependencies (see architecture docs).
 - **Backend GraphQL resolvers use use cases** - follow the [resolver boundary rules](docs/technical/development/backend/application-patterns.md#writing-resolvers), enforced by `pnpm --filter @pleey/backend-http lint:guards`.

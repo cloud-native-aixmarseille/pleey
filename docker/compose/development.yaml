@@ -21,11 +21,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-  backend-migrate:
+  upgrade:
     build:
       context: ../..
       dockerfile: docker/images/Dockerfile
-      target: backend-migrate
+      target: upgrade
     restart: "no"
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-pleeyapp}:${POSTGRES_PASSWORD:-pleeyapp_password}@postgres:5432/${POSTGRES_DB:-pleeydb}?schema=public
@@ -69,7 +69,7 @@ services:
       PLAYABLE_CONTENT_IMPORT_MAX_FILE_SIZE_BYTES: "5242880"
       TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-}
     depends_on:
-      backend-migrate:
+      upgrade:
         condition: service_completed_successfully
     networks:
       - application
@@ -182,7 +182,7 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-pleey-local-development-auth-secret-change-in-production}
       REALTIME_PORT: "3001"
     depends_on:
-      backend-migrate:
+      upgrade:
         condition: service_completed_successfully
     networks:
       - application
@@ -220,6 +220,8 @@ services:
       - sh
       - -ec
       - pnpm --filter @pleey/image-backend-worker... build && pnpm --filter @pleey/image-backend-worker start:dev
+    deploy:
+      replicas: ${PLEEY_WORKER_REPLICAS:-1}
     environment:
       FRONTEND_URL: http://pleey.localhost:${PLEEY_HTTP_PORT:-8080}
       FRONTEND_REQUIRE_HTTPS: "false"
@@ -238,7 +240,7 @@ services:
       PORT: "3000"
       DATABASE_MAX_CONNECTIONS: "5"
     depends_on:
-      backend-migrate:
+      upgrade:
         condition: service_completed_successfully
     networks:
       - application

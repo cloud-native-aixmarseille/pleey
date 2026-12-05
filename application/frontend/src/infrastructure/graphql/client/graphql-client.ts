@@ -53,6 +53,7 @@ export class GraphqlClient {
   async request<TData, TVariables extends OperationVariables = OperationVariables>(
     operation: GraphqlOperationDocument<TData, TVariables>,
     variables?: TVariables,
+    options: { readonly signal?: AbortSignal } = {},
   ): Promise<TData> {
     const document = typeof operation === 'string' ? gql(operation) : operation;
     const definition = document.definitions.find((node) => node.kind === 'OperationDefinition');
@@ -67,11 +68,13 @@ export class GraphqlClient {
               mutation: document,
               variables: resolvedVariables,
               fetchPolicy: 'no-cache',
+              context: options.signal ? { fetchOptions: { signal: options.signal } } : undefined,
             })
           : await this.client.query<TData, TVariables>({
               query: document,
               variables: resolvedVariables,
               fetchPolicy: 'no-cache',
+              context: options.signal ? { fetchOptions: { signal: options.signal } } : undefined,
             });
         if (sessionKey !== this.authentication.sessionKey)
           throw new AuthError(AuthErrorCode.SESSION_CHANGED, { operationName });
@@ -96,7 +99,7 @@ export class GraphqlClient {
         );
       }
     };
-    if (mutation) return execute();
+    if (mutation || options.signal) return execute();
     const key = canonicalStringify([sessionKey, print(document), resolvedVariables]);
     const pending = this.pendingQueries.get(key);
     if (pending) return pending as Promise<TData>;

@@ -4,6 +4,7 @@ import { NativeDatabaseFixture } from '@pleey/backend-database/testing';
 import { betterAuth } from 'better-auth';
 import { v7 as uuidv7 } from 'uuid';
 import { AdministratorPolicy } from '../../../domain/services/administrator-policy.js';
+import { AuthenticationMutationPolicy } from '../../../domain/services/authentication-mutation-policy.js';
 import { authenticationSchemaOptions } from '../../../infrastructure/authentication-schema-options.js';
 import { guardedAuthenticationDatabase } from '../../../infrastructure/guarded-authentication-database.js';
 
@@ -22,7 +23,10 @@ export class NativeAuthenticationFixture {
       baseURL: 'http://localhost:3000',
       secret: 'isolated-authentication-qualification-secret-with-no-deployment-value',
       advanced: { database: { generateId: () => uuidv7() } },
-      database: guardedAuthenticationDatabase(this.database, new AdministratorPolicy()),
+      database: guardedAuthenticationDatabase(
+        this.database,
+        new AuthenticationMutationPolicy(new AdministratorPolicy()),
+      ),
       databaseHooks: {
         user: {
           update: {

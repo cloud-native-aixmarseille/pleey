@@ -9,8 +9,9 @@ import {
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
-import type { DefaultWorkspaceProvisioning } from '../application/session/ports/default-workspace-provisioning.js';
+import { InitializeAuthenticatedSessionUseCase } from '../application/session/use-cases/initialize-authenticated-session-use-case.js';
 import { AdministratorPolicy } from '../domain/services/administrator-policy.js';
+import type { AuthenticationMutationPolicy } from '../domain/services/authentication-mutation-policy.js';
 import type { AuthenticationConfiguration } from './authentication-configuration.js';
 import { AuthenticationRequestLimits } from './authentication-request-limits.js';
 import { authenticationSchemaOptions } from './authentication-schema-options.js';
@@ -21,7 +22,8 @@ export interface NativeAuthenticationDependencies {
   readonly database: Database;
   readonly administrators: AdministratorPolicy;
   readonly requestLimits: AuthenticationRequestLimits;
-  readonly workspaces: DefaultWorkspaceProvisioning;
+  readonly initializeSession: InitializeAuthenticatedSessionUseCase;
+  readonly mutations: AuthenticationMutationPolicy;
   readonly resetDelivery: ((userId: string, token: string, locale: string) => Promise<void>) | null;
   readonly reportFailure: () => void;
   readonly passwords: NativePasswordService;
@@ -32,7 +34,7 @@ export function nativeAuthenticationOptions(
   configuration: AuthenticationConfiguration,
   dependencies: NativeAuthenticationDependencies,
 ) {
-  const { database, administrators, requestLimits } = dependencies;
+  const { database, mutations, requestLimits, initializeSession } = dependencies;
   return {
     ...authenticationSchemaOptions,
     baseURL: configuration.publicOrigin,
@@ -45,7 +47,7 @@ export function nativeAuthenticationOptions(
       defaultCookieAttributes: { httpOnly: true, sameSite: 'lax' as const },
       ipAddress: { ipAddressHeaders: ['x-pleey-client-ip'] },
     },
-    database: guardedAuthenticationDatabase(database, administrators),
+    database: guardedAuthenticationDatabase(database, mutations),
     emailAndPassword: {
       enabled: true,
       minPasswordLength: PASSWORD_INPUT_MIN_LENGTH,
@@ -75,15 +77,13 @@ export function nativeAuthenticationOptions(
               .select({ anonymous: users.isAnonymous })
               .from(users)
               .where(eq(users.id, session.userId));
-            if (user && !user.anonymous) {
-              try {
-                await dependencies.workspaces.ensure(session.userId as UserId);
-              } catch {
-                throw new APIError('SERVICE_UNAVAILABLE', {
-                  code: 'WORKSPACE_PROVISIONING_FAILED',
-                  message: 'WORKSPACE_PROVISIONING_FAILED',
-                });
-              }
+            try {
+              await initializeSession.execute(session.userId as UserId, user?.anonymous ?? null);
+            } catch {
+              throw new APIError('SERVICE_UNAVAILABLE', {
+                code: 'WORKSPACE_PROVISIONING_FAILED',
+                message: 'WORKSPACE_PROVISIONING_FAILED',
+              });
             }
           },
         },

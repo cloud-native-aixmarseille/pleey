@@ -41,11 +41,15 @@ docker compose --env-file installation.env --env-file compose.images.env \
   -f docker/compose/production.yaml up -d --wait --wait-timeout 240
 ```
 
-The migration task completes before serving roles start. Each role checks the
-committed schema before becoming ready. Check `logs backend-migrate`, then the
+The `upgrade` task completes before serving roles start. Each role checks the
+committed schema before becoming ready. Check `logs upgrade`, then the
 failing role's logs if startup fails. HTTP and realtime each allow ten database
 connections; the ordinary worker allows five. Budget additional connections when
 changing replica counts. Run exactly one realtime instance in this release.
+
+For an existing installation, follow [maintenance and recovery](recovery.md)
+before upgrading. Retained media requires the same durable storage overlay on
+the upgrade task, even when media delivery is disabled.
 
 Create the first administrator through the dedicated image:
 
@@ -68,17 +72,20 @@ all serving roles after changing them.
 
 | Capability | Additional Compose file                  | Additional settings and secret files                                                                |
 | ---------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Media      | `docker/compose/production.media.yaml`   | `PLEEY_STORAGE_DIRECTORY`; `storage-access-key`, `storage-secret-key`, `storage.json`               |
+| Media      | `docker/compose/production.media.yaml`   | Also include one storage overlay below                                                              |
+| Imports    | `docker/compose/production.imports.yaml` | Also include one storage overlay below                                                              |
 | Email      | `docker/compose/production.email.yaml`   | `PLEEY_SMTP_HOST`, `PLEEY_SMTP_FROM`, optional port/security settings; `smtp-user`, `smtp-password` |
 | CAPTCHA    | `docker/compose/production.captcha.yaml` | `cap-secret`, `valkey-url`, `valkey.conf`                                                           |
 
-For example, append `-f docker/compose/production.media.yaml` after the base file
-to enable media. Imports have their own `PLEEY_CAPABILITY_IMPORTS=true` setting.
+For example, append `-f docker/compose/production.storage.yaml -f docker/compose/production.media.yaml`
+after the base file to enable media with S3 storage. Append
+`-f docker/compose/production.imports.yaml` to enable imports using that same store.
 Distributed parties are unavailable in this release.
 
-### Media storage
+### File storage
 
-SeaweedFS is the bundled default. Create `PLEEY_STORAGE_DIRECTORY` as a persistent
+The `production.storage.yaml` overlay configures S3-compatible storage, with
+SeaweedFS as its bundled default. Create `PLEEY_STORAGE_DIRECTORY` as a persistent
 directory owned by UID/GID 1000. `storage.json` uses SeaweedFS's native `identities`
 format with the matching credential pair and `Read`, `Write`, `List`, `Tagging`
 and bucket-administration permissions. The bundled server creates the private
@@ -86,14 +93,28 @@ and bucket-administration permissions. The bundled server creates the private
 
 For external S3-compatible storage, set `PLEEY_BUNDLED_STORAGE_REPLICAS=0`,
 `PLEEY_STORAGE_ENDPOINT`, `PLEEY_STORAGE_BUCKET`, `PLEEY_STORAGE_REGION` and
-`PLEEY_MEDIA_PUBLIC_BASE_URL`. Set `PLEEY_STORAGE_FORCE_PATH_STYLE` for the provider
-and `PLEEY_STORAGE_REQUIRE_HTTPS=true` when both endpoints use HTTPS. The two
+`PLEEY_STORAGE_PUBLIC_ENDPOINT`. Use `PLEEY_STORAGE_VIRTUAL_HOST_STYLE=true`
+only when the provider requires bucket hostnames. Keep
+`PLEEY_STORAGE_REQUIRE_HTTPS=true` for browser delivery. The two
 credential files remain required; bundled storage configuration and data are
 unused. The public delivery endpoint must honor the signed S3 read requests.
 
-Bundled storage uses HTTP on the private network; public signed delivery uses the
-HTTPS gateway. Disabling storage HTTPS for that private hop does not disable
-public TLS. See [media access](../development/backend/operations.md#quiz-media-operations).
+For persistent filesystem storage, include
+`docker/compose/storage.filesystem.yaml` instead of `production.storage.yaml`.
+Set `PLEEY_FILES_DIRECTORY` to a persistent directory owned by UID/GID 1000.
+HTTP and workers mount that same path. No S3 service or S3 credentials are needed.
+Multi-host Compose deployments require a shared durable filesystem.
+
+Bundled S3 storage uses HTTP on the private network; public signed delivery uses
+the HTTPS gateway. See [storage and processing](../development/backend/storage-and-processing.md)
+for permissions, native cleanup, limits and recovery.
+
+Set `PLEEY_WORKER_REPLICAS` for a fixed number of ordinary-worker processes.
+Each process consumes the enabled bindings with independent native concurrency
+limits. For dedicated pools, define services using the same worker image and
+set `WORKER_QUEUES` to their non-overlapping bindings. Keep maintenance and enabled
+email capacity separate from expensive processing. The sum of per-process
+database pools must fit the server's connection budget.
 
 ### Email and CAPTCHA
 
@@ -123,7 +144,7 @@ Console logs and health work without an OpenTelemetry collector. Export to an
 existing collector with `PLEEY_OTLP_ENDPOINT` when needed.
 
 For updates, enter maintenance outside active parties, take a verified recovery
-set, replace the release bundle and image settings, then recreate the migration
+set, replace the release bundle and image settings, then recreate the upgrade
 task and application with `up -d --force-recreate --wait`. Keep the Compose project
 identity and data paths. A normal `down` preserves the database volume;
 `down --volumes` destroys it. Never use development seeds or test scripts against

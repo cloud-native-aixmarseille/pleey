@@ -1,0 +1,15 @@
+fragment MediaSubmissionFields on MediaProcessingSubmissionType {
+  id
+  organizationId
+  targetKind
+  targetId
+  fileName
+  status
+  resultAssetId
+  failureCode
+}
+query MediaProcessingSubmission($submissionId: ID!) {
+  mediaProcessingSubmission(submissionId: $submissionId) {
+    ...MediaSubmissionFields
+  }
+}

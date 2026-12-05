@@ -1,16 +1,21 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { type Database, InjectDrizzle } from '@pleey/backend-database/runtime';
-import { media, organizations, themeAssets, themes } from '@pleey/backend-database/schema';
+import {
+  DatabaseMediaAssetStatus,
+  mediaAssets,
+  organizations,
+  themeAssets,
+  themes,
+} from '@pleey/backend-database/schema';
 import { PaginationQueryNormalizer } from '@pleey/backend-primitives/pagination';
 import type { IdentifierParserPort } from '@pleey/domain/identifier';
 import type { OrganizationId } from '@pleey/domain/organization';
 import type { PaginationQuery } from '@pleey/domain/pagination';
 import type { ThemeDocument, ThemeId } from '@pleey/domain/theme';
 import { and, count, desc, eq, ilike, isNull, sql } from 'drizzle-orm';
-import { ThemeAssetIdentifier } from '../application/services/theme-asset-identifier.js';
 import { ThemeDocumentValidator } from '../application/services/theme-document-validator.js';
 import { ThemeIdentifier } from '../application/services/theme-identifier.js';
-import type { ManagedTheme, ThemeAssetId } from '../domain/entities/managed-theme.js';
+import type { ManagedTheme } from '../domain/entities/managed-theme.js';
 import { ThemeError, ThemeErrorCode } from '../domain/errors/theme-error.js';
 import { ThemeRepository } from '../domain/ports/theme-repository.js';
 import { THEME_ORGANIZATION_IDENTIFIER } from './theme-organization-identifier.token.js';
@@ -23,7 +28,6 @@ export class DrizzleThemeRepository implements ThemeRepository {
     @Inject(ThemeIdentifier) private readonly themeIdentifier: ThemeIdentifier,
     @Inject(THEME_ORGANIZATION_IDENTIFIER)
     private readonly organizationIdentifier: IdentifierParserPort<OrganizationId>,
-    @Inject(ThemeAssetIdentifier) private readonly assetIdentifier: ThemeAssetIdentifier,
     @Inject(ThemeDocumentValidator) private readonly validator: ThemeDocumentValidator,
   ) {}
 
@@ -103,46 +107,17 @@ export class DrizzleThemeRepository implements ThemeRepository {
       .select({ id: themeAssets.id })
       .from(themeAssets)
       .innerJoin(organizations, eq(themeAssets.organizationId, organizations.id))
-      .innerJoin(media, eq(themeAssets.mediaId, media.id))
+      .innerJoin(mediaAssets, eq(themeAssets.mediaAssetId, mediaAssets.id))
       .where(
         and(
           eq(themeAssets.id, id),
           eq(themeAssets.organizationId, organizationId),
           isNull(organizations.deletedAt),
-          isNull(media.deletedAt),
+          eq(mediaAssets.status, DatabaseMediaAssetStatus.READY),
         ),
       )
       .limit(1);
     return Boolean(asset);
-  }
-
-  async createAsset(organizationId: OrganizationId, image: { content: Uint8Array; width: number; height: number }) {
-    return this.database.transaction(async (transaction) => {
-      const [binary] = await transaction
-        .insert(media)
-        .values({ mimeType: 'image/webp', content: Buffer.from(image.content) })
-        .returning({ id: media.id });
-      const [asset] = await transaction
-        .insert(themeAssets)
-        .values({ organizationId, mediaId: binary.id, width: image.width, height: image.height })
-        .returning();
-      return {
-        id: this.assetIdentifier.parse(asset.id),
-        url: `/api/theme-assets/${asset.id}`,
-        width: asset.width,
-        height: asset.height,
-      };
-    });
-  }
-
-  async findAsset(id: ThemeAssetId) {
-    const [asset] = await this.database
-      .select({ content: media.content, mimeType: media.mimeType })
-      .from(themeAssets)
-      .innerJoin(media, eq(themeAssets.mediaId, media.id))
-      .where(and(eq(themeAssets.id, id), isNull(media.deletedAt)))
-      .limit(1);
-    return asset ?? null;
   }
 
   private toDomain(theme: typeof themes.$inferSelect): ManagedTheme {

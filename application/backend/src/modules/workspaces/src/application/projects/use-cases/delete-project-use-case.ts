@@ -53,7 +53,9 @@ export class DeleteProjectUseCase {
               projectId,
             });
           }
+          return { moveGamesTo: migrationProject.id };
         }
+        return null;
       },
     );
   }

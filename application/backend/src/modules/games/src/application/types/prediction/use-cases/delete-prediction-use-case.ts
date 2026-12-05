@@ -2,10 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ProjectAccessService } from '@pleey/backend-workspaces/api';
 import type { GameTypeId } from '@pleey/domain/game';
 import { type UserId } from '@pleey/domain/identity';
-import {
-  PredictionHasPartiesError,
-  PredictionNotFoundError,
-} from '../../../../domain/types/prediction/errors/index.js';
+import { Prediction } from '../../../../domain/types/prediction/entities/prediction.js';
+import { PredictionNotFoundError } from '../../../../domain/types/prediction/errors/index.js';
 import type { PredictionManagementRepository } from '../../../../domain/types/prediction/ports/prediction-management.repository.js';
 import { PredictionManagementRepositoryProvider } from '../../../../domain/types/prediction/ports/prediction-management.repository.js';
 
@@ -25,12 +23,7 @@ export class DeletePredictionUseCase {
 
     await this.accessGuard.assertCanManageProject(prediction.projectId, userId);
 
-    if (await this.predictionRepository.hasParties(prediction.gameId)) {
-      throw new PredictionHasPartiesError({
-        gameId: prediction.gameId,
-        predictionId: prediction.id,
-      });
-    }
+    Prediction.assertDeletable(prediction.gameId, await this.predictionRepository.hasParties(prediction.gameId));
 
     await this.predictionRepository.delete(prediction.id);
 

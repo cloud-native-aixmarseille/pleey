@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { isDomainError } from '@pleey/backend-primitives/errors';
 import { PredictionErrorCode } from '../../../../domain/types/prediction/enums/prediction-error-code.enum.js';
 import {
   PredictionImportEmptyFileError,
@@ -51,6 +52,9 @@ export class PredictionImportPromptMapper {
       const context = {
         fileName: source.fileName,
         parserErrorCode: error.message,
+        ...(isDomainError(error) && typeof error.context?.itemIndex === 'number'
+          ? { itemIndex: error.context.itemIndex }
+          : {}),
       };
 
       if (error.message === PlayableContentImportParserErrorCode.EMPTY_FILE) {

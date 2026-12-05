@@ -16,7 +16,6 @@ import {
   SaveThemeDocument,
   type SaveThemeMutation,
   ThemePermissionsDocument,
-  UploadThemeAssetDocument,
 } from '../graphql/generated/graphql';
 @injectable()
 export class GraphqlThemeRepository implements ThemeRepository {
@@ -49,10 +48,6 @@ export class GraphqlThemeRepository implements ThemeRepository {
     const { organizationId, ...input } = command;
     const { saveTheme } = await this.client.request(SaveThemeDocument, { organizationId, input });
     return this.map(saveTheme);
-  }
-  async upload(organizationId: OrganizationId, file: File) {
-    const { uploadThemeAsset } = await this.client.request(UploadThemeAssetDocument, { organizationId, file });
-    return uploadThemeAsset;
   }
   private mapPermissions(value: unknown): ThemePermissions {
     const permissions = value as Partial<Record<keyof ThemePermissions, unknown>> | null | undefined;

@@ -1,68 +1,33 @@
 import { createHash } from 'node:crypto';
 import type { Database, DatabaseTransaction } from '@pleey/backend-database/runtime';
-import {
-  identityRetirements,
-  identityTransfers,
-  parties,
-  partyCommandReceipts,
-  partyParticipants,
-  users,
-} from '@pleey/backend-database/schema';
+import { parties, partyCommandReceipts, partyParticipants } from '@pleey/backend-database/schema';
 import {
   type ExpiringParticipation,
   type IdentityTransferAction,
   IdentityTransferActionKind,
-  IdentityTransferPolicy,
 } from '@pleey/backend-identity/api';
+import { IdentityParticipationTransaction } from '@pleey/backend-identity/persistence';
 
 import { OperationalError } from '@pleey/backend-primitives/errors';
 import { GameErrorCode } from '@pleey/domain/errors';
-import { IdentityTransferEffectKind, IdentityTransferState } from '@pleey/domain/identity';
-import { PartyParticipantStatus } from '@pleey/domain/party';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { PartyIdentityMutations } from '../../application/shared/ports/party-identity-mutations.js';
-import { PartyDepartureReason } from '../../domain/player/party-departure-reason.js';
+import { PartyIdentityMutationPolicy } from '../../domain/player/services/party-identity-mutation-policy.js';
 import type { PartyAuthority } from '../../domain/shared/entities/party-authority.js';
 import { lockPartyAuthority } from '../ownership/lock-party-authority.js';
-import type { IdentityTransferRecordReader } from './identity-transfer-record-reader.js';
 
 /** Only the authoritative room calls this port, inside the same lane as player and host commands. */
 export class DrizzlePartyIdentityMutations implements PartyIdentityMutations {
   constructor(
     private readonly database: Database,
-    private readonly policy: Pick<IdentityTransferPolicy, 'conflict' | 'permits' | 'actionKind'>,
-    private readonly readTransfer: IdentityTransferRecordReader,
+    private readonly policy: PartyIdentityMutationPolicy,
+    private readonly identity: IdentityParticipationTransaction,
   ) {}
 
   async expire(authority: PartyAuthority, operation: ExpiringParticipation): Promise<void> {
     if (authority.partyId !== operation.partyId) throw new OperationalError('PARTY_OPERATION_MISMATCH');
     await this.database.transaction(async (transaction) => {
-      const [user] = await transaction.select().from(users).where(eq(users.id, operation.userId)).for('update');
-      if (!user) return; // A settled retry after final retirement cannot recreate membership.
-      const [intent] = await transaction
-        .select()
-        .from(identityRetirements)
-        .where(eq(identityRetirements.userId, user.id))
-        .for('update');
-      if (
-        !intent ||
-        intent.operationId !== operation.operationId ||
-        intent.generation !== operation.generation ||
-        !user.isAnonymous
-      ) {
-        throw new OperationalError('GUEST_RETIREMENT_AUTHORITY_CHANGED');
-      }
-      const [transfer] = await transaction
-        .select({ id: identityTransfers.id })
-        .from(identityTransfers)
-        .where(
-          and(
-            eq(identityTransfers.sourceUserId, user.id),
-            inArray(identityTransfers.state, IdentityTransferPolicy.protectedStates),
-          ),
-        )
-        .limit(1);
-      if (transfer) throw new OperationalError('GUEST_RETIREMENT_TRANSFER_PROTECTED');
+      if (!(await this.identity.lockExpiration(transaction, operation))) return;
       await lockPartyAuthority(transaction, authority);
       const party = await this.lockParty(transaction, authority.partyId);
       const scope = `retirement:${operation.operationId}`;
@@ -73,24 +38,13 @@ export class DrizzlePartyIdentityMutations implements PartyIdentityMutations {
         .from(partyParticipants)
         .where(and(eq(partyParticipants.id, operation.participantId), eq(partyParticipants.partyId, party.id)))
         .for('update');
-      if (!participant || participant.userId !== user.id) return;
+      const decision = this.policy.expiration(operation.userId, participant);
+      if (!decision) return;
       await transaction
         .update(partyParticipants)
-        .set({
-          userId: null,
-          controllerId: null,
-          controllerGeneration: sql`${partyParticipants.controllerGeneration} + 1`,
-          activePlayerClaim: false,
-          ...(participant.status === PartyParticipantStatus.ADMITTED
-            ? {
-                status: PartyParticipantStatus.LEFT,
-                departureReason: PartyDepartureReason.IDENTITY_EXPIRED,
-                departedAt: sql`clock_timestamp()`,
-              }
-            : {}),
-        })
-        .where(eq(partyParticipants.id, participant.id));
-      await this.record(transaction, party, scope, participant.id, payload);
+        .set({ ...decision.values, ...(decision.departed ? { departedAt: sql`clock_timestamp()` } : {}) })
+        .where(eq(partyParticipants.id, decision.participantId));
+      await this.record(transaction, party, scope, decision.participantId, payload);
     });
   }
 
@@ -101,25 +55,8 @@ export class DrizzlePartyIdentityMutations implements PartyIdentityMutations {
         : operation.source.partyId;
     if (authority.partyId !== affectedPartyId) throw new OperationalError('PARTY_OPERATION_MISMATCH');
     await this.database.transaction(async (transaction) => {
-      const identities = await transaction
-        .select()
-        .from(users)
-        .where(inArray(users.id, [operation.sourceUserId, operation.targetUserId]))
-        .orderBy(users.id)
-        .for('update');
-      const [intent] = await transaction
-        .select()
-        .from(identityTransfers)
-        .where(eq(identityTransfers.id, operation.transferId))
-        .for('update');
-      if (
-        !intent ||
-        intent.sourceIdentityId !== operation.sourceUserId ||
-        intent.targetUserId !== operation.targetUserId
-      ) {
-        throw new OperationalError('IDENTITY_TRANSFER_PROOF_MISSING');
-      }
-      const scope = `transfer:${intent.id}:${operation.kind}`;
+      const identity = await this.identity.lockTransfer(transaction, operation);
+      const scope = `transfer:${identity.id}:${operation.kind}`;
       const payload = [
         operation.kind,
         operation.sourceUserId,
@@ -130,37 +67,6 @@ export class DrizzlePartyIdentityMutations implements PartyIdentityMutations {
       await lockPartyAuthority(transaction, authority);
       const party = await this.lockParty(transaction, authority.partyId);
       if (await this.replayed(transaction, party.id, scope, operation.source.id, payload)) return;
-      const sourceUser = identities.find((user) => user.id === operation.sourceUserId);
-      const targetUser = identities.find((user) => user.id === operation.targetUserId);
-      const {
-        rows: [clock],
-      } = await transaction.execute<{ now: number }>(
-        sql`SELECT floor(extract(epoch from clock_timestamp()) * 1000)::bigint AS now`,
-      );
-      if (
-        intent.generation !== operation.generation ||
-        ![IdentityTransferState.VERIFIED, IdentityTransferState.APPLYING].includes(intent.state) ||
-        intent.expiresAt.getTime() <= Number(clock.now) ||
-        !intent.verifiedAt ||
-        !intent.targetSessionId ||
-        !sourceUser?.isAnonymous ||
-        !targetUser ||
-        targetUser.isAnonymous ||
-        targetUser.banned ||
-        targetUser.deletedAt
-      ) {
-        throw new OperationalError('IDENTITY_TRANSFER_AUTHORITY_CHANGED');
-      }
-      const retirements = await transaction
-        .select()
-        .from(identityRetirements)
-        .where(
-          inArray(
-            identityRetirements.userId,
-            identities.map((user) => user.id),
-          ),
-        );
-      if (retirements.length) throw new OperationalError('IDENTITY_RETIRED');
       const [source] = await transaction
         .select()
         .from(partyParticipants)
@@ -168,76 +74,21 @@ export class DrizzlePartyIdentityMutations implements PartyIdentityMutations {
           and(
             eq(partyParticipants.id, operation.source.id),
             eq(partyParticipants.partyId, operation.source.partyId),
-            eq(partyParticipants.userId, sourceUser.id),
+            eq(partyParticipants.userId, operation.sourceUserId),
           ),
         );
-      if (!source) throw new OperationalError('IDENTITY_TRANSFER_PARTICIPATION_CHANGED');
       const targets = await transaction
         .select()
         .from(partyParticipants)
-        .where(eq(partyParticipants.userId, targetUser.id));
-      const conflict = this.policy.conflict(source, targets);
-      const view = this.readTransfer(intent);
-      const kind = this.policy.actionKind(conflict);
-      if (
-        kind !== operation.kind ||
-        (conflict && (!this.policy.permits(view.consent, conflict) || conflict.target.id !== operation.target?.id))
-      )
-        throw new OperationalError('IDENTITY_TRANSFER_DECISION_CHANGED');
-      let effect: { kind: IdentityTransferEffectKind; participantId: string; partyId: string };
-      if (kind === IdentityTransferActionKind.TRANSFER) {
-        await transaction
-          .update(partyParticipants)
-          .set({
-            userId: targetUser.id,
-            controllerId: null,
-            controllerGeneration: sql`${partyParticipants.controllerGeneration} + 1`,
-          })
-          .where(eq(partyParticipants.id, source.id));
-        effect = { kind: IdentityTransferEffectKind.TRANSFERRED, participantId: source.id, partyId: source.partyId };
-      } else if (kind === IdentityTransferActionKind.KEEP_ACCOUNT) {
-        await transaction
-          .update(partyParticipants)
-          .set({
-            userId: null,
-            activePlayerClaim: false,
-            controllerId: null,
-            controllerGeneration: sql`${partyParticipants.controllerGeneration} + 1`,
-            ...(source.status === PartyParticipantStatus.ADMITTED
-              ? {
-                  status: PartyParticipantStatus.LEFT,
-                  departureReason: PartyDepartureReason.ACCOUNT_PARTICIPATION_KEPT,
-                  departedAt: sql`clock_timestamp()`,
-                }
-              : {}),
-          })
-          .where(eq(partyParticipants.id, source.id));
-        effect = { kind: IdentityTransferEffectKind.KEPT_ACCOUNT, participantId: source.id, partyId: source.partyId };
-      } else {
-        const target = targets.find((participant) => participant.id === conflict?.target.id);
-        if (!target || target.partyId !== party.id) throw new OperationalError('IDENTITY_TRANSFER_DECISION_CHANGED');
-        await transaction
-          .update(partyParticipants)
-          .set({
-            status: PartyParticipantStatus.LEFT,
-            departureReason: PartyDepartureReason.IDENTITY_TRANSFER,
-            departedAt: sql`clock_timestamp()`,
-            activePlayerClaim: false,
-            controllerId: null,
-            controllerGeneration: sql`${partyParticipants.controllerGeneration} + 1`,
-          })
-          .where(eq(partyParticipants.id, target.id));
-        effect = {
-          kind: IdentityTransferEffectKind.LEFT_OTHER_PARTY,
-          participantId: target.id,
-          partyId: target.partyId,
-        };
-      }
+        .where(eq(partyParticipants.userId, operation.targetUserId));
+      await identity.authorize(source, targets);
+      const decision = this.policy.transfer(party.id, operation, source, targets);
       await transaction
-        .update(identityTransfers)
-        .set({ committedEffects: [...view.committedEffects, effect] })
-        .where(eq(identityTransfers.id, intent.id));
-      await this.record(transaction, party, scope, source.id, payload);
+        .update(partyParticipants)
+        .set({ ...decision.values, ...(decision.departed ? { departedAt: sql`clock_timestamp()` } : {}) })
+        .where(eq(partyParticipants.id, decision.participantId));
+      await identity.record(decision.effect);
+      await this.record(transaction, party, scope, operation.source.id, payload);
     });
   }
 

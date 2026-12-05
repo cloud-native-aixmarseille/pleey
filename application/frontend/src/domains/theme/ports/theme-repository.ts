@@ -1,7 +1,7 @@
 import type { PaginatedResult, PaginationQuery } from '@pleey/domain/pagination';
 import type { ThemeDocument, ThemeId, ThemePermissions } from '@pleey/domain/theme';
 import type { OrganizationId } from '../../organization/entities/organization';
-import type { ManagedTheme, ThemeAsset } from '../entities/managed-theme';
+import type { ManagedTheme } from '../entities/managed-theme';
 export interface SaveThemeCommand {
   readonly organizationId: OrganizationId;
   readonly document: ThemeDocument;
@@ -16,6 +16,5 @@ export interface ThemeRepository {
     query: PaginationQuery,
   ): Promise<PaginatedResult<ManagedTheme> & { readonly permissions: ThemePermissions }>;
   save(command: SaveThemeCommand): Promise<ManagedTheme>;
-  upload(organizationId: OrganizationId, file: File): Promise<ThemeAsset>;
 }
 export const ThemeRepositoryToken = Symbol('ThemeRepository');

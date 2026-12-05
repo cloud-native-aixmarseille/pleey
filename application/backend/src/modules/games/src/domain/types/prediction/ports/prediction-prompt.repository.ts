@@ -7,7 +7,7 @@ export const PredictionPromptRepositoryProvider = Symbol('PredictionPromptReposi
 
 export interface PredictionPromptCreationData {
   readonly promptText: string;
-  readonly timeLimit: number;
+  readonly timeLimit: number | null;
   readonly points: number;
   readonly options: readonly SelectableOption[];
 }

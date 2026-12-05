@@ -6,6 +6,7 @@ import {
   partyCommandReceipts,
   scores,
 } from '@pleey/backend-database/schema';
+import { DrizzleIdentityWorkRetention } from '@pleey/backend-identity/persistence';
 import { IdentityTransferState } from '@pleey/domain/identity';
 import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
@@ -64,7 +65,7 @@ describe('DrizzlePartyReceiptRetention', () => {
           .insert(scores)
           .values({ partyId: ended.party.id, participantId: player.participant.id, points: 400 })
           .returning();
-        const retention = new DrizzlePartyReceiptRetention(fixture.database);
+        const retention = new DrizzlePartyReceiptRetention(fixture.database, new DrizzleIdentityWorkRetention());
         const input = { minimumAgeMs: 24 * 60 * 60 * 1000, limit: 1 };
         // Act
         const counts = await Promise.all([retention.removeSettled(input), retention.removeSettled(input)]);

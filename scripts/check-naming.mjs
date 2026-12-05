@@ -125,6 +125,7 @@ const SHARED_PROJECT_CONFIG = {
 };
 
 const PROJECT_DEFINITIONS = {
+  upgrade: { directory: "application/upgrade", roots: ["src"], label: "@pleey/upgrade" },
   frontend: {
     directory: "application/frontend",
     roots: ["src", "test"],

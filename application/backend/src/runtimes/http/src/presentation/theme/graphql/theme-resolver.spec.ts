@@ -1,11 +1,8 @@
-import { Readable } from 'node:stream';
-import { ValidationPipe } from '@nestjs/common';
 import { backendTestIdentifiers } from '@pleey/backend-primitives/testing';
 import { ThemeFixtureFactory } from '@pleey/backend-themes/testing';
 import { IdentityErrorCode } from '@pleey/domain/errors';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ThemeResolverFixtureFactory } from '../../../test-utils/fixtures/theme-resolver-fixture-factory.js';
-import { ThemeResolver } from './theme-resolver.js';
 import type { ListThemesInput } from './theme-types.js';
 
 const organizationId = backendTestIdentifiers.organization(1);
@@ -13,22 +10,6 @@ const userId = backendTestIdentifiers.user(1);
 const fixtures = new ThemeResolverFixtureFactory();
 
 describe('ThemeResolver', () => {
-  it('preserves upload streams through the application validation pipe', async () => {
-    // Arrange
-    const { resolver, upload } = fixtures.create();
-    const createReadStream = vi.fn(() => Readable.from([Buffer.from('image')]));
-    const file = Promise.resolve({ filename: 'logo.png', mimetype: 'image/png', createReadStream });
-    const pipe = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true });
-    const types = Reflect.getMetadata('design:paramtypes', ThemeResolver.prototype, 'uploadThemeAsset');
-    // Act
-    const validated = await pipe.transform(file, { type: 'body', metatype: types[1], data: 'file' });
-    await resolver.uploadThemeAsset(organizationId, validated, { user: { id: userId } });
-    const source = upload.execute.mock.calls[0][2];
-    const content = await source.read();
-    // Assert
-    expect(content).toEqual({ content: Buffer.from('image'), mimeType: 'image/png' });
-  });
-
   it('delegates management access checks with the authenticated identity', async () => {
     // Arrange
     const { resolver, access } = fixtures.create();
@@ -76,22 +57,6 @@ describe('ThemeResolver', () => {
     // Assert
     expect(save.execute).toHaveBeenCalledWith(organizationId, userId, theme.document, theme.id, theme.revision);
     expect(result).toEqual(theme);
-  });
-
-  it('passes a lazy upload source to the upload use case', async () => {
-    // Arrange
-    const { resolver, upload } = fixtures.create();
-    const createReadStream = vi.fn(() => Readable.from([Buffer.from('image')]));
-    const file = Promise.resolve({ filename: 'logo.png', mimetype: 'image/png', createReadStream });
-    // Act
-    await resolver.uploadThemeAsset(organizationId, file, { user: { id: userId } });
-    // Assert
-    expect(upload.execute).toHaveBeenCalledWith(
-      organizationId,
-      userId,
-      expect.objectContaining({ read: expect.any(Function) }),
-    );
-    expect(createReadStream).not.toHaveBeenCalled();
   });
 
   it('rejects unauthenticated requests before invoking application behavior', () => {

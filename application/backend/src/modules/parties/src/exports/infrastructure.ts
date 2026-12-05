@@ -9,6 +9,7 @@ export { DrizzlePartyPasswordPersistence } from '../infrastructure/commands/driz
 export { DrizzlePartyTimerPersistence } from '../infrastructure/commands/drizzle-party-timer-persistence.js';
 export { DrizzleRecoverParty } from '../infrastructure/commands/drizzle-recover-party.js';
 export { type AuthoredGameLock, AuthoredGameLockProvider } from '../infrastructure/content/authored-game-lock.js';
+export { DrizzlePartyThemeAccess } from '../infrastructure/content/drizzle-party-theme-access.js';
 export { DrizzlePlayedContent } from '../infrastructure/content/drizzle-played-content.js';
 export { DrizzlePartyEntryReader } from '../infrastructure/management/drizzle-party-entry-reader.js';
 export { DrizzlePartyHistory } from '../infrastructure/management/drizzle-party-history.js';
@@ -19,6 +20,7 @@ export { PartySummaryMapper } from '../infrastructure/management/party-summary-m
 export { DrizzlePartyLockStore } from '../infrastructure/ownership/drizzle-party-lock-store.js';
 export { NestPartyOwnership } from '../infrastructure/ownership/nest-party-ownership.js';
 export { DrizzlePartyActivationCatalog } from '../infrastructure/runtime/drizzle-party-activation-catalog.js';
+export { DrizzlePartyMediaAccessReader } from '../infrastructure/runtime/drizzle-party-media-access-reader.js';
 export { DrizzlePartyProjectionReader } from '../infrastructure/runtime/drizzle-party-projection-reader.js';
 export { DrizzlePartyPublication } from '../infrastructure/runtime/drizzle-party-publication.js';
 export { PARTY_RUNTIME_QUEUE, partyRuntimeQueue } from '../infrastructure/runtime/party-runtime-queue.js';

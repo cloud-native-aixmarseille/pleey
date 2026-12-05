@@ -25,12 +25,8 @@ export class DrizzleUserRepository implements UserRepository {
 
   async updateAvatar(authority: IdentityAuthority, avatar: Media): Promise<User> {
     return this.database.transaction(async (transaction) => {
-      const [user] = await transaction
-        .select()
-        .from(users)
-        .where(and(eq(users.id, authority.userId), eq(users.isAnonymous, false), isNull(users.deletedAt)))
-        .for('update');
-      if (!user || user.banned) throw new OperationalError('UNAUTHORIZED');
+      const [record] = await transaction.select().from(users).where(eq(users.id, authority.userId)).for('update');
+      const user = User.avatarOwner(record);
       const [session] = await transaction
         .select({ id: authSessions.id })
         .from(authSessions)
@@ -54,7 +50,6 @@ export class DrizzleUserRepository implements UserRepository {
             and(
               eq(media.id, user.avatarMediaId),
               sql`NOT EXISTS (SELECT 1 FROM users WHERE avatar_media_id = ${user.avatarMediaId})`,
-              sql`NOT EXISTS (SELECT 1 FROM questions WHERE question_media_id = ${user.avatarMediaId})`,
             ),
           );
       return this.toDomain(user, replacement);

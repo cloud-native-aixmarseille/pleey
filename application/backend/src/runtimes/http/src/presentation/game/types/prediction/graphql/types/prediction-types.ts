@@ -39,8 +39,8 @@ export class PredictionPromptType {
   @Field()
   promptText!: string;
 
-  @Field(() => Int)
-  timeLimit!: number;
+  @Field(() => Int, { nullable: true })
+  timeLimit!: number | null;
 
   @Field(() => Int)
   points!: number;

@@ -11,6 +11,7 @@ const packages = [
     : []),
   "application/frontend",
   "application/domain",
+  "application/upgrade",
   "e2e",
   ".github/actions/determine-pr-checks",
 ];
@@ -60,6 +61,7 @@ const backendOrder = [
   "primitives",
   "capabilities",
   "database",
+  "file-storage",
   "jobs",
   "telemetry",
   "media",
@@ -69,7 +71,6 @@ const backendOrder = [
   "games",
   "parties",
   "bootstrap",
-  "migrate",
   "admin",
   "http",
   "realtime",
@@ -96,6 +97,41 @@ const backendDependencyDirections = backendPackages.flatMap((source) =>
 
 module.exports = {
   forbidden: [
+    {
+      name: "media-cannot-import-consumer-business",
+      severity: "error",
+      comment:
+        "Media consumes owner-supplied requirements and opaque references; it never implements question, theme or party rules.",
+      from: {
+        path: "^application/backend/src/modules/media/src/|^application/frontend/src/(?:(?:domains|application|infrastructure)/media/|presentation/shared/media/)",
+        pathNot: "\\.(?:spec|test)\\.|/test-utils/",
+      },
+      to: {
+        path: "^application/domain/src/(?:game|theme|party)/|^application/backend/src/modules/(?:games|themes|parties|workspaces|identity)/|^application/frontend/src/(?:domains|application|infrastructure|presentation)/(?:game|theme|party|workspace)/",
+      },
+    },
+    {
+      name: "core-cannot-import-native-integrations",
+      severity: "error",
+      comment:
+        "Core decisions use plain facts and ports, including when evaluated inside an adapter-owned transaction.",
+      from: { path: "/src/(?:domains?|application)/", pathNot: "\\.(?:spec|test)\\." },
+      to: {
+        path: "(?:^|/)node_modules/(?:drizzle-orm|pg|pg-boss|better-auth|@better-auth/[^/]+|@colyseus/[^/]+|colyseus|@temporalio/[^/]+|opendal|sharp|ioredis|redis|xstate|@xstate/[^/]+|@apollo/client|@aws-sdk/[^/]+|@nestjs/(?!common(?:/|$))[^/]+)(?:/|$)|^application/backend/src/platform/database/src/",
+      },
+    },
+    {
+      name: "application-cannot-import-upgrade",
+      severity: "error",
+      from: { path: "^application/(backend|frontend|domain)/" },
+      to: { path: "^application/upgrade/" },
+    },
+    {
+      name: "upgrade-cannot-import-serving-entrypoints",
+      severity: "error",
+      from: { path: "^application/upgrade/" },
+      to: { path: "^application/backend/src/runtimes/[^/]+/src/(?:exports/)?(?:main|runtime)\\.ts$" },
+    },
     ...workspaceImports,
     ...declaredWorkspaceImports,
     ...backendDependencyDirections,
@@ -165,7 +201,7 @@ module.exports = {
       severity: "error",
       from: { path: "/src/domains?/", pathNot: "\\.(?:test|spec)\\." },
       to: {
-        path: "/src/(?:exports/)?(?:application|api|infrastructure|presentation|composition|configuration)(?:/|\\.)|/src/exports/configuration\\.",
+        path: "/src/(?:exports/)?(?:application|api|infrastructure|persistence|presentation|composition|configuration)(?:/|\\.)|/src/exports/configuration\\.",
       },
     },
     {

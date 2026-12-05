@@ -26,21 +26,21 @@ export interface RawImportOption {
 export interface RawImportItem {
   readonly kind?: PlayableImportItemKind;
   readonly options: readonly RawImportOption[];
-  readonly points?: number;
+  readonly points?: unknown;
   readonly text: string;
-  readonly timeLimit?: number;
+  readonly timeLimit?: unknown;
 }
 
 export type JsonItemRecord = {
   readonly answers?: readonly JsonOptionRecord[];
   readonly options?: readonly JsonOptionRecord[];
-  readonly points?: number;
+  readonly points?: unknown;
   readonly prompt?: string;
   readonly promptText?: string;
   readonly question?: string;
   readonly questionText?: string;
   readonly text?: string;
-  readonly timeLimit?: number;
+  readonly timeLimit?: unknown;
   readonly type?: string;
 };
 

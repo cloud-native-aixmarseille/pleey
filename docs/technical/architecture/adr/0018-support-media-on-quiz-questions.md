@@ -45,6 +45,12 @@ Processing is synchronous and bounded: only the completed optimized asset can be
 
 ### Modernization delivery amendment
 
+[ADR 0044](./0044-isolate-release-migrations-from-serving-code.md), validated
+on 2026-12-05, assigns historical media conversion to `@pleey/upgrade`.
+Phase 03 completes that conversion before activation and removes old-reference
+readers and migration consumers from ordinary gameplay/processing. Preserve
+reachable media and current avatar behavior under that contract.
+
 [ADR 0037](./0037-separate-product-capabilities-from-deployment-profiles.md#storage-interface-and-delivery) replaces the universal backend-bypass requirement for the modernization target. The common authorized Pleey URL redirects to bounded native signed URLs for object stores and streams filesystem media through the HTTP role. Existing audiences, private access, ready-asset checks, grant expiry and range requirements remain. No media bytes use party WebSockets. The implementation phase must qualify this contract on all four backends; the original S3-specific details below retain their historical scope.
 
 ### Storage and delivery

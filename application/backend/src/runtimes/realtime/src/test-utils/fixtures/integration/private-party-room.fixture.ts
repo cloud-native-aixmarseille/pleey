@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { Room, Server, ServerError } from '@colyseus/core';
 import { schema, t } from '@colyseus/schema';
 import { Client as BrowserClient, type Room as BrowserRoom } from '@colyseus/sdk';
+import { DrizzleSessionAccess } from '@pleey/backend-identity/persistence';
 import type { PartyCommandActor, PartyOwnershipHandle } from '@pleey/backend-parties/application';
+import { PartyCommandPolicy } from '@pleey/backend-parties/domain';
 import { DrizzlePartyLockStore, DrizzlePartyPublication } from '@pleey/backend-parties/infrastructure';
 import { NativePartyFixture } from '@pleey/backend-parties/testing';
 import { PartyRole } from '@pleey/domain/party';
@@ -58,7 +60,9 @@ export class PrivatePartyRoomFixture {
         await locks.release(party.id, leaseToken);
       },
     };
-    this.publisher = new NativePartyPublication(new DrizzlePartyPublication(this.database.database));
+    this.publisher = new NativePartyPublication(
+      new DrizzlePartyPublication(this.database.database, new PartyCommandPolicy(), new DrizzleSessionAccess()),
+    );
     this.transport = new SessionWebSocketTransport(
       new RealtimeSessionAuthentication(
         this.database.authentication.api,

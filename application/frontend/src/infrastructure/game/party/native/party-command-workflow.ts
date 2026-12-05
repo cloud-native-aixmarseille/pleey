@@ -1,6 +1,7 @@
 import { GameErrorCode } from '@pleey/domain/errors';
-import { PartyCommandKind, type PartyRealtimeCommand } from '@pleey/domain/party';
+import { type PartyRealtimeCommand } from '@pleey/domain/party';
 import { assign, fromPromise, setup } from 'xstate';
+import { PartyCommandReconciliationPolicy } from '../../../../domains/game/party/services/party-command-reconciliation-policy';
 
 interface CommandExecution {
   readonly command: PartyRealtimeCommand;
@@ -31,78 +32,82 @@ function isCertainPartyRejection(error: unknown): boolean {
 }
 
 /** Retains only an unresolved command in memory; no gameplay copy, offline queue or retry timer. */
-export const partyCommandWorkflow = setup({
-  types: { context: {} as CommandContext, events: {} as CommandEvent },
-  actors: { send: fromPromise<unknown, CommandExecution>(({ input }) => input.execute(input.command)) },
-}).createMachine({
-  id: 'party-command',
-  initial: 'idle',
-  context: { execution: null, error: null, completed: null, wasUncertain: false },
-  on: {
-    RESET: { target: '.idle', actions: assign({ execution: null, error: null, completed: null, wasUncertain: false }) },
-  },
-  states: {
-    idle: {
-      on: {
-        SUBMIT: {
-          target: 'sending',
-          actions: assign({
-            execution: ({ event }) => event.execution,
-            completed: null,
-            error: null,
-            wasUncertain: false,
-          }),
-        },
+export function createPartyCommandWorkflow(policy: PartyCommandReconciliationPolicy) {
+  return setup({
+    types: { context: {} as CommandContext, events: {} as CommandEvent },
+    actors: { send: fromPromise<unknown, CommandExecution>(({ input }) => input.execute(input.command)) },
+  }).createMachine({
+    id: 'party-command',
+    initial: 'idle',
+    context: { execution: null, error: null, completed: null, wasUncertain: false },
+    on: {
+      RESET: {
+        target: '.idle',
+        actions: assign({ execution: null, error: null, completed: null, wasUncertain: false }),
       },
     },
-    sending: {
-      invoke: {
-        src: 'send',
-        input: ({ context }) => context.execution!,
-        onDone: {
-          target: 'idle',
-          actions: assign({
-            completed: ({ context }) => ({ commandId: context.execution!.command.commandId }),
-            execution: null,
-            error: null,
-          }),
-        },
-        onError: [
-          {
-            target: 'idle',
-            guard: ({ context, event }) => !context.wasUncertain && isCertainPartyRejection(event.error),
+    states: {
+      idle: {
+        on: {
+          SUBMIT: {
+            target: 'sending',
             actions: assign({
-              completed: ({ context, event }) => ({
-                commandId: context.execution!.command.commandId,
-                error: event.error,
-              }),
-              execution: null,
-              error: ({ event }) => event.error,
+              execution: ({ event }) => event.execution,
+              completed: null,
+              error: null,
+              wasUncertain: false,
             }),
           },
-          { target: 'uncertain', actions: assign({ wasUncertain: true, error: ({ event }) => event.error }) },
-        ],
-      },
-    },
-    uncertain: {
-      on: {
-        RETRY: {
-          target: 'sending',
-          actions: assign({ execution: ({ context, event }) => ({ ...context.execution!, execute: event.execute }) }),
-        },
-        OBSERVED: {
-          target: 'idle',
-          guard: ({ context, event }) =>
-            context.execution?.command.kind === PartyCommandKind.ANSWER &&
-            context.execution.command.roundExecutionId === event.roundExecutionId &&
-            context.execution.command.selectedActionId === event.selectedActionId,
-          actions: assign({
-            completed: ({ context }) => ({ commandId: context.execution!.command.commandId }),
-            execution: null,
-            error: null,
-          }),
         },
       },
+      sending: {
+        invoke: {
+          src: 'send',
+          input: ({ context }) => context.execution!,
+          onDone: {
+            target: 'idle',
+            actions: assign({
+              completed: ({ context }) => ({ commandId: context.execution!.command.commandId }),
+              execution: null,
+              error: null,
+            }),
+          },
+          onError: [
+            {
+              target: 'idle',
+              guard: ({ context, event }) =>
+                policy.canSettleRejection(context.wasUncertain, isCertainPartyRejection(event.error)),
+              actions: assign({
+                completed: ({ context, event }) => ({
+                  commandId: context.execution!.command.commandId,
+                  error: event.error,
+                }),
+                execution: null,
+                error: ({ event }) => event.error,
+              }),
+            },
+            { target: 'uncertain', actions: assign({ wasUncertain: true, error: ({ event }) => event.error }) },
+          ],
+        },
+      },
+      uncertain: {
+        on: {
+          RETRY: {
+            target: 'sending',
+            actions: assign({ execution: ({ context, event }) => ({ ...context.execution!, execute: event.execute }) }),
+          },
+          OBSERVED: {
+            target: 'idle',
+            guard: ({ context, event }) =>
+              policy.observesAnswer(context.execution?.command, event.roundExecutionId, event.selectedActionId),
+            actions: assign({
+              completed: ({ context }) => ({ commandId: context.execution!.command.commandId }),
+              execution: null,
+              error: null,
+            }),
+          },
+        },
+      },
     },
-  },
-});
+  });
+}

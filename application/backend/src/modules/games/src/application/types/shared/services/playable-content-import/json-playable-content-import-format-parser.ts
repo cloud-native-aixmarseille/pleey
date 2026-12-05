@@ -74,6 +74,9 @@ export class JsonPlayableContentImportFormatParser
       });
     }
 
+    if (record.type !== undefined && typeof record.type !== 'string') {
+      throw new PlayableContentImportInvalidFileError({ fileName, itemIndex, reason: 'invalidItemKind' });
+    }
     const item = record as JsonItemRecord;
     const options = item.answers ?? item.options;
 
@@ -88,9 +91,9 @@ export class JsonPlayableContentImportFormatParser
     return {
       kind: this.normalizeKind(item.type),
       options: options.map((option, optionIndex) => this.parseOption(option, fileName, itemIndex, optionIndex)),
-      points: this.parseOptionalNumber(item.points),
+      points: item.points,
       text: this.resolveItemText(item, fileName, itemIndex),
-      timeLimit: this.parseOptionalNumber(item.timeLimit),
+      timeLimit: item.timeLimit,
     };
   }
 

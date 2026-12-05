@@ -130,6 +130,15 @@ seaweedfs:
     extraIngress:
       - from:
           - podSelector:
+              matchLabels:
+                app.kubernetes.io/name: storage-initialize
+        ports:
+          - {protocol: TCP, port: 9333}
+          - {protocol: TCP, port: 19333}
+          - {protocol: TCP, port: 8888}
+          - {protocol: TCP, port: 18888}
+      - from:
+          - podSelector:
               matchExpressions:
                 - key: app.kubernetes.io/name
                   operator: In
@@ -138,6 +147,7 @@ seaweedfs:
                     - backend-realtime
                     - backend-worker
                     - backend-bundle
+                    - upgrade
         ports:
           - protocol: TCP
             port: 8333

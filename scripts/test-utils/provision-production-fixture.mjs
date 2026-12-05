@@ -80,7 +80,7 @@ const environment = {
   PLEEY_BACKEND_WORKER_IMAGE: process.env.PLEEY_BACKEND_WORKER_IMAGE ?? "pleey-test/backend-worker:local",
   PLEEY_BACKEND_BUNDLE_IMAGE: process.env.PLEEY_BACKEND_BUNDLE_IMAGE ?? "pleey-test/backend-bundle:local",
   PLEEY_BACKEND_ADMIN_IMAGE: process.env.PLEEY_BACKEND_ADMIN_IMAGE ?? "pleey-test/backend-admin:local",
-  PLEEY_BACKEND_MIGRATE_IMAGE: process.env.PLEEY_BACKEND_MIGRATE_IMAGE ?? "pleey-test/backend-migrate:local",
+  PLEEY_UPGRADE_IMAGE: process.env.PLEEY_UPGRADE_IMAGE ?? "pleey-test/upgrade:local",
   PLEEY_FRONTEND_WEB_IMAGE: process.env.PLEEY_FRONTEND_WEB_IMAGE ?? "pleey-test/frontend-web:local",
   PLEEY_E2E_IMAGE: process.env.PLEEY_E2E_IMAGE ?? "pleey-test/e2e:local",
   PLEEY_HOST: "pleey.test",

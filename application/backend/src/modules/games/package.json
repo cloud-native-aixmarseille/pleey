@@ -50,6 +50,18 @@
       "pleey-source": "./src/exports/contracts.ts",
       "types": "./dist/exports/contracts.d.ts",
       "default": "./dist/exports/contracts.js"
+    },
+    "./i18n/en/processing.json": "./src/i18n/en/processing.json",
+    "./i18n/fr/processing.json": "./src/i18n/fr/processing.json",
+    "./deployment": {
+      "pleey-source": "./src/exports/deployment.ts",
+      "types": "./dist/exports/deployment.d.ts",
+      "default": "./dist/exports/deployment.js"
+    },
+    "./persistence": {
+      "pleey-source": "./src/exports/persistence.ts",
+      "types": "./dist/exports/persistence.d.ts",
+      "default": "./dist/exports/persistence.js"
     }
   },
   "scripts": {
@@ -74,13 +86,17 @@
     "@pleey/domain": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "@pleey/backend-file-storage": "workspace:*",
+    "@pleey/backend-jobs": "workspace:*",
+    "@pleey/backend-identity": "workspace:*"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
     "@types/node": "^26.6.6",
     "@vitest/coverage-v8": "^5.1.1",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "uuid": "^14.0.3"
   }
 }

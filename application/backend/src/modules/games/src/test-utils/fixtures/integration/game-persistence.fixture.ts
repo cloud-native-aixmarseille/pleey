@@ -1,7 +1,11 @@
-import type { Database } from '@pleey/backend-database/runtime';
-import { mediaAssets, organizations, projects, users } from '@pleey/backend-database/schema';
+import { DatabaseMediaAssetStatus, mediaAssets, organizations, projects, users } from '@pleey/backend-database/schema';
+import type { TestDatabase } from '@pleey/backend-database/testing';
 import { NativeDatabaseFixture } from '@pleey/backend-database/testing';
-import { DrizzleMediaAssetLifecycle } from '@pleey/backend-media/persistence';
+import {
+  DrizzleMediaAssetLifecycle,
+  type MediaAssetReferenceReader,
+  MediaAssetReferences,
+} from '@pleey/backend-media/persistence';
 import { PaginationQueryNormalizer } from '@pleey/backend-primitives/pagination';
 import { ProjectIdentifier } from '@pleey/backend-workspaces/api';
 import { SelectableOption } from '@pleey/domain/game';
@@ -16,6 +20,7 @@ import { GameTypeIdentifier } from '../../../application/types/shared/services/g
 import type { PredictionPromptMutationData } from '../../../domain/types/prediction/ports/prediction-prompt.repository.js';
 import { QuizQuestionType } from '../../../domain/types/quiz/entities/quiz-question.js';
 import type { QuizQuestionMutationData } from '../../../domain/types/quiz/ports/quiz-question.repository.js';
+import { DrizzleQuestionMediaReferences } from '../../../infrastructure/drizzle-question-media-references.js';
 import { DrizzleGameCatalogAdapter } from '../../../infrastructure/management/drizzle-game-catalog.adapter.js';
 import { DrizzlePredictionManagementRepository } from '../../../infrastructure/types/prediction/drizzle-prediction-management.repository.js';
 import { DrizzlePredictionPromptRepository } from '../../../infrastructure/types/prediction/drizzle-prediction-prompt.repository.js';
@@ -32,9 +37,10 @@ export class GamePersistenceFixture {
 
   private constructor(
     private readonly native: NativeDatabaseFixture,
-    readonly database: Database,
+    readonly database: TestDatabase,
     readonly projectId: ProjectId,
     readonly hostId: UserId,
+    references: readonly MediaAssetReferenceReader[],
   ) {
     const gameIds = new GameIdentifier();
     const typeIds = new GameTypeIdentifier();
@@ -50,7 +56,7 @@ export class GamePersistenceFixture {
       new QuizSelectableOptionIdentifier(),
       options,
       pagination,
-      new DrizzleMediaAssetLifecycle(),
+      new DrizzleMediaAssetLifecycle(new MediaAssetReferences([new DrizzleQuestionMediaReferences(), ...references])),
     );
     this.prompts = new DrizzlePredictionPromptRepository(
       database,
@@ -63,7 +69,10 @@ export class GamePersistenceFixture {
     this.catalog = new DrizzleGameCatalogAdapter(database, gameIds, typeIds, pagination);
   }
 
-  static async open(serverUrl?: string): Promise<GamePersistenceFixture> {
+  static async open(
+    serverUrl?: string,
+    references: readonly MediaAssetReferenceReader[] = [],
+  ): Promise<GamePersistenceFixture> {
     const native = new NativeDatabaseFixture();
     const database = await native.open(serverUrl);
     try {
@@ -73,7 +82,13 @@ export class GamePersistenceFixture {
         .values({ organizationId: organization.id, name: 'Project' })
         .returning();
       const [host] = await database.insert(users).values({ username: 'Host', email: 'host@example.test' }).returning();
-      return new GamePersistenceFixture(native, database, new ProjectIdentifier().parse(project.id), host.id as UserId);
+      return new GamePersistenceFixture(
+        native,
+        database,
+        new ProjectIdentifier().parse(project.id),
+        host.id as UserId,
+        references,
+      );
     } catch (error) {
       await native.close();
       throw error;
@@ -101,7 +116,7 @@ export class GamePersistenceFixture {
     };
   }
 
-  async asset(name: string, expiresAt = new Date(Date.now() + 60_000)) {
+  async asset(name: string) {
     const [asset] = await this.database
       .insert(mediaAssets)
       .values({
@@ -109,8 +124,7 @@ export class GamePersistenceFixture {
         uri: `s3://assets/${name}`,
         mimeType: 'image/png',
         byteSize: 1,
-        status: 'pending',
-        deleteAfter: expiresAt,
+        status: DatabaseMediaAssetStatus.READY,
       })
       .returning();
     return asset;

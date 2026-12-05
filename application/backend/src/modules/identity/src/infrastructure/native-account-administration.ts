@@ -1,6 +1,6 @@
 import { authVerifications, users } from '@pleey/backend-database/schema';
 import { betterAuth } from 'better-auth';
-import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import {
   type AccountAdministration,
   type AccountAdministrationCommand,
@@ -11,8 +11,10 @@ import {
   type AdministratorCredentials,
   type AdministratorRecovery,
 } from '../application/administration/ports/account-administration.js';
+import { AccountRole } from '../domain/enums/account-role.js';
 import { AdministrationErrorCode } from '../domain/enums/administration-error-code.js';
 import { AdministrationError } from '../domain/errors/administration.error.js';
+import { AccountRecoveryPolicy } from '../domain/services/account-recovery-policy.js';
 import type { AuthenticationConfiguration } from './authentication-configuration.js';
 import { type NativeAuthenticationDependencies, nativeAuthenticationOptions } from './native-authentication-options.js';
 
@@ -25,6 +27,7 @@ export class NativeAccountAdministration implements AccountAdministration, Admin
   constructor(
     private readonly configuration: AuthenticationConfiguration,
     private readonly dependencies: Omit<NativeAuthenticationDependencies, 'resetDelivery'>,
+    private readonly recoveryPolicy: AccountRecoveryPolicy,
   ) {
     this.options = nativeAuthenticationOptions(configuration, { ...dependencies, resetDelivery: null });
     this.authentication = betterAuth(this.options);
@@ -46,7 +49,7 @@ export class NativeAccountAdministration implements AccountAdministration, Admin
     if (
       !current ||
       !this.dependencies.administrators.isEnabled({
-        role: current.user.role ?? 'user',
+        role: current.user.role ?? AccountRole.USER,
         banned: current.user.banned ?? false,
         isAnonymous: current.user.isAnonymous ?? false,
         deletedAt: current.user.deletedAt ? new Date(current.user.deletedAt) : null,
@@ -97,7 +100,7 @@ export class NativeAccountAdministration implements AccountAdministration, Admin
             email: command.email,
             name: command.name,
             password: command.password,
-            role: 'admin',
+            role: AccountRole.ADMINISTRATOR,
             data: { emailVerified: false },
           },
         });
@@ -109,7 +112,10 @@ export class NativeAccountAdministration implements AccountAdministration, Admin
           headers,
           body: {
             userId: command.userId,
-            role: command.operation === AccountAdministrationOperation.PROMOTE ? 'admin' : 'user',
+            role:
+              command.operation === AccountAdministrationOperation.PROMOTE
+                ? AccountRole.ADMINISTRATOR
+                : AccountRole.USER,
           },
         });
         return { kind: AccountAdministrationResultKind.ACCOUNT, account: this.present(result.user) };
@@ -137,13 +143,8 @@ export class NativeAccountAdministration implements AccountAdministration, Admin
     const inspect = async () => {
       if (!deploymentRecovery)
         await this.authentication.api.getUser({ headers: this.currentHeaders(), query: { id: userId } });
-      const [target] = await database
-        .select()
-        .from(users)
-        .where(and(eq(users.id, userId), eq(users.isAnonymous, false), isNull(users.deletedAt)));
-      if (!target || (deploymentRecovery && !target.role.split(',').includes('admin')))
-        throw new AdministrationError(AdministrationErrorCode.RECOVERY_NOT_AVAILABLE, { operation: 'manageAccounts' });
-      return target;
+      const [target] = await database.select().from(users).where(eq(users.id, userId));
+      return this.recoveryPolicy.target(target, deploymentRecovery);
     };
     const target = await inspect();
     const delivery: { value: { token: string; expiresAt: Date } | null } = { value: null };
@@ -157,10 +158,7 @@ export class NativeAccountAdministration implements AccountAdministration, Admin
               operation: 'manageAccounts',
             });
           const current = await inspect();
-          if (current.email !== target.email)
-            throw new AdministrationError(AdministrationErrorCode.RECOVERY_NOT_AVAILABLE, {
-              operation: 'manageAccounts',
-            });
+          this.recoveryPolicy.assertDelivery(target, current);
           const [proof] = await database
             .select({ expiresAt: authVerifications.expiresAt })
             .from(authVerifications)
@@ -205,7 +203,7 @@ export class NativeAccountAdministration implements AccountAdministration, Admin
       id: user.id,
       email: user.email,
       name: user.name,
-      role: user.role ?? 'user',
+      role: user.role ?? AccountRole.USER,
       suspended: user.banned ?? false,
     };
   }
