@@ -14,7 +14,7 @@ export class PredictionPrompt {
     readonly predictionId: PredictionId,
     readonly position: number,
     readonly promptText: string,
-    readonly timeLimit: number,
+    readonly timeLimit: number | null,
     readonly points: number,
     readonly options: readonly SelectableOption<PredictionSelectableOptionId>[],
   ) {}

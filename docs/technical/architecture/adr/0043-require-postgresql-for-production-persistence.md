@@ -15,6 +15,12 @@ Implementing a filesystem, lock reclamation protocol or database fork in Pleey w
 
 ## Decision
 
+[ADR 0044](./0044-isolate-release-migrations-from-serving-code.md), validated
+on 2026-12-05, assigns release migration/history and conversions to the
+standalone `@pleey/upgrade` package. This refines their package/artifact
+ownership while preserving this ADR's PostgreSQL requirement and native
+provenance, retry, restore and readiness guarantees.
+
 Use PostgreSQL server for all Phase 02 production installations, including small installations. Compose and Helm may provide a bundled PostgreSQL service or reference an external PostgreSQL service. Preserve the approved latest-stable server support policy, Drizzle schema and transactions, native pg-boss, and explicit migration/readiness contract.
 
 Defer persistent PGlite support until exclusive ownership, crash durability, recovery and transfer to PostgreSQL have been qualified. There is no production embedded-provider setting or automatic fallback. Missing configuration and database outages remain explicit failures. Do not retain an unfinished persistent-PGlite runtime or custom filesystem workaround.

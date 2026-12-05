@@ -6,6 +6,13 @@
 - Implementation PR: [#623, `feat(core)!: adopt durable identity and authoritative gameplay`](https://github.com/cloud-native-aixmarseille/pleey/pull/623).
 - Next release: [Phase 03](phase-03-media-imports-and-storage.md).
 
+Subsequent ownership refinement:
+[ADR 0044](../../architecture/adr/0044-isolate-release-migrations-from-serving-code.md),
+validated on 2026-12-05, moves historical SQL/account conversion and its tests
+from the owners recorded here to `@pleey/upgrade` in Phase 03. Current schema,
+clients and business behavior keep their owners. Preserve native provenance and
+the qualified data/recovery contracts when extracting this completed cutover.
+
 Read the [shared execution contract](index.md#implementation-review-and-execution). This is one complete replacement PR, developed through the internal milestones below. Do not merge a partially working identity/database/game transition.
 
 ## Owner validation

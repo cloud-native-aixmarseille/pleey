@@ -1,0 +1,9 @@
+{
+  "errors": {
+    "notFound": "Import submission not found",
+    "conflict": "This submission identifier belongs to a different request",
+    "accessRevoked": "You no longer have permission to publish this import",
+    "invalidInput": "This import is invalid or exceeds its processing limits",
+    "failed": "Import processing failed. You can submit a new request"
+  }
+}

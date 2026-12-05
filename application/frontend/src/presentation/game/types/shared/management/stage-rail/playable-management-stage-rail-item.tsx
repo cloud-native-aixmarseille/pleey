@@ -102,7 +102,7 @@ export function PlayableManagementStageRailItem({
               </Badge>
               <StageRailMetaStat iconName="trophy">{String(item.points)}</StageRailMetaStat>
               <StageRailMetaStat iconName="pending">
-                {t(`${translationRoot}.itemTimeLimitShort`, {
+                {t(`${translationRoot}.${item.timeLimit === null ? 'untimedLabel' : 'itemTimeLimitShort'}`, {
                   seconds: String(item.timeLimit),
                 })}
               </StageRailMetaStat>

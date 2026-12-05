@@ -10,4 +10,3 @@ export interface ManagedTheme {
   readonly updatedAt: Date;
 }
 export const THEME_ASSET_MAX_FILE_SIZE_BYTES = THEME_ASSET_POLICY.maxFileSizeBytes;
-export type { ThemeAsset, ThemeAssetId } from '@pleey/domain/theme';

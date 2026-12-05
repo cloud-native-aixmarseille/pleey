@@ -35,19 +35,20 @@ export class PartyMediaProjection {
     if (!media) return absent;
     const unavailable: PartyMediaState = {
       ...absent,
-      mediaId: media.id ?? media.legacyId ?? '',
+      mediaId: media.id,
       mediaStatus: PartyMediaStatus.UNAVAILABLE,
       mediaType: media.mimeType,
     };
-    if (!this.issuer || !media.id) return unavailable;
+    const assetId = media.id;
+    if (!this.issuer || !assetId) return unavailable;
     try {
-      if (refresh || this.grant?.id !== media.id || Date.parse(this.grant.expiresAt) <= projection.databaseTimeMs) {
-        this.grant = await this.issuer.issue(media.id);
+      if (refresh || this.grant?.id !== assetId || Date.parse(this.grant.expiresAt) <= projection.databaseTimeMs) {
+        this.grant = await this.issuer.issue(assetId, projection.partyId);
       }
       const expiresAt = Date.parse(this.grant.expiresAt);
       if (!Number.isFinite(expiresAt) || expiresAt <= projection.databaseTimeMs) return unavailable;
       return {
-        mediaId: media.id,
+        mediaId: assetId,
         mediaStatus: PartyMediaStatus.AVAILABLE,
         mediaUri: this.grant.uri,
         mediaType: this.grant.mimeType,

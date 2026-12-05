@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PLAYABLE_CONTENT_DEFAULTS, type SelectableOptionInput } from '@pleey/domain/game';
+import { PLAYABLE_CONTENT_DEFAULTS, PlayableContentValuePolicy, type SelectableOptionInput } from '@pleey/domain/game';
 import { PlayableContentImportEmptyFileError } from '../../../../../domain/types/shared/errors/playable-content-import-empty-file.error.js';
 import { PlayableContentImportInvalidFileError } from '../../../../../domain/types/shared/errors/playable-content-import-invalid-file.error.js';
 import {
@@ -20,6 +20,7 @@ export class PlayableContentImportParser {
   constructor(
     private readonly parserContainer: PlayableContentImportParserContainer,
     private readonly trueFalseValues: TrueFalseImportValueParser,
+    private readonly valuePolicy: PlayableContentValuePolicy,
   ) {}
 
   async parse(source: PlayableContentImportSource): Promise<PlayableImportItemDefinition[]> {
@@ -33,6 +34,11 @@ export class PlayableContentImportParser {
   }
 
   private toItemDefinition(item: RawImportItem, fileName: string, itemIndex: number): PlayableImportItemDefinition {
+    const timeLimit = item.timeLimit === undefined ? PLAYABLE_CONTENT_DEFAULTS.timeLimit : item.timeLimit;
+    const points = item.points === undefined ? PLAYABLE_CONTENT_DEFAULTS.points : item.points;
+    if (!this.valuePolicy.isValidTimeLimit(timeLimit) || !this.valuePolicy.isValidPoints(points)) {
+      throw new PlayableContentImportInvalidFileError({ fileName, itemIndex, reason: 'invalidAuthoredValues' });
+    }
     const text = item.text.trim();
 
     if (text.length === 0) {
@@ -78,9 +84,9 @@ export class PlayableContentImportParser {
     return {
       kind,
       options,
-      points: item.points ?? PLAYABLE_CONTENT_DEFAULTS.points,
+      points,
       text,
-      timeLimit: item.timeLimit ?? PLAYABLE_CONTENT_DEFAULTS.timeLimit,
+      timeLimit,
     };
   }
 

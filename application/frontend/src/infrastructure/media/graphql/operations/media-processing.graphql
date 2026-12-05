@@ -1,0 +1,25 @@
+fragment MediaSubmissionFields on MediaProcessingSubmissionType {
+  id
+  organizationId
+  purpose
+  questionId
+  fileName
+  status
+  resultAssetId
+  failureCode
+}
+mutation SubmitQuestionMedia($input: SubmitQuestionMediaInput!) {
+  submitQuestionMedia(input: $input) {
+    ...MediaSubmissionFields
+  }
+}
+mutation SubmitThemeAsset($input: SubmitThemeAssetInput!) {
+  submitThemeAsset(input: $input) {
+    ...MediaSubmissionFields
+  }
+}
+query MediaProcessingSubmission($submissionId: ID!) {
+  mediaProcessingSubmission(submissionId: $submissionId) {
+    ...MediaSubmissionFields
+  }
+}

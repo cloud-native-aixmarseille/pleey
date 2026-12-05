@@ -38,24 +38,6 @@
             "NODE_ENV": {
               "type": "string"
             },
-            "MEDIA_STORAGE_ENDPOINT": {
-              "type": "string"
-            },
-            "MEDIA_STORAGE_REGION": {
-              "type": "string"
-            },
-            "MEDIA_STORAGE_BUCKET": {
-              "type": "string"
-            },
-            "MEDIA_STORAGE_FORCE_PATH_STYLE": {
-              "enum": ["true", "false"]
-            },
-            "MEDIA_PUBLIC_BASE_URL": {
-              "type": "string"
-            },
-            "MEDIA_REQUIRE_HTTPS": {
-              "enum": ["true", "false"]
-            },
             "MEDIA_ACCESS_TTL_SECONDS": {
               "type": "string"
             },
@@ -178,16 +160,46 @@
             "MAIL_CONCURRENCY": {
               "type": "string",
               "pattern": "^[0-9]+$"
+            },
+            "FILE_STORAGE_S3_ENDPOINT": {
+              "type": "string"
+            },
+            "FILE_STORAGE_S3_PUBLIC_ENDPOINT": {
+              "type": "string"
+            },
+            "FILE_STORAGE_S3_REGION": {
+              "type": "string"
+            },
+            "FILE_STORAGE_S3_BUCKET": {
+              "type": "string"
+            },
+            "FILE_STORAGE_FILESYSTEM_ROOT": {
+              "type": "string"
+            },
+            "FILE_STORAGE_PROVIDER": {
+              "enum": ["s3", "filesystem"]
+            },
+            "FILE_STORAGE_REQUIRE_HTTPS": {
+              "enum": ["true", "false"]
+            },
+            "FILE_STORAGE_S3_VIRTUAL_HOST_STYLE": {
+              "enum": ["true", "false"]
+            },
+            "FILE_STORAGE_TIMEOUT_MS": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "IMPORT_MAX_ITEMS": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "IMPORT_CONCURRENCY": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
             }
           },
           "required": [
             "NODE_ENV",
-            "MEDIA_STORAGE_ENDPOINT",
-            "MEDIA_STORAGE_REGION",
-            "MEDIA_STORAGE_BUCKET",
-            "MEDIA_STORAGE_FORCE_PATH_STYLE",
-            "MEDIA_PUBLIC_BASE_URL",
-            "MEDIA_REQUIRE_HTTPS",
             "MEDIA_ACCESS_TTL_SECONDS",
             "MEDIA_PROCESSING_TIMEOUT_MS",
             "MEDIA_PROCESSING_CONCURRENCY",
@@ -247,38 +259,6 @@
               "required": ["name", "key"]
             },
             "VALKEY_URL": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "name": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 253
-                },
-                "key": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              },
-              "required": ["name", "key"]
-            },
-            "MEDIA_STORAGE_ACCESS_KEY_ID": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "name": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 253
-                },
-                "key": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              },
-              "required": ["name", "key"]
-            },
-            "MEDIA_STORAGE_SECRET_ACCESS_KEY": {
               "type": "object",
               "additionalProperties": false,
               "properties": {
@@ -357,6 +337,38 @@
                 }
               },
               "required": ["name", "key"]
+            },
+            "FILE_STORAGE_S3_ACCESS_KEY_ID": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["name", "key"]
+            },
+            "FILE_STORAGE_S3_SECRET_ACCESS_KEY": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["name", "key"]
             }
           },
           "required": ["DATABASE_URL"]
@@ -385,6 +397,29 @@
               "required": ["name", "key"]
             }
           ]
+        },
+        "fileStorageVolume": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "existingClaim": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "mountPath": {
+                  "type": "string",
+                  "pattern": "^/[^.]",
+                  "minLength": 2
+                }
+              },
+              "required": ["existingClaim", "mountPath"]
+            }
+          ]
         }
       },
       "required": ["environment", "secrets", "secretRevision"]
@@ -396,7 +431,7 @@
         "http": {
           "$ref": "#/$defs/servingRole"
         },
-        "migrate": {
+        "upgrade": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
@@ -488,7 +523,7 @@
             "activeDeadlineSeconds": {
               "type": "integer",
               "minimum": 150,
-              "maximum": 1800
+              "maximum": 86400
             }
           },
           "required": [
@@ -504,7 +539,7 @@
           ]
         },
         "worker": {
-          "$ref": "#/$defs/servingRole"
+          "$ref": "#/$defs/workerRole"
         },
         "realtime": {
           "$ref": "#/$defs/singleRealtimeRole"
@@ -557,7 +592,7 @@
           "required": ["image"]
         }
       },
-      "required": ["http", "realtime", "worker", "bundle", "migrate", "admin"]
+      "required": ["http", "realtime", "worker", "bundle", "upgrade", "admin"]
     },
     "tests": {
       "type": "object",
@@ -705,6 +740,225 @@
             }
           }
         }
+      ]
+    },
+    "workerRole": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tag": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^(sha256:[a-f0-9]{64})?$"
+            },
+            "pullPolicy": {
+              "enum": ["IfNotPresent", "Always", "Never"]
+            }
+          },
+          "required": ["repository", "tag", "digest", "pullPolicy"],
+          "anyOf": [
+            {
+              "properties": {
+                "tag": {
+                  "minLength": 1
+                }
+              }
+            },
+            {
+              "properties": {
+                "digest": {
+                  "minLength": 1
+                }
+              }
+            }
+          ]
+        },
+        "resources": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "requests": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["requests", "limits"]
+        },
+        "podAnnotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "nodeSelector": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "tolerations": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "affinity": {
+          "type": "object"
+        },
+        "topologySpreadConstraints": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "terminationGracePeriodSeconds": {
+          "type": "integer",
+          "minimum": 15,
+          "maximum": 300
+        },
+        "databaseMaxConnections": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "pools": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]{0,15}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "resources": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "requests": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "limits": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": ["requests", "limits"]
+              },
+              "podAnnotations": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "nodeSelector": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "tolerations": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "affinity": {
+                "type": "object"
+              },
+              "topologySpreadConstraints": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "terminationGracePeriodSeconds": {
+                "type": "integer",
+                "minimum": 15,
+                "maximum": 300
+              },
+              "databaseMaxConnections": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "replicas": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "queues": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "enum": ["maintenance", "email", "imports", "media"]
+                }
+              },
+              "concurrency": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "email": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 16
+                  },
+                  "imports": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8
+                  },
+                  "media": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8
+                  }
+                }
+              }
+            },
+            "required": ["queues", "replicas"]
+          }
+        }
+      },
+      "required": [
+        "enabled",
+        "image",
+        "resources",
+        "podAnnotations",
+        "nodeSelector",
+        "tolerations",
+        "affinity",
+        "topologySpreadConstraints",
+        "terminationGracePeriodSeconds",
+        "databaseMaxConnections",
+        "pools"
       ]
     }
   }

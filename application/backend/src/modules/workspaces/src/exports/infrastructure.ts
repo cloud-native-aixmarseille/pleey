@@ -1,3 +1,4 @@
+export { WorkspaceMediaPermissionsModule } from '../composition/workspace-media-permissions-module.js';
 export { DrizzleDefaultWorkspacePersistence } from '../infrastructure/drizzle-default-workspace-persistence.js';
 export { DrizzleOrganizationDashboardReader } from '../infrastructure/drizzle-organization-dashboard-reader.js';
 export { DrizzleWorkspaceGameManagementAdapter } from '../infrastructure/drizzle-workspace-game-management.adapter.js';

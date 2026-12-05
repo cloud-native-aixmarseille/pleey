@@ -110,3 +110,24 @@ INSERT INTO scores (
     '{"stageHistory":[{"earnedPoints":800}]}',
     now()
 );
+
+-- A retained native PNG must move to durable file storage before activation.
+INSERT INTO media (id, mime_type, content, updated_at) VALUES (
+    '00000000-0000-4000-8000-000000000010', 'image/png',
+    decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAACXBIWXMAAAPo'
+        || 'AAAD6AG1e1JrAAAAD0lEQVQImWP4jwQYiOMAANuQL9HsugRzAAAAAElFTkSuQmCC',
+        'base64'
+    ),
+    now()
+);
+INSERT INTO questions (
+    id, quiz_id, position, question_text, type, question_media_id, updated_at
+) VALUES (
+    '00000000-0000-4000-8000-000000000011',
+    '00000000-0000-4000-8000-000000000006',
+    0,
+    'Retained image question',
+    'single-choice',
+    '00000000-0000-4000-8000-000000000010', now()
+);

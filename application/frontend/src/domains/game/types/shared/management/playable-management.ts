@@ -39,19 +39,9 @@ export interface PlayableGameMetadataInput {
   readonly description: string | null;
 }
 
-export interface PlayableContentImportCreationInput extends PlayableGameMetadataInput {
-  readonly file: File;
-}
-
-export interface PlayableContentImportCreationResult {
-  readonly gameTypeId: GameTypeId;
-  readonly importedCount: number;
-}
-
 export interface PlayableManagementItemInput<TKind extends string = string> extends PlayableContentInput {
   readonly position?: number;
   readonly kind?: TKind;
-  readonly mediaFile?: File | null;
   readonly clearMedia?: boolean;
   readonly options: readonly PlayableChoiceOption[];
 }

@@ -1,8 +1,10 @@
+import { MediaProcessingResolver } from './presentation/media/graphql/media-processing-resolver.js';
 import 'reflect-metadata';
 import { writeFile } from 'node:fs/promises';
 import { NestFactory } from '@nestjs/core';
 import { GraphQLSchemaBuilderModule, GraphQLSchemaFactory } from '@nestjs/graphql';
 import { lexicographicSortSchema, printSchema } from 'graphql';
+import { ImportSubmissionResolver } from './presentation/game/imports/graphql/import-submission-resolver.js';
 import { GameManagementResolver } from './presentation/game/management/graphql/game-management-resolver.js';
 import { PartyEntryResolver } from './presentation/game/party/graphql/party-entry-resolver.js';
 import { PartyManagementResolver } from './presentation/game/party/graphql/party-management-resolver.js';
@@ -23,6 +25,8 @@ async function generateSchema(): Promise<void> {
       .create(
         [
           GameManagementResolver,
+          ImportSubmissionResolver,
+          MediaProcessingResolver,
           PartyEntryResolver,
           PartyManagementResolver,
           PredictionManagementResolver,

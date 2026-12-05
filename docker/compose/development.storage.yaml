@@ -1,0 +1,85 @@
+# Public local-development storage credentials only. Never use this file for production.
+services:
+  backend-http:
+    environment:
+      FILE_STORAGE_PROVIDER: s3
+      FILE_STORAGE_S3_ENDPOINT: ${PLEEY_STORAGE_ENDPOINT:-http://media-storage:8333}
+      FILE_STORAGE_S3_REGION: ${PLEEY_STORAGE_REGION:-us-east-1}
+      FILE_STORAGE_S3_BUCKET: ${PLEEY_STORAGE_BUCKET:-pleey-media}
+      FILE_STORAGE_S3_ACCESS_KEY_ID: ${PLEEY_STORAGE_ACCESS_KEY_ID:-pleey-media-dev}
+      FILE_STORAGE_S3_SECRET_ACCESS_KEY: ${PLEEY_STORAGE_SECRET_ACCESS_KEY:-pleey-media-development-secret} # checkov:skip=CKV_SECRET_6:Public local-development fixture only.
+      FILE_STORAGE_S3_VIRTUAL_HOST_STYLE: ${PLEEY_STORAGE_VIRTUAL_HOST_STYLE:-false}
+      FILE_STORAGE_S3_PUBLIC_ENDPOINT: ${PLEEY_STORAGE_PUBLIC_ENDPOINT:-http://pleey.localhost:${PLEEY_HTTP_PORT:-8080}}
+      FILE_STORAGE_REQUIRE_HTTPS: ${PLEEY_STORAGE_REQUIRE_HTTPS:-false}
+  backend-worker:
+    environment:
+      FILE_STORAGE_PROVIDER: s3
+      FILE_STORAGE_S3_ENDPOINT: ${PLEEY_STORAGE_ENDPOINT:-http://media-storage:8333}
+      FILE_STORAGE_S3_REGION: ${PLEEY_STORAGE_REGION:-us-east-1}
+      FILE_STORAGE_S3_BUCKET: ${PLEEY_STORAGE_BUCKET:-pleey-media}
+      FILE_STORAGE_S3_ACCESS_KEY_ID: ${PLEEY_STORAGE_ACCESS_KEY_ID:-pleey-media-dev}
+      FILE_STORAGE_S3_SECRET_ACCESS_KEY: ${PLEEY_STORAGE_SECRET_ACCESS_KEY:-pleey-media-development-secret} # checkov:skip=CKV_SECRET_6:Public local-development fixture only.
+      FILE_STORAGE_S3_VIRTUAL_HOST_STYLE: ${PLEEY_STORAGE_VIRTUAL_HOST_STYLE:-false}
+      FILE_STORAGE_S3_PUBLIC_ENDPOINT: ${PLEEY_STORAGE_PUBLIC_ENDPOINT:-http://pleey.localhost:${PLEEY_HTTP_PORT:-8080}}
+      FILE_STORAGE_REQUIRE_HTTPS: ${PLEEY_STORAGE_REQUIRE_HTTPS:-false}
+  upgrade:
+    environment:
+      FILE_STORAGE_PROVIDER: s3
+      FILE_STORAGE_S3_ENDPOINT: ${PLEEY_STORAGE_ENDPOINT:-http://media-storage:8333}
+      FILE_STORAGE_S3_REGION: ${PLEEY_STORAGE_REGION:-us-east-1}
+      FILE_STORAGE_S3_BUCKET: ${PLEEY_STORAGE_BUCKET:-pleey-media}
+      FILE_STORAGE_S3_ACCESS_KEY_ID: ${PLEEY_STORAGE_ACCESS_KEY_ID:-pleey-media-dev}
+      FILE_STORAGE_S3_SECRET_ACCESS_KEY: ${PLEEY_STORAGE_SECRET_ACCESS_KEY:-pleey-media-development-secret} # checkov:skip=CKV_SECRET_6:Public local-development fixture only.
+      FILE_STORAGE_S3_VIRTUAL_HOST_STYLE: ${PLEEY_STORAGE_VIRTUAL_HOST_STYLE:-false}
+      FILE_STORAGE_S3_PUBLIC_ENDPOINT: ${PLEEY_STORAGE_PUBLIC_ENDPOINT:-http://pleey.localhost:${PLEEY_HTTP_PORT:-8080}}
+      FILE_STORAGE_REQUIRE_HTTPS: ${PLEEY_STORAGE_REQUIRE_HTTPS:-false}
+  media-storage:
+    image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+    restart: unless-stopped
+    deploy:
+      replicas: ${PLEEY_BUNDLED_STORAGE_REPLICAS:-1}
+    command:
+      - mini
+      - -dir=/data
+      - -s3.config=/etc/seaweedfs/s3.json
+      - -bucket=pleey-media
+      - -webdav=false
+      - -admin.ui=false
+      - -s3.port.iceberg=0
+      - -s3.port.lance=0
+    volumes:
+      - media-data:/data
+      - ./media/s3.json:/etc/seaweedfs/s3.json:ro
+    networks:
+      - application
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - -O
+        - /dev/null
+        - http://localhost:9333/cluster/status
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  media-delivery:
+    build:
+      context: ../..
+      dockerfile: docker/images/Dockerfile
+      target: frontend-web
+    restart: unless-stopped
+    deploy:
+      replicas: ${PLEEY_BUNDLED_STORAGE_REPLICAS:-1}
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - ./media/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      media-storage:
+        condition: service_healthy
+    networks:
+      - application
+volumes:
+  media-data: {}

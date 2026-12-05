@@ -9,7 +9,8 @@
   "files": [
     "dist/**",
     "!dist/**/*.spec.*",
-    "!dist/test-utils/**"
+    "!dist/test-utils/**",
+    "!dist/exports/testing.*"
   ],
   "exports": {
     "./runtime": {
@@ -21,6 +22,9 @@
       "pleey-source": "./src/configuration/load-realtime-configuration.ts",
       "types": "./dist/configuration/load-realtime-configuration.d.ts",
       "default": "./dist/configuration/load-realtime-configuration.js"
+    },
+    "./testing": {
+      "pleey-source": "./src/exports/testing.ts"
     }
   },
   "scripts": {

@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DatabasePartySettingsMapper } from '@pleey/backend-database/mapping';
 import {
-  CreatePredictionFromImportUseCase,
   CreatePredictionPromptUseCase,
   CreatePredictionUseCase,
   DeletePredictionPromptUseCase,
@@ -10,10 +9,8 @@ import {
   GameTypeIdentifier,
   GetPredictionUseCase,
   ListPredictionPromptsUseCase,
-  PredictionImportPromptMapper,
   PredictionPromptIdentifier,
   PredictionSelectableOptionIdentifier,
-  playableContentImportProviders,
   UpdatePredictionPromptUseCase,
   UpdatePredictionUseCase,
 } from '@pleey/backend-games/application';
@@ -38,8 +35,8 @@ import {
   DrizzleOrganizationMemberRepository,
   DrizzleProjectRepository,
 } from '@pleey/backend-workspaces/infrastructure';
+import { PlayableContentValuePolicy } from '@pleey/domain/game';
 import { PredictionManagementResolver } from '../../../../presentation/game/types/prediction/graphql/prediction-management-resolver.js';
-import { PlayableContentUploadReader } from '../../../../presentation/game/types/shared/graphql/playable-content-upload-reader.js';
 import { SelectableOptionInputMapper } from '../../../../presentation/game/types/shared/graphql/selectable-option-input-mapper.js';
 import { IdentityModule } from '../../identity/identity-module.js';
 import { OrganizationAccessModule } from '../../organization/organization-access-module.js';
@@ -48,22 +45,20 @@ import { SharedServicesModule } from '../../shared/shared-services.module.js';
 @Module({
   imports: [OrganizationAccessModule, IdentityModule, SharedServicesModule],
   providers: [
+    PlayableContentValuePolicy,
     ThemeIdentifier,
     CreatePredictionUseCase,
-    CreatePredictionFromImportUseCase,
     UpdatePredictionUseCase,
     DeletePredictionUseCase,
     GetPredictionUseCase,
     CreatePredictionPromptUseCase,
     ListPredictionPromptsUseCase,
-    PredictionImportPromptMapper,
     PredictionPromptIdentifier,
     PredictionSelectableOptionIdentifier,
     UpdatePredictionPromptUseCase,
     DeletePredictionPromptUseCase,
     GameIdentifier,
     GameTypeIdentifier,
-    ...playableContentImportProviders,
     OrganizationIdentifier,
     OrganizationMemberIdentifier,
     PredictionManagementResolver,
@@ -76,7 +71,6 @@ import { SharedServicesModule } from '../../shared/shared-services.module.js';
     ProjectIdentifier,
     SelectableOptionPolicy,
     SelectableOptionInputMapper,
-    PlayableContentUploadReader,
     {
       provide: PredictionManagementRepositoryProvider,
       useExisting: DrizzlePredictionManagementRepository,

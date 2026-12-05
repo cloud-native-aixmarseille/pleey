@@ -1,6 +1,7 @@
 export { UserGameHistoryPortProvider } from '../application/history/ports/user-game-history.port.js';
 export { GetUserGameHistoryUseCase } from '../application/history/use-cases/get-user-game-history-use-case.js';
 export type { PartyHostPersistence } from '../application/host/ports/party-host-persistence.js';
+export { AuthorizePartyMediaUseCase } from '../application/host/use-cases/authorize-party-media-use-case.js';
 export { CreatePartyUseCase } from '../application/host/use-cases/create-party-use-case.js';
 export { ReplacePartyPasswordUseCase } from '../application/host/use-cases/replace-party-password-use-case.js';
 export { GamePermissionResolver } from '../application/management/services/game-permission-resolver.js';
@@ -15,6 +16,7 @@ export { FindPartyEntryUseCase } from '../application/player/use-cases/find-part
 export type { PartyCommandLane, PartyCommandLaneFactory } from '../application/shared/ports/party-command-lane.js';
 export type { PartyIdentityMutations } from '../application/shared/ports/party-identity-mutations.js';
 export { PartyManagementPort } from '../application/shared/ports/party-management.port.js';
+export { PartyMediaAccessReader } from '../application/shared/ports/party-media-access-reader.js';
 export type { PartyOwnership, PartyOwnershipHandle } from '../application/shared/ports/party-ownership.js';
 export type { PartyParticipationPersistence } from '../application/shared/ports/party-participation-persistence.js';
 export type {

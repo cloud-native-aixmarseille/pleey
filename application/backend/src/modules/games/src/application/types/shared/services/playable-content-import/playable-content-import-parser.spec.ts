@@ -1,3 +1,4 @@
+import { PlayableContentValuePolicy } from '@pleey/domain/game';
 import { describe, expect, it } from 'vitest';
 import { PlayableContentImportParserErrorCode } from '../../../../../domain/types/shared/errors/import-parser.error.js';
 import { createPlayableContentImportSourceMock } from '../../../../../test-utils/mock-factories/playable-content-import-source.mock-factory.js';
@@ -19,6 +20,7 @@ describe('PlayableContentImportParser', () => {
       new PlaintextPlayableContentImportFormatParser(),
     ),
     trueFalseValues,
+    new PlayableContentValuePolicy(),
   );
 
   it.each([
@@ -242,5 +244,64 @@ describe('PlayableContentImportParser', () => {
       { text: 'True', position: 0, isCorrect: trueIsCorrect },
       { text: 'False', position: 1, isCorrect: !trueIsCorrect },
     ]);
+  });
+  it.each([
+    { timeLimit: null, points: 0 },
+    { timeLimit: 5, points: 0 },
+    { timeLimit: 20, points: 1000 },
+  ])('preserves explicit authored values %j', async (values) => {
+    // Arrange
+    const source = createPlayableContentImportSourceMock(
+      'quiz.json',
+      JSON.stringify([{ question: 'Example', ...values, answers: [{ text: 'Yes', isCorrect: true }, { text: 'No' }] }]),
+    );
+    // Act + Assert
+    expect(await parser.parse(source)).toMatchObject([values]);
+  });
+
+  it.each([
+    { timeLimit: 0 },
+    { timeLimit: 4 },
+    { timeLimit: 5.5 },
+    { timeLimit: '20abc' },
+    { timeLimit: {} },
+    { timeLimit: '' },
+    { points: null },
+    { points: -1 },
+    { points: 1.5 },
+    { points: '100abc' },
+    { points: 2_147_483_648 },
+  ])('rejects invalid authored values with the failed item location: %j', async (values) => {
+    // Arrange
+    const source = createPlayableContentImportSourceMock(
+      'quiz.json',
+      JSON.stringify([{ question: 'Example', ...values, answers: [{ text: 'Yes', isCorrect: true }, { text: 'No' }] }]),
+    );
+    // Act + Assert
+    await expect(parser.parse(source)).rejects.toMatchObject({
+      context: { itemIndex: 0, reason: 'invalidAuthoredValues' },
+    });
+  });
+
+  it.each([
+    ['quiz.csv', 'question,correct,option1,option2,timeLimit,points\nExample,1,Yes,No,null,0'],
+    ['quiz.txt', 'Question: Example\nTime: null\nPoints: 0\n- [x] Yes\n- [ ] No'],
+    ['quiz.md', '## Example\nTime: null\nPoints: 0\n- [x] Yes\n- [ ] No'],
+  ])('accepts explicit untimed text metadata in %s', async (fileName, content) => {
+    // Arrange + Act + Assert
+    expect(await parser.parse(createPlayableContentImportSourceMock(fileName, content))).toMatchObject([
+      { timeLimit: null, points: 0 },
+    ]);
+  });
+
+  it.each([
+    ['quiz.csv', 'question,correct,option1,option2,timeLimit\nExample,1,Yes,No,20abc'],
+    ['quiz.txt', 'Question: Example\nTime: 20abc\n- [x] Yes\n- [ ] No'],
+    ['quiz.md', '## Example\nPoints: null\n- [x] Yes\n- [ ] No'],
+  ])('rejects malformed or null score metadata in %s', async (fileName, content) => {
+    // Arrange + Act + Assert
+    await expect(parser.parse(createPlayableContentImportSourceMock(fileName, content))).rejects.toMatchObject({
+      context: { itemIndex: 0, reason: 'invalidAuthoredValues' },
+    });
   });
 });

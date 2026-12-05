@@ -16,6 +16,7 @@ import { AppIcon } from '../../../../../shared/ui/icons/app-icon';
 import { WrapRow } from '../../../../../shared/ui/layout/containers';
 import { SectionCard } from '../../../../../shared/ui/layout/section-card';
 import type { GameListFiltersState } from '../../../hooks/use-game-list-filters';
+import type { ImportProgress } from '../use-dashboard-import';
 import { DashboardCreateGameDialog } from './dashboard-create-game-dialog';
 import { DashboardCreatePartyDialog } from './dashboard-create-party-dialog';
 import type { DashboardGameFormValues } from './dashboard-game-form-values';
@@ -54,6 +55,7 @@ interface DashboardGamesSectionProps {
   readonly importGameForm: DashboardGameFormValues;
   readonly importGameFile: File | null;
   readonly importGameErrorMessage: string | null;
+  readonly importProgress: ImportProgress | null;
   readonly importExampleProvider: PlayableContentImportExampleProvider | null;
   readonly importAcceptedFileTypes: string;
   readonly isCreateGameDialogOpen: boolean;
@@ -105,6 +107,7 @@ export function DashboardGamesSection({
   importGameForm,
   importGameFile,
   importGameErrorMessage,
+  importProgress,
   importExampleProvider,
   importAcceptedFileTypes,
   isCreateGameDialogOpen,
@@ -156,7 +159,7 @@ export function DashboardGamesSection({
     <SectionCard
       actions={
         <WrapRow gap="sm">
-          {imports && (
+          {(imports || importProgress) && (
             <Button
               disabled={!hasSelectedProject || isImportingGame}
               intent="ghost"
@@ -215,9 +218,10 @@ export function DashboardGamesSection({
         onSubmit={() => void onCreateGame()}
       />
 
-      {imports && (
+      {(imports || importProgress) && (
         <DashboardImportGameDialog
           errorMessage={importGameErrorMessage}
+          progress={importProgress}
           exampleProvider={importExampleProvider}
           acceptedFileTypes={importAcceptedFileTypes}
           file={importGameFile}

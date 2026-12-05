@@ -9,7 +9,7 @@ WORKDIR /workspace
 ENV PNPM_HOME=/opt/pnpm
 ENV PATH=/opt/pnpm:$PATH
 RUN corepack enable pnpm
-# Native processing still belongs to the HTTP runtime until Phase 03.
+# Native processing binaries are copied only into worker, bundle and upgrade images.
 # hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends init-system-helpers \
     && apt-get install -y --no-install-recommends ffmpeg util-linux dumb-init \
@@ -28,6 +28,7 @@ COPY application/backend/src/platform/bootstrap/package.json ./application/backe
 COPY application/backend/src/platform/capabilities/package.json ./application/backend/src/platform/capabilities/
 COPY application/backend/src/platform/jobs/package.json ./application/backend/src/platform/jobs/
 COPY application/backend/src/platform/configuration/package.json ./application/backend/src/platform/configuration/
+COPY application/backend/src/platform/file-storage/package.json ./application/backend/src/platform/file-storage/
 COPY application/backend/src/platform/database/package.json ./application/backend/src/platform/database/
 COPY application/backend/src/platform/primitives/package.json ./application/backend/src/platform/primitives/
 COPY application/backend/src/platform/telemetry/package.json ./application/backend/src/platform/telemetry/
@@ -35,13 +36,13 @@ COPY application/backend/src/runtimes/realtime/package.json ./application/backen
 COPY application/backend/src/runtimes/worker/package.json ./application/backend/src/runtimes/worker/
 COPY application/backend/src/runtimes/admin/package.json ./application/backend/src/runtimes/admin/
 COPY application/backend/src/runtimes/http/package.json ./application/backend/src/runtimes/http/
-COPY application/backend/src/runtimes/migrate/package.json ./application/backend/src/runtimes/migrate/
+COPY application/upgrade/package.json ./application/upgrade/
 COPY docker/images/backend-realtime/package.json ./docker/images/backend-realtime/
 COPY docker/images/backend-worker/package.json ./docker/images/backend-worker/
 COPY docker/images/backend-bundle/package.json ./docker/images/backend-bundle/
 COPY docker/images/backend-admin/package.json ./docker/images/backend-admin/
 COPY docker/images/backend-http/package.json ./docker/images/backend-http/
-COPY docker/images/backend-migrate/package.json ./docker/images/backend-migrate/
+COPY docker/images/upgrade/package.json ./docker/images/upgrade/
 COPY application/frontend/package.json ./application/frontend/
 COPY application/domain/package.json ./application/domain/
 COPY e2e/package.json ./e2e/
@@ -55,9 +56,10 @@ COPY . .
 FROM source AS build
 RUN pnpm build
 RUN --mount=type=cache,id=pleey-pnpm-store,target=/workspace/.cache/pnpm-store \
-    for role in http realtime worker bundle migrate admin; do \
+    for role in http realtime worker bundle admin; do \
       pnpm --filter "@pleey/image-backend-$role" --prod deploy "/deploy/backend-$role"; \
-    done
+    done \
+    && pnpm --filter @pleey/image-upgrade --prod deploy /deploy/upgrade
 COPY --from=node-runtime / /runtime-base/
 RUN sh docker/images/copy-runtime-packages.sh /security-runtime /runtime-base libssl3t64 openssl-provider-legacy \
     && sh docker/images/copy-native-runtime.sh /init-runtime /runtime-base /usr/bin/dumb-init \
@@ -84,7 +86,6 @@ ENTRYPOINT ["/usr/bin/dumb-init", "--"]
 CMD ["node", "dist/main.js"]
 
 FROM serving-runtime AS backend-http
-COPY --from=build /media-runtime/ /
 COPY --from=build --chown=1000:1000 /deploy/backend-http/ ./
 
 FROM serving-runtime AS backend-realtime
@@ -92,6 +93,7 @@ COPY --from=build --chown=1000:1000 /deploy/backend-realtime/ ./
 EXPOSE 3001
 
 FROM serving-runtime AS backend-worker
+COPY --from=build /media-runtime/ /
 COPY --from=build --chown=1000:1000 /deploy/backend-worker/ ./
 
 FROM serving-runtime AS backend-bundle
@@ -99,8 +101,9 @@ COPY --from=build /media-runtime/ /
 COPY --from=build --chown=1000:1000 /deploy/backend-bundle/ ./
 EXPOSE 3001
 
-FROM backend-base AS backend-migrate
-COPY --from=build --chown=1000:1000 /deploy/backend-migrate/ ./
+FROM backend-base AS upgrade
+COPY --from=build /media-runtime/ /
+COPY --from=build --chown=1000:1000 /deploy/upgrade/ ./
 CMD ["node", "dist/main.js"]
 
 FROM backend-base AS backend-admin
@@ -140,7 +143,7 @@ COPY --from=build /workspace/ /workspace/
 WORKDIR /workspace
 RUN node /opt/corepack/dist/corepack.js enable pnpm --install-directory /usr/local/bin \
     && pnpm --version && node --version \
-    && pnpm --filter @pleey/backend-migrate exec tsc -p development/tsconfig.seed.json
+    && pnpm --filter @pleey/upgrade exec tsc -p development/tsconfig.seed.json
 ENV NODE_OPTIONS=--conditions=pleey-source
 WORKDIR /workspace/e2e
 CMD ["pnpm", "test:smoke"]

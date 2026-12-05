@@ -2,7 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import type { Database } from './database.js';
 import { DatabaseReadinessError } from './database-readiness-error.js';
-import { readNativeMigrationCatalog } from './migration-catalog.js';
+import schemaCompatibility from './schema-compatibility.json';
 
 interface DatabaseReadinessDependencies {
   sleep(milliseconds: number, signal?: AbortSignal): Promise<void>;
@@ -14,7 +14,7 @@ interface DatabaseReadinessOptions {
   readonly timeoutMs: number;
   readonly signal?: AbortSignal;
   readonly requireSchema?: boolean;
-  readonly expectedMigrations?: ReturnType<typeof readNativeMigrationCatalog>;
+  readonly expectedMigrations?: readonly { checksum: string; createdAt: number }[];
 }
 
 interface SchemaReadinessRow extends Record<string, unknown> {
@@ -44,7 +44,7 @@ export class DatabaseReadiness {
     timeoutMs,
     signal: callerSignal,
     requireSchema = true,
-    expectedMigrations = readNativeMigrationCatalog(),
+    expectedMigrations = schemaCompatibility,
   }: DatabaseReadinessOptions): Promise<void> {
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1)
       throw new DatabaseReadinessError('DATABASE_READINESS_INVALID_ARGUMENTS');

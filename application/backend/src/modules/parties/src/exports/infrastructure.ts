@@ -19,6 +19,7 @@ export { PartySummaryMapper } from '../infrastructure/management/party-summary-m
 export { DrizzlePartyLockStore } from '../infrastructure/ownership/drizzle-party-lock-store.js';
 export { NestPartyOwnership } from '../infrastructure/ownership/nest-party-ownership.js';
 export { DrizzlePartyActivationCatalog } from '../infrastructure/runtime/drizzle-party-activation-catalog.js';
+export { DrizzlePartyMediaAccessReader } from '../infrastructure/runtime/drizzle-party-media-access-reader.js';
 export { DrizzlePartyProjectionReader } from '../infrastructure/runtime/drizzle-party-projection-reader.js';
 export { DrizzlePartyPublication } from '../infrastructure/runtime/drizzle-party-publication.js';
 export { PARTY_RUNTIME_QUEUE, partyRuntimeQueue } from '../infrastructure/runtime/party-runtime-queue.js';

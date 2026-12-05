@@ -7,7 +7,7 @@ export const predictionEn = {
             'Use Setup for the game details. Prompts holds the editor; Review checks readiness before hosting.',
           authoring_list: 'Add prompts and arrange their order. Select a prompt to edit the possible outcomes.',
           authoring_editor:
-            'Write a prompt and its possible outcomes, then save. During the party, the host resolves the outcome before revealing results.',
+            'Write a prompt and its possible outcomes. Choose untimed play or at least 5 seconds and non-negative points, then save. During the party, the host resolves the outcome before revealing results.',
         },
         title: 'Prediction',
         description: 'Prediction prompts with outcomes and score reveals.',
@@ -77,6 +77,9 @@ export const predictionEn = {
           kindLabel: 'Prompt type',
           kindMultiple: 'Multiple choice',
           kindTrueFalse: 'True or false',
+          untimedLabel: 'No time limit',
+          untimedItemStats: '{{points}} points, untimed',
+          reviewUntimedDurationValue: '{{seconds}} s + untimed questions',
           timeLimitLabel: 'Time limit',
           pointsLabel: 'Points',
           optionLabel: 'Outcome {{position}}',

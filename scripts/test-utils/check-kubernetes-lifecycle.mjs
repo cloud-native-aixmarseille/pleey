@@ -49,23 +49,12 @@ function upgrade() {
 }
 function stopServingRoles(roles) {
   for (const role of roles) {
-    kubectl(["scale", `deployment/pleey-backend-${role}`, "--replicas=0"]);
-    kubectl([
-      "wait",
-      "pod",
-      "-l",
-      `app.kubernetes.io/name=backend-${role},pod-template-hash`,
-      "--for=delete",
-      "--timeout=60s",
-    ]);
+    const selector = `app.kubernetes.io/instance=pleey,app.kubernetes.io/name=backend-${role}`;
+    kubectl(["scale", "deployment", "-l", selector, "--replicas=0"]);
+    kubectl(["wait", "pod", "-l", `${selector},pod-template-hash`, "--for=delete", "--timeout=60s"]);
   }
 }
-function job(
-  name,
-  role,
-  command,
-  { environment = [], label = "backend-migrate", spec = {}, mounts = [], volumes = [] } = {},
-) {
+function job(name, role, command, { environment = [], label = "upgrade", spec = {}, mounts = [], volumes = [] } = {}) {
   apply({
     apiVersion: "batch/v1",
     kind: "Job",
@@ -118,6 +107,41 @@ function waitJob(name, condition = "Complete") {
   }
   const state = json(["get", `job/${name}`]).status;
   assert(state.conditions.some((item) => item.type === condition && item.status === "True"));
+}
+let storageCheckSequence = 0;
+function qualifyStorage(action, objects) {
+  const name = `storage-${action}-${storageCheckSequence++}`;
+  apply({
+    apiVersion: "v1",
+    kind: "ConfigMap",
+    metadata: { name },
+    data: {
+      "check.cjs": readFileSync("scripts/test-utils/qualify-storage-recovery.cjs", "utf8"),
+      "objects.json": JSON.stringify(objects),
+    },
+  });
+  waitJob(
+    job(name, "backend-worker", ["node", "/app/check.cjs", action], {
+      label: "backend-worker",
+      environment: [
+        env("PLEEY_ISOLATED_STORAGE_TEST", "true"),
+        env("FILE_STORAGE_S3_ENDPOINT", "http://pleey-seaweedfs-s3:8333"),
+        env("FILE_STORAGE_S3_BUCKET", "pleey-media"),
+        secretEnv("FILE_STORAGE_S3_ACCESS_KEY_ID"),
+        secretEnv("FILE_STORAGE_S3_SECRET_ACCESS_KEY"),
+      ],
+      mounts: [
+        { name: "fixture", mountPath: "/app/check.cjs", subPath: "check.cjs", readOnly: true },
+        { name: "fixture", mountPath: "/fixture", readOnly: true },
+      ],
+      volumes: [{ name: "fixture", configMap: { name } }],
+    }),
+  );
+  const record = readFileSync(join(directory, `${name}.log`), "utf8")
+    .split("\n")
+    .find((line) => line.startsWith("PLEEY_STORAGE_RECOVERY="));
+  assert(record);
+  return JSON.parse(record.slice("PLEEY_STORAGE_RECOVERY=".length));
 }
 const database = json(["get", "cluster/pleey-postgresql"]);
 const primary = database.status.currentPrimary;
@@ -206,30 +230,7 @@ values.networkPolicy = {
 };
 upgrade();
 waitJob(
-  job(
-    "fixture-storage",
-    "e2e",
-    [
-      "node",
-      "-e",
-      `
-  const load = require('node:module').createRequire('/workspace/application/backend/src/modules/media/package.json');
-  const { S3Client, CreateBucketCommand } = load('@aws-sdk/client-s3');
-  const client = new S3Client({endpoint:'http://pleey-seaweedfs-s3:8333', region:'us-east-1', forcePathStyle:true,
-    credentials:{accessKeyId:process.env.MEDIA_STORAGE_ACCESS_KEY_ID,secretAccessKey:process.env.MEDIA_STORAGE_SECRET_ACCESS_KEY}});
-  client.send(new CreateBucketCommand({Bucket:'pleey-media'})).catch(error => {
-    if (!['BucketAlreadyExists','BucketAlreadyOwnedByYou'].includes(error.name)) throw error;
-  }).finally(() => client.destroy());
-`,
-    ],
-    {
-      label: "backend-http",
-      environment: [secretEnv("MEDIA_STORAGE_ACCESS_KEY_ID"), secretEnv("MEDIA_STORAGE_SECRET_ACCESS_KEY")],
-    },
-  ),
-);
-waitJob(
-  job("fixture-seed", "e2e", ["node", "/workspace/application/backend/src/runtimes/migrate/dist/seed/seed.js"], {
+  job("fixture-seed", "e2e", ["node", "/workspace/application/upgrade/dist/seed/seed.js"], {
     environment: [
       secretEnv("DATABASE_URL"),
       env("NODE_OPTIONS", ""),
@@ -283,7 +284,7 @@ kubectl(["delete", "secret/admin-test"]);
 const seededAccounts = sql("SELECT id, password FROM auth_accounts ORDER BY id;");
 const seededParties = sql("SELECT id, status, settings FROM parties ORDER BY id;");
 waitJob(
-  job("fixture-seed-rerun", "e2e", ["node", "/workspace/application/backend/src/runtimes/migrate/dist/seed/seed.js"], {
+  job("fixture-seed-rerun", "e2e", ["node", "/workspace/application/upgrade/dist/seed/seed.js"], {
     environment: [
       secretEnv("DATABASE_URL"),
       env("NODE_OPTIONS", ""),
@@ -304,7 +305,7 @@ waitJob(
       `
   const assert = require('node:assert/strict');
   const result = require('node:child_process').spawnSync(process.execPath,
-    ['/workspace/application/backend/src/runtimes/migrate/dist/seed/seed.js'], {encoding:'utf8'});
+    ['/workspace/application/upgrade/dist/seed/seed.js'], {encoding:'utf8'});
   assert.equal(result.status, 1);
   assert(result.stderr.includes('Development seeding requires'));
 `,
@@ -405,8 +406,34 @@ for (const [name, label, target, port] of [
   );
 }
 
-console.log("Qualify a minimal colocated installation with optional services disabled.");
 stopServingRoles(["http", "realtime", "worker"]);
+const storedObjects = JSON.parse(
+  sql(
+    `SELECT coalesce(json_agg(json_build_object('reference', object_key, 'contentType', mime_type) ORDER BY object_key), '[]'::json) FROM media_assets WHERE status = 'ready';`,
+  ),
+);
+const storageBackup = qualifyStorage("capture", storedObjects);
+// Replacement must recover filer metadata and volume contents from the retained PVCs.
+assert(
+  json(["get", "pods", "-l", "app.kubernetes.io/instance=pleey,app.kubernetes.io/name=seaweedfs"]).items.length > 0,
+);
+kubectl([
+  "delete",
+  "pods",
+  "-l",
+  "app.kubernetes.io/instance=pleey,app.kubernetes.io/name=seaweedfs",
+  "--wait=true",
+  "--timeout=60s",
+]);
+for (const statefulset of json(["get", "statefulsets", "-l", "app.kubernetes.io/name=seaweedfs"]).items) {
+  kubectl(["rollout", "status", `statefulset/${statefulset.metadata.name}`, "--timeout=120s"]);
+}
+for (const deployment of json(["get", "deployments", "-l", "app.kubernetes.io/name=seaweedfs"]).items) {
+  kubectl(["rollout", "status", `deployment/${deployment.metadata.name}`, "--timeout=120s"]);
+}
+assert.deepEqual(qualifyStorage("verify", storageBackup), storageBackup);
+
+console.log("Qualify a minimal colocated installation with optional services disabled.");
 for (const role of ["http", "realtime", "worker"]) values.backend.roles[role].enabled = false;
 values.backend.roles.bundle.enabled = true;
 values.backend.config.environment = {
@@ -600,7 +627,7 @@ apply({
 });
 const migrationEnvironment = [secretEnv("DATABASE_URL", "migration-test")];
 for (const name of ["concurrent-migrate-a", "concurrent-migrate-b"])
-  job(name, "backend-migrate", ["node", "dist/main.js"], { environment: migrationEnvironment });
+  job(name, "upgrade", ["node", "dist/main.js"], { environment: migrationEnvironment });
 for (const name of ["concurrent-migrate-a", "concurrent-migrate-b"]) waitJob(name);
 const history = sql(
   "SELECT hash, created_at FROM drizzle.__drizzle_migrations ORDER BY created_at;",
@@ -619,10 +646,7 @@ sql(
   `UPDATE drizzle.__drizzle_migrations SET hash = repeat('0',64) WHERE id = ${migrationRecord.id};`,
   "qualification_migrations",
 );
-waitJob(
-  job("failed-migration", "backend-migrate", ["node", "dist/main.js"], { environment: migrationEnvironment }),
-  "Failed",
-);
+waitJob(job("failed-migration", "upgrade", ["node", "dist/main.js"], { environment: migrationEnvironment }), "Failed");
 waitJob(
   job(
     "reject-uncommitted-schema",
@@ -647,7 +671,7 @@ sql(
   `UPDATE drizzle.__drizzle_migrations SET hash = '${migrationRecord.hash}' WHERE id = ${migrationRecord.id};`,
   "qualification_migrations",
 );
-waitJob(job("retry-migration", "backend-migrate", ["node", "dist/main.js"], { environment: migrationEnvironment }));
+waitJob(job("retry-migration", "upgrade", ["node", "dist/main.js"], { environment: migrationEnvironment }));
 assert.equal(
   sql("SELECT hash, created_at FROM drizzle.__drizzle_migrations ORDER BY created_at;", "qualification_migrations"),
   history,
@@ -655,6 +679,45 @@ assert.equal(
 
 console.log("Qualify atomic logical backup, restore, artifact reuse and retained uninstall/reinstall.");
 stopServingRoles(["bundle"]);
+values.backend.roles.bundle.enabled = false;
+values.backend.roles.http.enabled = true;
+values.backend.config.environment.PLEEY_CAPABILITY_MEDIA = "true";
+values.backend.config.environment.PLEEY_CAPABILITY_IMPORTS = "true";
+values.backend.config.environment.FILE_STORAGE_S3_PUBLIC_ENDPOINT = "https://pleey.test";
+values.backend.config.secrets = Object.fromEntries(
+  ["FILE_STORAGE_S3_ACCESS_KEY_ID", "FILE_STORAGE_S3_SECRET_ACCESS_KEY"].map((key) => [
+    key,
+    { name: "pleey-runtime", key },
+  ]),
+);
+values.seaweedfs.enabled = true;
+values.routing.media.enabled = true;
+upgrade();
+apply({
+  apiVersion: "v1",
+  kind: "ConfigMap",
+  metadata: { name: "pending-import-fixture" },
+  data: { "prepare.mjs": readFileSync("scripts/test-utils/prepare-pending-import.mjs", "utf8") },
+});
+waitJob(
+  job("pending-import", "e2e", ["node", "/fixture/prepare.mjs"], {
+    label: "pleey-test",
+    environment: [env("NODE_OPTIONS", "")],
+    mounts: [{ name: "fixture", mountPath: "/fixture", readOnly: true }],
+    volumes: [{ name: "fixture", configMap: { name: "pending-import-fixture" } }],
+  }),
+);
+const { submissionId } = JSON.parse(readFileSync(join(directory, "pending-import.log"), "utf8"));
+assert.match(submissionId, /^[0-9a-f-]{36}$/);
+assert.equal(sql(`SELECT status FROM import_submissions WHERE id = '${submissionId}';`).trim(), "queued");
+stopServingRoles(["http"]);
+values.backend.roles.http.enabled = false;
+const pendingInput = JSON.parse(
+  sql(
+    `SELECT json_build_object('reference', input_reference, 'contentType', 'text/plain') FROM import_submissions WHERE id = '${submissionId}';`,
+  ),
+);
+const restorationFiles = qualifyStorage("capture", [...storedObjects, pendingInput]);
 const snapshot = (name = "pleey") =>
   sql(
     `SELECT json_build_object('users',(SELECT count(*) FROM users), 'parties',(SELECT count(*) FROM parties),
@@ -710,12 +773,13 @@ kubectl(
   ],
   { input: readFileSync(backup) },
 );
+assert.deepEqual(qualifyStorage("restore", restorationFiles), restorationFiles);
 const restoredUrl = new URL(databaseUrl);
 restoredUrl.pathname = "/qualification_restored";
 credentials.DATABASE_URL = Buffer.from(restoredUrl.href).toString("base64");
 apply({ apiVersion: "v1", kind: "Secret", metadata: { name: "pleey-runtime" }, data: credentials });
 waitJob(
-  job("restore-authority", "backend-migrate", ["node", "dist/main.js", "restore"], {
+  job("restore-authority", "upgrade", ["node", "dist/main.js", "restore"], {
     environment: [secretEnv("DATABASE_URL")],
   }),
 );
@@ -726,7 +790,28 @@ assert.notEqual(
   previousEpoch,
 );
 values.backend.config.secretRevision = "restored-database";
+values.backend.roles.bundle.enabled = true;
 upgrade();
+let restoredImport = null;
+for (let attempt = 0; attempt < 120; attempt++) {
+  restoredImport = JSON.parse(
+    sql(
+      `SELECT json_build_object('status', status, 'definition', result_definition_id) FROM import_submissions WHERE id = '${submissionId}';`,
+      "qualification_restored",
+    ),
+  );
+  if (restoredImport.status === "succeeded") break;
+  assert.notEqual(restoredImport.status, "failed");
+  await delay(500);
+}
+assert.equal(restoredImport.status, "succeeded");
+assert.match(restoredImport.definition, /^[0-9a-f-]{36}$/);
+assert.equal(
+  Number(
+    sql(`SELECT count(*) FROM questions WHERE quiz_id = '${restoredImport.definition}';`, "qualification_restored"),
+  ),
+  1,
+);
 const restored = sql(
   `SELECT json_build_object('users',(SELECT count(*) FROM users), 'parties',(SELECT count(*) FROM parties),
   'scores',(SELECT count(*) FROM scores), 'migrations',(SELECT json_agg(row_to_json(m)) FROM

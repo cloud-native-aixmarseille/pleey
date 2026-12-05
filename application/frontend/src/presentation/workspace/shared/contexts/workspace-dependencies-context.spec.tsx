@@ -1,7 +1,9 @@
+import { PlayableContentValuePolicy } from '@pleey/domain/game';
 import { renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { PresentationContextErrorCode } from '../../../../domains/shared/errors/presentation-context-error-code';
+import { MediaSubmissionFixtureFactory } from '../../../../test-utils/fixtures/media-submission-fixture-factory';
 import { PlayableItemEditorValidator } from '../../../game/types/shared/management/playable-item-editor-validator';
 import {
   provideWorkspaceDependencies,
@@ -18,11 +20,12 @@ describe('workspaceDependenciesContext', () => {
           parseOrNull: () => null,
         },
         themeManagementFacade: {} as never,
+        mediaRecovery: new MediaSubmissionFixtureFactory().create().recovery,
         organizationFormFacade: {} as never,
         organizationIdentifier: {
           parseOrNull: () => 7 as never,
         },
-        playableItemEditorValidator: new PlayableItemEditorValidator(),
+        playableItemEditorValidator: new PlayableItemEditorValidator(new PlayableContentValuePolicy()),
         projectFormFacade: {} as never,
         projectIdentifier: {
           parseOrNull: () => 11 as never,

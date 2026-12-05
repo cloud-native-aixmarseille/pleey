@@ -4,12 +4,13 @@ imagePullSecrets: []
 config:
   environment:
     NODE_ENV: production
-    MEDIA_STORAGE_ENDPOINT: http://pleey-seaweedfs-s3:8333
-    MEDIA_STORAGE_REGION: us-east-1
-    MEDIA_STORAGE_BUCKET: pleey-media
-    MEDIA_STORAGE_FORCE_PATH_STYLE: "true"
-    MEDIA_PUBLIC_BASE_URL: https://pleey.example.com/pleey-media
-    MEDIA_REQUIRE_HTTPS: "false"
+    FILE_STORAGE_PROVIDER: s3
+    FILE_STORAGE_S3_ENDPOINT: http://pleey-seaweedfs-s3:8333
+    FILE_STORAGE_S3_PUBLIC_ENDPOINT: https://pleey.example.com
+    FILE_STORAGE_S3_REGION: us-east-1
+    FILE_STORAGE_S3_BUCKET: pleey-media
+    FILE_STORAGE_S3_VIRTUAL_HOST_STYLE: "false"
+    FILE_STORAGE_REQUIRE_HTTPS: "true"
     MEDIA_ACCESS_TTL_SECONDS: "300"
     MEDIA_PROCESSING_TIMEOUT_MS: "120000"
     MEDIA_PROCESSING_CONCURRENCY: "1"
@@ -47,6 +48,7 @@ config:
       key: BETTER_AUTH_SECRET
   secretRevision: ""
   caBundleSecret: null
+  fileStorageVolume: null
 roles:
   http:
     enabled: true
@@ -70,26 +72,26 @@ roles:
     topologySpreadConstraints: []
     terminationGracePeriodSeconds: 45
     databaseMaxConnections: 10
-  migrate:
+  upgrade:
     enabled: true
     image:
-      repository: ghcr.io/cloud-native-aixmarseille/pleey/backend-migrate
+      repository: ghcr.io/cloud-native-aixmarseille/pleey/upgrade
       tag: 2.0.0
       digest: ""
       pullPolicy: IfNotPresent
     resources:
       requests:
         cpu: 100m
-        memory: 128Mi
+        memory: 256Mi
       limits:
-        cpu: "1"
-        memory: 512Mi
+        cpu: "2"
+        memory: 2Gi
     podAnnotations: {}
     nodeSelector: {}
     tolerations: []
     affinity: {}
     backoffLimit: 2
-    activeDeadlineSeconds: 300
+    activeDeadlineSeconds: 3600
   realtime:
     enabled: true
     image:
@@ -119,7 +121,10 @@ roles:
       tag: 2.0.0
       digest: ""
       pullPolicy: IfNotPresent
-    replicas: 1
+    pools:
+      maintenance:
+        queues: [maintenance]
+        replicas: 1
     resources:
       requests:
         cpu: 100m

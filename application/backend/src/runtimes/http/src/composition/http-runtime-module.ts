@@ -4,6 +4,7 @@ import { type DynamicModule, Inject, MiddlewareConsumer, Module, type NestModule
 import { APP_GUARD } from '@nestjs/core';
 import { GraphQLModule } from '@nestjs/graphql';
 import { type Database, getDrizzleToken } from '@pleey/backend-database/runtime';
+import { FileStorageModule } from '@pleey/backend-file-storage/infrastructure';
 import {
   DefaultWorkspaceProvisioningProvider,
   type ParticipationIdentityTransfer,
@@ -22,6 +23,8 @@ import { AppConfigModule } from '../configuration/app-config.module.js';
 import { type AppRuntimeConfiguration } from '../configuration/app-runtime-configuration.token.js';
 import { APP_SERVER_CONFIG, type AppServerConfig } from '../configuration/app-server-config.token.js';
 import { RateLimitedAuthenticationGuard } from '../infrastructure/limits/rate-limited-authentication-guard.js';
+import { ImportErrorHttpStatusService } from '../presentation/game/imports/graphql/import-error-http-status.service.js';
+import { ImportErrorTranslationService } from '../presentation/game/imports/graphql/import-error-translation.service.js';
 import { GameErrorHttpStatusService } from '../presentation/game/shared/error-handling/game-error-http-status.service.js';
 import { GameErrorTranslationService } from '../presentation/game/shared/error-handling/game-error-translation.service.js';
 import { PredictionErrorHttpStatusService } from '../presentation/game/types/prediction/shared/error-handling/prediction-error-http-status.service.js';
@@ -45,10 +48,12 @@ import { ThemeErrorHttpStatusService } from '../presentation/theme/error-handlin
 import { ThemeErrorTranslationService } from '../presentation/theme/error-handling/theme-error-translation.service.js';
 import { RuntimeConfigurationModule } from './modules/configuration/runtime-configuration-module.js';
 import { GameModule } from './modules/game/game-module.js';
+import { ImportSubmissionModule } from './modules/game/imports/import-submission-module.js';
 import { PredictionModule } from './modules/game/types/prediction-module.js';
 import { QuizModule } from './modules/game/types/quiz-module.js';
 import { HealthModule } from './modules/health/health-module.js';
 import { IdentityModule } from './modules/identity/identity-module.js';
+import { MediaDeliveryModule } from './modules/media/media-delivery-module.js';
 import { MediaModule } from './modules/media/media-module.js';
 import { OrganizationModule } from './modules/organization/organization-module.js';
 import { ThemeModule } from './modules/theme/theme-module.js';
@@ -56,6 +61,8 @@ import { ThemeModule } from './modules/theme/theme-module.js';
 @Module({
   imports: [
     ThemeModule,
+    MediaDeliveryModule,
+    ImportSubmissionModule,
     GraphQLModule.forRootAsync<ApolloDriverConfig>({
       driver: ApolloDriver,
       imports: [IdentityModule],
@@ -113,8 +120,10 @@ import { ThemeModule } from './modules/theme/theme-module.js';
     ThemeErrorTranslationService,
     QuizErrorHttpStatusService,
     MediaErrorHttpStatusService,
+    ImportErrorHttpStatusService,
     QuizErrorTranslationService,
     MediaErrorTranslationService,
+    ImportErrorTranslationService,
     {
       provide: ERROR_CODE_TRANSLATORS,
       useFactory: (
@@ -126,10 +135,12 @@ import { ThemeModule } from './modules/theme/theme-module.js';
         themeErrorTranslationService: ThemeErrorTranslationService,
         quizErrorTranslationService: QuizErrorTranslationService,
         mediaErrorTranslationService: MediaErrorTranslationService,
+        importErrorTranslationService: ImportErrorTranslationService,
       ) => [
         identityErrorTranslationService,
         quizErrorTranslationService,
         mediaErrorTranslationService,
+        importErrorTranslationService,
         gameErrorTranslationService,
         organizationErrorTranslationService,
         predictionErrorTranslationService,
@@ -145,6 +156,7 @@ import { ThemeModule } from './modules/theme/theme-module.js';
         ThemeErrorTranslationService,
         QuizErrorTranslationService,
         MediaErrorTranslationService,
+        ImportErrorTranslationService,
       ],
     },
     {
@@ -158,10 +170,12 @@ import { ThemeModule } from './modules/theme/theme-module.js';
         themeErrorHttpStatusService: ThemeErrorHttpStatusService,
         quizErrorHttpStatusService: QuizErrorHttpStatusService,
         mediaErrorHttpStatusService: MediaErrorHttpStatusService,
+        importErrorHttpStatusService: ImportErrorHttpStatusService,
       ) => [
         identityErrorHttpStatusService,
         quizErrorHttpStatusService,
         mediaErrorHttpStatusService,
+        importErrorHttpStatusService,
         gameErrorHttpStatusService,
         organizationErrorHttpStatusService,
         predictionErrorHttpStatusService,
@@ -177,6 +191,7 @@ import { ThemeModule } from './modules/theme/theme-module.js';
         ThemeErrorHttpStatusService,
         QuizErrorHttpStatusService,
         MediaErrorHttpStatusService,
+        ImportErrorHttpStatusService,
       ],
     },
     ErrorCodeHttpStatusService,
@@ -189,6 +204,7 @@ export class HttpRuntimeModule implements NestModule {
       module: HttpRuntimeModule,
       imports: [
         AppConfigModule.register(configuration),
+        FileStorageModule.register(configuration.fileStorage),
         MediaModule.register(configuration),
         AuthenticationModule.register(configuration.identity, {
           providers: [

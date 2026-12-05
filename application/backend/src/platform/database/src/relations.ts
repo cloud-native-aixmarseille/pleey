@@ -112,10 +112,6 @@ export const questionsRelations = relations(questions, ({ one, many }) => ({
     fields: [questions.quizId],
     references: [quizzes.id],
   }),
-  media: one(media, {
-    fields: [questions.legacyQuestionMediaId],
-    references: [media.id],
-  }),
   mediaAsset: one(mediaAssets, {
     fields: [questions.mediaAssetId],
     references: [mediaAssets.id],
@@ -168,10 +164,6 @@ export const themeAssetsRelations = relations(themeAssets, ({ one }) => ({
   organization: one(organizations, {
     fields: [themeAssets.organizationId],
     references: [organizations.id],
-  }),
-  media: one(media, {
-    fields: [themeAssets.mediaId],
-    references: [media.id],
   }),
 }));
 

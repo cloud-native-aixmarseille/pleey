@@ -6,17 +6,13 @@ import {
   ListThemesUseCase,
   SaveThemeUseCase,
   ThemeIdentifier,
-  UploadThemeAssetUseCase,
 } from '@pleey/backend-themes/application';
 import { OrganizationIdentifier } from '@pleey/backend-workspaces/application';
 import { IdentityErrorCode } from '@pleey/domain/errors';
 import { type UserId } from '@pleey/domain/identity';
-import { GraphQLUpload } from 'graphql-upload-minimal';
 import { RegisteredAccountGuard } from '../../identity/shared/guards/registered-account-guard.js';
-import type { GraphqlUploadFile } from '../../shared/graphql/graphql-upload-reader.js';
-import { ThemeAssetUploadReader } from './theme-asset-upload-reader.js';
 import { ThemePermissionsType } from './theme-permissions-type.js';
-import { ListThemesInput, SaveThemeInput, ThemeAssetType, ThemeListType, ThemeType } from './theme-types.js';
+import { ListThemesInput, SaveThemeInput, ThemeListType, ThemeType } from './theme-types.js';
 
 type ThemeAuthContext = {
   readonly req?: { readonly user?: { readonly id: UserId } };
@@ -28,8 +24,6 @@ export class ThemeResolver {
   constructor(
     @Inject(ListThemesUseCase) private readonly listThemesUseCase: ListThemesUseCase,
     @Inject(SaveThemeUseCase) private readonly saveThemeUseCase: SaveThemeUseCase,
-    @Inject(UploadThemeAssetUseCase) private readonly uploadThemeAssetUseCase: UploadThemeAssetUseCase,
-    @Inject(ThemeAssetUploadReader) private readonly uploads: ThemeAssetUploadReader,
     @Inject(OrganizationIdentifier) private readonly organizationIdentifier: OrganizationIdentifier,
     @Inject(ThemeIdentifier) private readonly themeIdentifier: ThemeIdentifier,
     @Inject(GetThemeAccessUseCase) private readonly getThemeAccessUseCase: GetThemeAccessUseCase,
@@ -78,19 +72,6 @@ export class ThemeResolver {
       input.document,
       this.themeIdentifier.parse(input.themeId) ?? undefined,
       input.expectedRevision,
-    );
-  }
-  @Mutation(() => ThemeAssetType)
-  uploadThemeAsset(
-    @Args('organizationId', { type: () => ID }) organizationId: string,
-    // Upload scalars are validated by the reader; Object metadata prevents DTO transformation of a Promise.
-    @Args('file', { type: () => GraphQLUpload }) file: Promise<GraphqlUploadFile> | GraphqlUploadFile,
-    @Context() context: ThemeAuthContext,
-  ) {
-    return this.uploadThemeAssetUseCase.execute(
-      this.organizationIdentifier.parse(organizationId),
-      this.user(context),
-      this.uploads.source(file),
     );
   }
   private user(context: ThemeAuthContext): UserId {

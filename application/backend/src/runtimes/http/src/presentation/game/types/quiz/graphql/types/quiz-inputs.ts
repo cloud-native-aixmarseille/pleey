@@ -13,34 +13,13 @@ import {
   IsString,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { GraphQLUpload } from 'graphql-upload-minimal';
-import type { GraphqlUploadFile } from '../../../../../shared/graphql/graphql-upload-reader.js';
-import { ImportPlayableContentInputBase } from '../../../shared/graphql/import-playable-content-inputs.js';
 import { SelectableOptionInput } from '../../../shared/graphql/selectable-option-types.js';
 
 @InputType()
 export class CreateQuizInput {
-  @Field(() => ID)
-  @IsString()
-  @IsNotEmpty()
-  projectId!: string;
-
-  @Field()
-  @IsString()
-  @MaxLength(160)
-  title!: string;
-
-  @Field(() => String, { nullable: true })
-  @IsOptional()
-  @IsString()
-  @MaxLength(500)
-  description?: string | null;
-}
-
-@InputType()
-export class CreateQuizFromImportInput extends ImportPlayableContentInputBase {
   @Field(() => ID)
   @IsString()
   @IsNotEmpty()
@@ -94,10 +73,11 @@ export class CreateQuizQuestionInput {
   @IsEnum(QuizQuestionType)
   type!: QuizQuestionType;
 
-  @Field(() => Int)
+  @Field(() => Int, { nullable: true })
+  @ValidateIf((_object, value) => value !== null)
   @IsInt()
-  @Min(5)
-  timeLimit!: number;
+  @Min(PLAYABLE_CONTENT_LIMITS.minTimeLimitSeconds)
+  timeLimit!: number | null;
 
   @Field(() => Int)
   @IsInt()
@@ -111,10 +91,6 @@ export class CreateQuizQuestionInput {
   @ValidateNested({ each: true })
   @Type(() => SelectableOptionInput)
   answers!: SelectableOptionInput[];
-
-  @Field(() => GraphQLUpload, { nullable: true })
-  @IsOptional()
-  mediaFile?: Promise<GraphqlUploadFile> | null;
 }
 
 @InputType()
@@ -134,10 +110,11 @@ export class UpdateQuizQuestionInput {
   @IsEnum(QuizQuestionType)
   type!: QuizQuestionType;
 
-  @Field(() => Int)
+  @Field(() => Int, { nullable: true })
+  @ValidateIf((_object, value) => value !== null)
   @IsInt()
-  @Min(5)
-  timeLimit!: number;
+  @Min(PLAYABLE_CONTENT_LIMITS.minTimeLimitSeconds)
+  timeLimit!: number | null;
 
   @Field(() => Int)
   @IsInt()
@@ -151,10 +128,6 @@ export class UpdateQuizQuestionInput {
   @ValidateNested({ each: true })
   @Type(() => SelectableOptionInput)
   answers!: SelectableOptionInput[];
-
-  @Field(() => GraphQLUpload, { nullable: true })
-  @IsOptional()
-  mediaFile?: Promise<GraphqlUploadFile> | null;
 
   @Field(() => Boolean, { nullable: true })
   @IsOptional()

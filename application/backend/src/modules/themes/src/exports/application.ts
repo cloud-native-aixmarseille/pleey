@@ -1,14 +1,11 @@
-export type { ThemeAssetUploadSource } from '../application/ports/theme-image-processor.port.js';
-export { ThemeImageProcessorPort } from '../application/ports/theme-image-processor.port.js';
+export { ThemeAssetAccessReader } from '../application/ports/theme-asset-access-reader.js';
 export { WorkspaceAccessProvider } from '../application/ports/workspace-access.js';
-export { ThemeAssetIdentifier } from '../application/services/theme-asset-identifier.js';
 export { ThemeDocumentValidator } from '../application/services/theme-document-validator.js';
 export { ThemeIdentifier } from '../application/services/theme-identifier.js';
 export { ThemePermissionService } from '../application/services/theme-permission-service.js';
 export { ThemeSelectionService } from '../application/services/theme-selection-service.js';
+export { AuthorizeThemeAssetUseCase } from '../application/use-cases/authorize-theme-asset-use-case.js';
 export { GetThemeAccessUseCase } from '../application/use-cases/get-theme-access-use-case.js';
-export { GetThemeAssetUseCase } from '../application/use-cases/get-theme-asset-use-case.js';
 export { GetThemeUseCase } from '../application/use-cases/get-theme-use-case.js';
 export { ListThemesUseCase } from '../application/use-cases/list-themes-use-case.js';
 export { SaveThemeUseCase } from '../application/use-cases/save-theme-use-case.js';
-export { UploadThemeAssetUseCase } from '../application/use-cases/upload-theme-asset-use-case.js';

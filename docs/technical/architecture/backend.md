@@ -11,12 +11,13 @@ application/backend/src/
     workspaces/     # Organizations, membership, projects and dashboard access
     games/          # Quiz/prediction content, editing, import parsing and catalog
     parties/        # Party lifecycle, participation, host/player behavior and history
-    media/          # Upload processing, storage adapters, delivery grants and cleanup
+    media/          # Processing submissions, authorized delivery and cleanup rules
     themes/         # Theme documents, selection, permissions and persistence
   platform/
     bootstrap/      # Serving-process startup, schema readiness and shutdown
     configuration/  # Raw environment and secret-file reading, common validation
-    database/       # Native Drizzle schema, PostgreSQL pools and migration history
+    database/       # Current Drizzle schema, PostgreSQL pools and readiness contract
+    file-storage/   # OpenDAL providers, file references and durable staging
     capabilities/   # Startup OpenFeature evaluation and immutable capability contracts
     jobs/           # Native pg-boss provider, transactions and queue lifecycle
     primitives/     # Backend errors, identifier adapters and pagination helpers
@@ -24,8 +25,7 @@ application/backend/src/
   runtimes/
     http/           # NodeAdapter, GraphQL, native auth endpoints and management APIs
     realtime/       # Colyseus rooms, native state views and lifecycle adapters
-    worker/         # Ordinary pg-boss consumers and native SMTP delivery
-    migrate/        # Dedicated schema/data migration task and development seed
+    worker/         # Ordinary pg-boss consumers, SMTP and native media processors
     admin/          # Authenticated account commands and trusted recovery entrypoints
 ```
 
@@ -33,11 +33,20 @@ Package names follow `@pleey/backend-<leaf>`. Browser-safe business contracts
 remain in `@pleey/domain`, with source under `application/domain/src/`. Better Auth
 owns accounts and sessions; Colyseus owns live connections and state delivery.
 PostgreSQL is the production persistence provider. PGlite is used only for
-in-memory test fixtures. Media processing remains synchronous until Phase 03.
+in-memory test fixtures. Imports and media processing use durable pg-boss jobs
+with authorized submission receipts and bounded worker pools.
 See [ADR 0042](./adr/0042-review-backend-feature-and-runtime-boundaries.md) for
 the accepted ownership decisions.
 
 ## Business modules and public boundaries
+
+The [release upgrade boundary](./adr/0044-isolate-release-migrations-from-serving-code.md)
+assigns historical SQL, conversions and their fixtures to the standalone
+`@pleey/upgrade` package at `application/upgrade/`, outside the backend tree.
+Keep historical conversion out of backend modules/workers; follow the
+[coding rule](../development/index.md#release-upgrade-code) for ownership,
+dependency enforcement and tests. The current schema/client/readiness package
+remains in the backend.
 
 Within a module, `domain/` holds business rules and ports, `application/` holds
 use cases, and `infrastructure/` implements database and external-service
@@ -113,8 +122,8 @@ It owns termination signals, partial-startup cleanup and the shutdown budget.
 It stops the application and its consumers before flushing telemetry. Constructors
 and module registration perform no I/O. Telemetry has no separate exit policy.
 
-The migration image runs schema deployment, account conversion and native queue
-initialization before setting the installation's data-ready marker. It starts
+The `upgrade` image runs schema deployment, account/media conversion and native
+queue initialization before setting the installation's data-ready marker. It starts
 no HTTP listeners or ordinary consumers. The admin image starts only its bounded
 authentication/database context. Development seed code is excluded from deployed
 production packages.

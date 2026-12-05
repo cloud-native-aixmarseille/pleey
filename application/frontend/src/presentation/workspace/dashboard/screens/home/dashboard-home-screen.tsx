@@ -73,6 +73,7 @@ export function DashboardHomeScreen({
     importGameForm,
     importGameFile,
     importGameErrorMessage,
+    importProgress,
     importExampleProvider,
     importAcceptedFileTypes,
     isImportGameDialogOpen,
@@ -150,6 +151,7 @@ export function DashboardHomeScreen({
           importGameForm={importGameForm}
           importGameFile={importGameFile}
           importGameErrorMessage={importGameErrorMessage}
+          importProgress={importProgress}
           importExampleProvider={importExampleProvider}
           importAcceptedFileTypes={importAcceptedFileTypes}
           isImportGameDialogOpen={isImportGameDialogOpen}

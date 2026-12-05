@@ -2,6 +2,9 @@ export { GAME_ERROR_DEFINITIONS } from '../domain/enums/game-error-code.enum.js'
 export { GameError } from '../domain/errors/game.error.js';
 export { GameNotFoundError } from '../domain/errors/game-not-found.error.js';
 export { GameValidationFailedError } from '../domain/errors/game-validation-failed.error.js';
+export type { ImportSubmission, ImportSubmissionId } from '../domain/imports/entities/import-submission.js';
+export { ImportSubmissionErrorCode } from '../domain/imports/enums/import-submission-error-code.enum.js';
+export { IMPORT_SUBMISSION_ERROR_DEFINITIONS } from '../domain/imports/errors/import-submission.error.js';
 export type { GamePermissions } from '../domain/management/value-objects/game-permissions.js';
 export {
   CreatePartyDisabledReason,
@@ -19,7 +22,6 @@ export type { QuizManagementRepository } from '../domain/types/quiz/ports/quiz-m
 export { QuizManagementRepositoryProvider } from '../domain/types/quiz/ports/quiz-management.repository.js';
 export type { QuizQuestionRepository } from '../domain/types/quiz/ports/quiz-question.repository.js';
 export { QuizQuestionRepositoryProvider } from '../domain/types/quiz/ports/quiz-question.repository.js';
-export { QuizQuestionMediaPolicy } from '../domain/types/quiz/services/quiz-question-media-policy.js';
 export { PlayableContentImportParserErrorCode } from '../domain/types/shared/errors/import-parser.error.js';
 export { PlayableContentImportInvalidFileError } from '../domain/types/shared/errors/playable-content-import-invalid-file.error.js';
 export { SelectableOptionPolicy } from '../domain/types/shared/services/selectable-option-policy.js';

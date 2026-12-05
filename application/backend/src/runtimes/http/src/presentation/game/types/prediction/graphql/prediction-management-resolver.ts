@@ -1,7 +1,6 @@
 import { UnauthorizedException, UseGuards } from '@nestjs/common';
 import { Args, Context, ID, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
-  CreatePredictionFromImportUseCase,
   CreatePredictionPromptUseCase,
   CreatePredictionUseCase,
   DeletePredictionPromptUseCase,
@@ -21,10 +20,8 @@ import { GameType } from '@pleey/domain/game';
 import { type UserId } from '@pleey/domain/identity';
 import { RegisteredAccountGuard } from '../../../../identity/shared/guards/registered-account-guard.js';
 import { PaginationInput } from '../../../../shared/graphql/types/pagination-input.js';
-import { PlayableContentUploadReader } from '../../shared/graphql/playable-content-upload-reader.js';
 import { SelectableOptionInputMapper } from '../../shared/graphql/selectable-option-input-mapper.js';
 import {
-  CreatePredictionFromImportInput,
   CreatePredictionInput,
   CreatePredictionPromptInput,
   UpdatePredictionInput,
@@ -42,7 +39,6 @@ type GraphqlAuthContext = {
 export class PredictionManagementResolver {
   constructor(
     private readonly createPredictionUseCase: CreatePredictionUseCase,
-    private readonly createPredictionFromImportUseCase: CreatePredictionFromImportUseCase,
     private readonly updatePredictionUseCase: UpdatePredictionUseCase,
     private readonly deletePredictionUseCase: DeletePredictionUseCase,
     private readonly getPredictionUseCase: GetPredictionUseCase,
@@ -53,7 +49,6 @@ export class PredictionManagementResolver {
     private readonly gameTypeIdentifier: GameTypeIdentifier,
     private readonly predictionPromptIdentifier: PredictionPromptIdentifier,
     private readonly predictionSelectableOptionIdentifier: PredictionSelectableOptionIdentifier,
-    private readonly playableContentUploadReader: PlayableContentUploadReader,
     private readonly selectableOptionInputMapper: SelectableOptionInputMapper,
     private readonly projectIdentifier: ProjectIdentifier,
   ) {}
@@ -83,26 +78,6 @@ export class PredictionManagementResolver {
         projectId: this.projectIdentifier.parse(input.projectId),
         title: input.title,
         description: input.description ?? null,
-      },
-      this.resolveUserId(context),
-    );
-
-    return this.mapPrediction(prediction);
-  }
-
-  @Mutation(() => PredictionType)
-  @UseGuards(RegisteredAccountGuard)
-  async createPredictionFromImport(
-    @Args('input') input: CreatePredictionFromImportInput,
-    @Context() context: GraphqlAuthContext,
-  ): Promise<PredictionType> {
-    const source = await this.playableContentUploadReader.read(input.file);
-    const prediction = await this.createPredictionFromImportUseCase.execute(
-      {
-        projectId: this.projectIdentifier.parse(input.projectId),
-        title: input.title,
-        description: input.description ?? null,
-        source,
       },
       this.resolveUserId(context),
     );

@@ -1,65 +1,30 @@
+import { PlayableContentValuePolicy } from '@pleey/domain/game';
 import { describe, expect, it } from 'vitest';
 import { PlayableItemEditorStateFixtureFactory } from '../../../../../test-utils/fixtures/playable-item-editor-state-fixture-factory';
 import { PlayableItemEditorValidator } from './playable-item-editor-validator';
 
 describe('PlayableItemEditorValidator', () => {
   it.each([
-    'image/jpeg',
-    'image/png',
-    'image/webp',
-    'audio/mpeg',
-    'audio/wav',
-    'audio/x-wav',
-    'audio/wave',
-    'audio/vnd.wave',
-    'audio/ogg',
-    'video/mp4',
-    'video/webm',
-  ])('accepts a supported %s upload', (type) => {
+    { timeLimit: '', points: '10', expected: 'invalidTimeLimit' },
+    { timeLimit: '20abc', points: '10', expected: 'invalidTimeLimit' },
+    { timeLimit: '4', points: '10', expected: 'invalidTimeLimit' },
+    { timeLimit: '5.5', points: '10', expected: 'invalidTimeLimit' },
+    { timeLimit: '5', points: '', expected: 'invalidPoints' },
+    { timeLimit: '5', points: '10abc', expected: 'invalidPoints' },
+    { timeLimit: '5', points: '-1', expected: 'invalidPoints' },
+  ])('blocks invalid numeric editor input $timeLimit/$points', ({ timeLimit, points, expected }) => {
     // Arrange
-    const state = new PlayableItemEditorStateFixtureFactory().create({
-      mediaFile: new File(['media'], 'prompt', { type }),
-    });
-    const validator = new PlayableItemEditorValidator();
-
-    // Act
-    const issues = validator.validate(state);
-
-    // Assert
-    expect(issues).toEqual([]);
+    const state = new PlayableItemEditorStateFixtureFactory().create({ timeLimit, points });
+    const validator = new PlayableItemEditorValidator(new PlayableContentValuePolicy());
+    // Act + Assert
+    expect(validator.validate(state)).toContainEqual({ code: expected });
   });
 
-  it.each(['image/gif', 'image/svg+xml', 'audio/flac', 'video/quicktime', 'application/octet-stream', ''])(
-    'rejects a format outside the supported list: %s',
-    (type) => {
-      // Arrange
-      const state = new PlayableItemEditorStateFixtureFactory().create({
-        mediaFile: new File(['media'], 'prompt.png', { type }),
-      });
-      const validator = new PlayableItemEditorValidator();
-
-      // Act
-      const issues = validator.validate(state);
-
-      // Assert
-      expect(issues).toEqual([{ code: 'unsupportedMediaType' }]);
-    },
-  );
-
-  it.each([
-    { size: 5 * 1024 * 1024, expected: [] },
-    { size: 5 * 1024 * 1024 + 1, expected: [{ code: 'mediaTooLarge' }] },
-  ])('enforces the upload boundary for $size bytes', ({ size, expected }) => {
+  it('accepts an explicitly untimed question with zero points', () => {
     // Arrange
-    const state = new PlayableItemEditorStateFixtureFactory().create({
-      mediaFile: new File([new Uint8Array(size)], 'prompt.png', { type: 'image/png' }),
-    });
-    const validator = new PlayableItemEditorValidator();
-
-    // Act
-    const issues = validator.validate(state);
-
-    // Assert
-    expect(issues).toEqual(expected);
+    const state = new PlayableItemEditorStateFixtureFactory().create({ timeLimit: null, points: '0' });
+    const validator = new PlayableItemEditorValidator(new PlayableContentValuePolicy());
+    // Act + Assert
+    expect(validator.validate(state)).toEqual([]);
   });
 });

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type WebSocketRoute } from "@playwright/test";
+import { v7 as uuidv7 } from "uuid";
 import { publicOrigin, resolveGraphqlUrl } from "../helpers/auth";
 import { completeSecurityCheck } from "../helpers/captcha";
 import { executeGraphql } from "../helpers/party";
@@ -32,33 +33,58 @@ test("preserves private play and durable scores across lost confirmations and an
     'mutation($organization: ID!) { createProject(organizationId: $organization, input: { name: "Game delivery" }) { id } }',
     { organization: createOrganization.id },
   );
-  const { createQuiz } = await executeGraphql<{ createQuiz: { quizId: string; gameId: string } }>(
-    page.request,
-    'mutation($project: ID!) { createQuiz(input: { projectId: $project, title: "Production quiz" }) { quizId gameId } }',
-    { project: createProject.id },
+  await page.evaluate(
+    ({ organizationId, projectId }) => {
+      localStorage.setItem("pleey_current_organization_id", organizationId);
+      localStorage.setItem("pleey_current_project_id", projectId);
+    },
+    { organizationId: createOrganization.id, projectId: createProject.id },
   );
+  await page.reload();
+  await page.getByRole("button", { name: "Import game", exact: true }).click();
+  const importDialog = page.getByRole("dialog", { name: "Import a game from a file" });
+  await importDialog.locator("#import-game-title").fill("Production quiz");
+  await importDialog.locator("#import-game-type").selectOption("quiz");
+  await importDialog.locator("#import-game-file").setInputFiles({
+    name: "production-quiz.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Prompt: Which answer is correct?\nTime: 15\nPoints: 100\n- [x] Correct\n- [ ] Incorrect"),
+  });
+  const accepted = page.waitForResponse(async (response) => {
+    if (response.request().method() !== "POST" || !response.url().endsWith("/graphql")) return false;
+    return Boolean((await response.json()).data?.submitImport);
+  });
+  await importDialog.getByRole("button", { name: "Create and import", exact: true }).click();
+  const receipt = await (await accepted).json();
+  expect(receipt.errors).toBeUndefined();
+  // Reload after durable acceptance; status and result must recover from the same browser receipt.
+  await page.reload();
+  await expect(importDialog.getByRole("button", { name: "Open imported game" })).toBeVisible({ timeout: 30000 });
+  const { importSubmission } = await executeGraphql<{ importSubmission: { resultDefinitionId: string } }>(
+    page.request,
+    "query($id: ID!) { importSubmission(submissionId: $id) { resultDefinitionId } }",
+    { id: receipt.data.submitImport.id },
+  );
+  await importDialog.getByRole("button", { name: "Open imported game" }).click();
+  const { quiz: createQuiz, quizQuestions } = await executeGraphql<{
+    quiz: { quizId: string; gameId: string };
+    quizQuestions: { items: { id: string }[] };
+  }>(
+    page.request,
+    "query($id: ID!) { quiz(quizId: $id) { quizId gameId } quizQuestions(quizId: $id, input: { page: 1, pageSize: 10 }) { items { id } } }",
+    { id: importSubmission.resultDefinitionId },
+  );
+  expect(quizQuestions.items).toHaveLength(1);
+  const [createQuizQuestion] = quizQuestions.items;
+  const submissionId = uuidv7();
   const upload = await page.request.post(resolveGraphqlUrl(), {
     headers: { origin: publicOrigin(), "apollo-require-preflight": "true" },
     multipart: {
       operations: JSON.stringify({
-        query:
-          "mutation($input: CreateQuizQuestionInput!) { createQuizQuestion(input: $input) { id media { id uri mimeType } } }",
-        variables: {
-          input: {
-            quizId: createQuiz.quizId,
-            questionText: "Which answer is correct?",
-            type: "Multiple",
-            timeLimit: 15,
-            points: 100,
-            answers: [
-              { text: "Correct", isCorrect: true },
-              { text: "Incorrect", isCorrect: false },
-            ],
-            mediaFile: null,
-          },
-        },
+        query: "mutation($input: SubmitQuestionMediaInput!) { submitQuestionMedia(input: $input) { id status } }",
+        variables: { input: { submissionId, questionId: createQuizQuestion.id, file: null } },
       }),
-      map: JSON.stringify({ file: ["variables.input.mediaFile"] }),
+      map: JSON.stringify({ file: ["variables.input.file"] }),
       file: {
         name: "question.png",
         mimeType: "image/png",
@@ -67,17 +93,40 @@ test("preserves private play and durable scores across lost confirmations and an
     },
   });
   expect(upload.ok(), await upload.text()).toBe(true);
-  const uploaded = await upload.json();
-  expect(uploaded.errors).toBeUndefined();
-  const media = uploaded.data.createQuizQuestion.media;
-  expect(media.mimeType).toBe("image/webp");
-  const signed = await request.get(media.uri);
-  expect(signed.ok()).toBe(true);
-  expect(signed.headers()["cache-control"]).toContain("no-store");
-  expect((await signed.body()).length).toBeGreaterThan(0);
-  const unsigned = new URL(media.uri);
-  unsigned.search = "";
-  expect((await request.get(unsigned.href)).status()).toBe(403);
+  expect((await upload.json()).errors).toBeUndefined();
+  let assetId: string | null = null;
+  await expect
+    .poll(
+      async () => {
+        const { mediaProcessingSubmission } = await executeGraphql<{
+          mediaProcessingSubmission: { status: string; resultAssetId: string | null };
+        }>(page.request, "query($id: ID!) { mediaProcessingSubmission(submissionId: $id) { status resultAssetId } }", {
+          id: submissionId,
+        });
+        assetId = mediaProcessingSubmission.resultAssetId;
+        return mediaProcessingSubmission.status;
+      },
+      { timeout: 30000, intervals: [250, 500, 1000] },
+    )
+    .toBe("SUCCEEDED");
+  const applicationUrl = new URL(`/api/media/${assetId}`, publicOrigin()).href;
+  const delivery = await page.request.get(applicationUrl, { maxRedirects: 0 });
+  let downloaded = delivery;
+  if (process.env.FILE_STORAGE_TEST_PROVIDER === "filesystem") {
+    expect(delivery.status()).toBe(200);
+  } else {
+    expect(delivery.status()).toBe(307);
+    const signedUrl = delivery.headers().location;
+    downloaded = await request.get(signedUrl);
+    const unsigned = new URL(signedUrl);
+    unsigned.search = "";
+    expect((await request.get(unsigned.href)).status()).toBe(403);
+  }
+  expect(downloaded.ok()).toBe(true);
+  expect(downloaded.headers()["content-type"]).toBe("image/webp");
+  expect(downloaded.headers()["cache-control"]).toContain("no-store");
+  expect((await downloaded.body()).length).toBeGreaterThan(0);
+  expect((await request.get(applicationUrl)).status()).toBe(401);
   const { createParty } = await executeGraphql<{ createParty: { partyId: string; pin: string } }>(
     page.request,
     'mutation($game: ID!) { createParty(input: { gameId: $game, privatePartyPassword: "Private fixture", settingsOverride: { questionReadingTimeSeconds: 0 } }) { partyId pin } }',

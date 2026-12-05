@@ -95,7 +95,7 @@ jobs:
           node --input-type=module <<'JS'
           import { appendFileSync } from 'node:fs';
           for (const [name, image] of Object.entries(JSON.parse(process.env.IMAGES))) {
-            if (!['backend-http', 'backend-realtime', 'backend-worker', 'backend-bundle', 'backend-migrate', 'backend-admin', 'frontend-web', 'e2e'].includes(name)) continue;
+            if (!['backend-http', 'backend-realtime', 'backend-worker', 'backend-bundle', 'upgrade', 'backend-admin', 'frontend-web', 'e2e'].includes(name)) continue;
             appendFileSync(process.env.GITHUB_ENV, `PLEEY_${name.toUpperCase().replaceAll('-', '_')}_IMAGE=${image.registry}/${image.repository}@${image.digest}\n`);
           }
           JS

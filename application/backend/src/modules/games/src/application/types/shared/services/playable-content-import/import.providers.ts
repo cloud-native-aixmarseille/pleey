@@ -1,3 +1,4 @@
+import { PlayableContentValuePolicy } from '@pleey/domain/game';
 import { CsvPlayableContentImportFormatParser } from './csv-playable-content-import-format-parser.js';
 import { JsonPlayableContentImportFormatParser } from './json-playable-content-import-format-parser.js';
 import { MarkdownPlayableContentImportFormatParser } from './markdown-playable-content-import-format-parser.js';
@@ -7,6 +8,7 @@ import { PlayableContentImportParserContainer } from './playable-content-import-
 import { TrueFalseImportValueParser } from './true-false-import-value-parser.js';
 
 export const playableContentImportProviders = [
+  PlayableContentValuePolicy,
   TrueFalseImportValueParser,
   CsvPlayableContentImportFormatParser,
   JsonPlayableContentImportFormatParser,

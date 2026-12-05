@@ -16,9 +16,9 @@
 
 [index.ts](../../../../application/domain/src/game/index.ts)
 
-| Domaine    | Paramètre | Valeur par défaut | Minimum (entier) | Source                                                                                                                                              |
-| ---------- | --------- | ----------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| quiz       | timeLimit | 20                | 5                | [quiz-inputs.ts](../../../../application/backend/src/runtimes/http/src/presentation/game/types/quiz/graphql/types/quiz-inputs.ts)                   |
-| quiz       | points    | 1000              | 0                | [quiz-inputs.ts](../../../../application/backend/src/runtimes/http/src/presentation/game/types/quiz/graphql/types/quiz-inputs.ts)                   |
-| prediction | timeLimit | 20                | 5                | [prediction-inputs.ts](../../../../application/backend/src/runtimes/http/src/presentation/game/types/prediction/graphql/types/prediction-inputs.ts) |
-| prediction | points    | 1000              | 0                | [prediction-inputs.ts](../../../../application/backend/src/runtimes/http/src/presentation/game/types/prediction/graphql/types/prediction-inputs.ts) |
+| Domaine    | Paramètre | Valeur par défaut | Minimum (entier)                            | Source                                                                                                                                              |
+| ---------- | --------- | ----------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| quiz       | timeLimit | 20                | PLAYABLE_CONTENT_LIMITS.minTimeLimitSeconds | [quiz-inputs.ts](../../../../application/backend/src/runtimes/http/src/presentation/game/types/quiz/graphql/types/quiz-inputs.ts)                   |
+| quiz       | points    | 1000              | 0                                           | [quiz-inputs.ts](../../../../application/backend/src/runtimes/http/src/presentation/game/types/quiz/graphql/types/quiz-inputs.ts)                   |
+| prediction | timeLimit | 20                | PLAYABLE_CONTENT_LIMITS.minTimeLimitSeconds | [prediction-inputs.ts](../../../../application/backend/src/runtimes/http/src/presentation/game/types/prediction/graphql/types/prediction-inputs.ts) |
+| prediction | points    | 1000              | 0                                           | [prediction-inputs.ts](../../../../application/backend/src/runtimes/http/src/presentation/game/types/prediction/graphql/types/prediction-inputs.ts) |

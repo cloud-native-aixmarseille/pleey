@@ -4,7 +4,7 @@
 {{- range $name := list "http" "realtime" "worker" "bundle" }}
 {{- if (index $.Values.backend.roles $name).enabled }}{{- $roles = append $roles (printf "backend-%s" $name) }}{{- end }}
 {{- end }}
-{{- if .Values.backend.roles.migrate.enabled }}{{- $roles = append $roles "backend-migrate" }}{{- end }}
+{{- if .Values.backend.roles.upgrade.enabled }}{{- $roles = append $roles "upgrade" }}{{- end }}
 {{- end }}
 {{- if index .Values "frontend-web" "enabled" }}{{- $roles = append $roles "frontend-web" }}{{- end }}
 {{- range $role := $roles }}
@@ -43,10 +43,10 @@ spec:
             matchLabels: {k8s-app: kube-dns}
       ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
     {{- end }}
-    {{- if hasPrefix "backend-" $role }}
+    {{- if or (hasPrefix "backend-" $role) (eq $role "upgrade") }}
     {{- toYaml $.Values.networkPolicy.databaseEgress | nindent 4 }}
     {{- end }}
-    {{- if has $role (list "backend-http" "backend-realtime" "backend-worker" "backend-bundle") }}
+    {{- if has $role (list "backend-http" "backend-realtime" "backend-worker" "backend-bundle" "upgrade") }}
     {{- with $.Values.networkPolicy.backendEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

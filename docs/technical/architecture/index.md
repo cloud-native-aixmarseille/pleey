@@ -6,6 +6,12 @@ Pleey is a real-time interactive game platform (quiz, prediction) with a host/pl
 
 All architecture, technology, and design choices must start with an ADR. See [ADR Index](./adr/index.md) before proposing or implementing any structural change.
 
+Release transitions follow the validated
+[standalone upgrade boundary](./adr/0044-isolate-release-migrations-from-serving-code.md):
+`@pleey/upgrade` at `application/upgrade/` owns historical conversions,
+while the product uses current representations. Architecture lint and image
+checks keep upgrade code out of serving packages and artifacts.
+
 Both apps follow **Clean Architecture**. Biome rules and shared GritQL plugins enforce source conventions; dependency-cruiser enforces the resolved package/layer graph, including public exports and cycles. `pnpm lint:ci` runs these checks together.
 
 ### Dependency Rule

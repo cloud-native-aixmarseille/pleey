@@ -44,10 +44,10 @@
       "types": "./dist/exports/api.d.ts",
       "default": "./dist/exports/api.js"
     },
-    "./migration": {
-      "pleey-source": "./src/exports/migration.ts",
-      "types": "./dist/exports/migration.d.ts",
-      "default": "./dist/exports/migration.js"
+    "./deployment": {
+      "pleey-source": "./src/exports/deployment.ts",
+      "types": "./dist/exports/deployment.d.ts",
+      "default": "./dist/exports/deployment.js"
     }
   },
   "scripts": {

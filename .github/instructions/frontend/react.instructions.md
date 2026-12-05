@@ -19,6 +19,7 @@ Use `docs/technical/architecture/frontend.md` and `docs/technical/development/fr
 - Keep data ownership close to the consuming feature and avoid duplicate requests because split queries for one screen are a common regression source.
 - Keep component props strictly necessary because invariant props add API noise; if every call site passes the same value, factor that choice into the component or split the component.
 - Do not commit `console.*` in frontend code because runtime diagnostics should go through tests, UI feedback, or telemetry.
+- Follow the [release upgrade boundary](../../../docs/technical/development/index.md#release-upgrade-code): never import `@pleey/upgrade` or add old server-data readers in the browser. Preserve current connection recovery and approved update guidance.
 
 Preferred pattern:
 

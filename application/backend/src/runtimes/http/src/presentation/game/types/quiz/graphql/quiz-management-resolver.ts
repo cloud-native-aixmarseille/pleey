@@ -2,7 +2,6 @@ import { Inject, ParseUUIDPipe, UnauthorizedException, UseGuards } from '@nestjs
 import { Args, Context, ID, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { type Capabilities, CapabilitiesProvider } from '@pleey/backend-capabilities/contracts';
 import {
-  CreateQuizFromImportUseCase,
   CreateQuizQuestionUseCase,
   CreateQuizUseCase,
   DeleteQuizQuestionUseCase,
@@ -16,20 +15,16 @@ import {
   UpdateQuizQuestionUseCase,
   UpdateQuizUseCase,
 } from '@pleey/backend-games/application';
-import { QUIZ_ERROR_DEFINITIONS, type Quiz, type QuizQuestion } from '@pleey/backend-games/domain';
-import { createDomainError } from '@pleey/backend-primitives/errors';
+import { type Quiz, type QuizQuestion } from '@pleey/backend-games/domain';
 import { ProjectIdentifier } from '@pleey/backend-workspaces/application';
 import { Capability } from '@pleey/domain/capabilities';
-import { IdentityErrorCode, QuizErrorCode } from '@pleey/domain/errors';
+import { IdentityErrorCode } from '@pleey/domain/errors';
 import { GameType } from '@pleey/domain/game';
 import { type UserId } from '@pleey/domain/identity';
 import { RegisteredAccountGuard } from '../../../../identity/shared/guards/registered-account-guard.js';
 import { PaginationInput } from '../../../../shared/graphql/types/pagination-input.js';
-import { PlayableContentUploadReader } from '../../shared/graphql/playable-content-upload-reader.js';
 import { SelectableOptionInputMapper } from '../../shared/graphql/selectable-option-input-mapper.js';
-import { QuizQuestionMediaUploadReader } from './quiz-question-media-upload-reader.js';
 import {
-  CreateQuizFromImportInput,
   CreateQuizInput,
   CreateQuizQuestionInput,
   UpdateQuizInput,
@@ -47,7 +42,6 @@ type GraphqlAuthContext = {
 export class QuizManagementResolver {
   constructor(
     private readonly createQuizUseCase: CreateQuizUseCase,
-    private readonly createQuizFromImportUseCase: CreateQuizFromImportUseCase,
     private readonly updateQuizUseCase: UpdateQuizUseCase,
     private readonly deleteQuizUseCase: DeleteQuizUseCase,
     private readonly getQuizUseCase: GetQuizUseCase,
@@ -58,8 +52,6 @@ export class QuizManagementResolver {
     private readonly gameTypeIdentifier: GameTypeIdentifier,
     private readonly quizQuestionIdentifier: QuizQuestionIdentifier,
     private readonly quizSelectableOptionIdentifier: QuizSelectableOptionIdentifier,
-    private readonly quizQuestionMediaUploadReader: QuizQuestionMediaUploadReader,
-    private readonly playableContentUploadReader: PlayableContentUploadReader,
     private readonly selectableOptionInputMapper: SelectableOptionInputMapper,
     private readonly projectIdentifier: ProjectIdentifier,
     private readonly mediaAccess: GetQuizQuestionMediaAccessUseCase,
@@ -85,26 +77,6 @@ export class QuizManagementResolver {
         projectId: this.projectIdentifier.parse(input.projectId),
         title: input.title,
         description: input.description ?? null,
-      },
-      this.resolveUserId(context),
-    );
-
-    return this.mapQuiz(quiz);
-  }
-
-  @Mutation(() => QuizType)
-  @UseGuards(RegisteredAccountGuard)
-  async createQuizFromImport(
-    @Args('input') input: CreateQuizFromImportInput,
-    @Context() context: GraphqlAuthContext,
-  ): Promise<QuizType> {
-    const source = await this.playableContentUploadReader.read(input.file);
-    const quiz = await this.createQuizFromImportUseCase.execute(
-      {
-        projectId: this.projectIdentifier.parse(input.projectId),
-        title: input.title,
-        description: input.description ?? null,
-        source,
       },
       this.resolveUserId(context),
     );
@@ -172,7 +144,6 @@ export class QuizManagementResolver {
         timeLimit: input.timeLimit,
         points: input.points,
         answers: this.selectableOptionInputMapper.toDomainInputs(input.answers, this.quizSelectableOptionIdentifier),
-        media: this.quizQuestionMediaUploadReader.sourceOptional(input.mediaFile) ?? null,
       },
       userId,
     );
@@ -197,7 +168,7 @@ export class QuizManagementResolver {
         timeLimit: input.timeLimit,
         points: input.points,
         answers: this.selectableOptionInputMapper.toDomainInputs(input.answers, this.quizSelectableOptionIdentifier),
-        media: this.resolveQuestionMediaMutation(input),
+        clearMedia: input.clearMedia,
       },
       userId,
     );
@@ -260,20 +231,6 @@ export class QuizManagementResolver {
         isCorrect: answer.isCorrect,
       })),
     };
-  }
-
-  private resolveQuestionMediaMutation(input: UpdateQuizQuestionInput) {
-    if (input.clearMedia === true && input.mediaFile) {
-      throw createDomainError(QUIZ_ERROR_DEFINITIONS[QuizErrorCode.INVALID_QUESTION_MEDIA], {
-        reason: 'conflictingMutationInstructions',
-      });
-    }
-
-    if (input.clearMedia === true) {
-      return null;
-    }
-
-    return this.quizQuestionMediaUploadReader.sourceOptional(input.mediaFile);
   }
 
   private resolveUserId(context: GraphqlAuthContext): UserId {

@@ -7,8 +7,7 @@ interface PartyStageActionCatalogEntry {
   readonly text: string;
 }
 interface PartyStageMediaCatalogEntry {
-  readonly id?: string;
-  readonly legacyId?: string;
+  readonly id: string;
   readonly mimeType: string;
   readonly uri: string;
 }
@@ -19,6 +18,6 @@ export interface PartyStageCatalogEntry {
   readonly media?: PartyStageMediaCatalogEntry | null;
   readonly points: number;
   readonly stagePosition: number;
-  readonly timeLimitSeconds: number;
+  readonly timeLimitSeconds: number | null;
   readonly text: string;
 }

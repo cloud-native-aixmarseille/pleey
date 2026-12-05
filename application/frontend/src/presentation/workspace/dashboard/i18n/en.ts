@@ -3,7 +3,7 @@ export const dashboardEn = {
     guide: {
       workspace: 'Choose an organization and a project. The game catalog belongs to the selected project.',
       create_game:
-        'Create a quiz or a prediction game, then open its editor to add content. You need a selected project.',
+        'Select a project, then create a quiz or prediction game. When imports are enabled, you can also submit a file and follow its processing status. Reopen the import dialog after a reload to recover the same request; a new submission creates another game.',
       create_party:
         'Use a game card to create a party. Review its settings and optional password before confirming. Disabled actions explain what is missing.',
       launch:
@@ -88,6 +88,30 @@ export const dashboardEn = {
         hidePasswordCta: 'Hide',
       },
       import: {
+        disabled:
+          'Import processing is disabled on this installation. Accepted input is retained until processing is enabled again.',
+        status: {
+          queued: 'Queued for processing',
+          processing: 'Processing your import',
+          succeeded: 'Your imported game is ready',
+          failed: 'Import failed',
+        },
+        awaitingConfirmation: 'Checking whether your import was accepted...',
+        notAccepted:
+          'No accepted submission was found. Select the same file and retry this request. The submission identifier will stay the same.',
+        connectionInterrupted:
+          'The connection was interrupted. Processing may still be running. We are checking the same submission.',
+        retainedInput: 'Source file: {{fileName}}',
+        failedItem: 'Check item {{number}} in your source file.',
+        closeHelp: 'You can close this dialog. Accepted work continues, and this browser can restore its status.',
+        openResult: 'Open imported game',
+        startNew: 'Import another file',
+        retrySubmission: 'Retry this submission',
+        refresh: 'Check status',
+        conflict: 'This submission has different input. Select the original file to reconcile it.',
+        accessRevoked: 'You no longer have permission to publish this import.',
+        browserStorageUnavailable:
+          'Browser storage is unavailable. Enable storage to preserve the submission identifier before uploading.',
         title: 'Import a game from a file',
         description: 'Create a new game and fill it with content from a file.',
         typeLabel: 'Game type',
@@ -106,7 +130,7 @@ export const dashboardEn = {
         templateMarkdown: 'Markdown template',
         templatePlaintext: 'Plain text template',
         submit: 'Create and import',
-        pending: 'Importing...',
+        pending: 'Uploading...',
         success: 'Game imported successfully.',
         emptyError: 'The selected file is empty.',
         unsupportedFormat: 'This file format is not supported.',

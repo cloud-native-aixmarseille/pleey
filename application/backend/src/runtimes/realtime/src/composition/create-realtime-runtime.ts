@@ -9,15 +9,11 @@ import {
 import { AuthenticationModule, identityJobQueues } from '@pleey/backend-identity/infrastructure';
 import { PgBoss } from '@pleey/backend-jobs/runtime';
 import { MediaAccessIssuer } from '@pleey/backend-media/contracts';
-import { MediaObjectStorage } from '@pleey/backend-media/domain';
-import {
-  DrizzleMediaAccessIssuer,
-  MEDIA_STORAGE_CONFIG,
-  S3MediaObjectStorage,
-} from '@pleey/backend-media/infrastructure';
+import { DrizzleMediaAccessIssuer, MEDIA_ACCESS_TTL_SECONDS } from '@pleey/backend-media/infrastructure';
 import { PARTY_RUNTIME_QUEUE, PgBossPartyIdentityDelivery } from '@pleey/backend-parties/infrastructure';
 import { DefaultWorkspaceService } from '@pleey/backend-workspaces/application';
 import { DrizzleDefaultWorkspacePersistence } from '@pleey/backend-workspaces/infrastructure';
+import { MediaDeliveryUrls } from '@pleey/domain/media';
 import type { RealtimeApplicationConfiguration } from '../configuration/load-realtime-configuration.js';
 import { RealtimeServer } from '../infrastructure/realtime-server.js';
 import { RealtimeRuntimeModule } from './realtime-runtime-module.js';
@@ -51,14 +47,13 @@ export function createRealtimeRuntime(
         ],
       }),
     );
-    if (configuration.mediaStorage)
+    if (configuration.mediaAccessTtlSeconds)
       imports.push({
         module: RealtimeMediaModule,
         providers: [
-          { provide: MEDIA_STORAGE_CONFIG, useValue: configuration.mediaStorage },
-          S3MediaObjectStorage,
+          { provide: MEDIA_ACCESS_TTL_SECONDS, useValue: configuration.mediaAccessTtlSeconds },
+          MediaDeliveryUrls,
           DrizzleMediaAccessIssuer,
-          { provide: MediaObjectStorage, useExisting: S3MediaObjectStorage },
           { provide: MediaAccessIssuer, useExisting: DrizzleMediaAccessIssuer },
         ],
         exports: [MediaAccessIssuer],

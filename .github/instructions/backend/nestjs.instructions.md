@@ -16,6 +16,7 @@ Use `docs/technical/architecture/backend.md` and `docs/technical/development/bac
 - Validate GraphQL, HTTP, and WebSocket input at transport boundaries because missing DTO validation is a common source of production bugs.
 - Select only the required Drizzle columns and batch nested reads because GraphQL overfetching and N+1 queries are easy to introduce.
 - Use Vitest for backend tests because the repository test stack and examples assume it.
+- Apply the [release upgrade boundary](../../../docs/technical/development/index.md#release-upgrade-code) when persistence changes. Historical converters and old-format readers belong to the standalone upgrade cutover, not backend business modules or ordinary worker composition; current schema/client and business behavior stay here.
 
 Preferred pattern:
 

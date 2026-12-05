@@ -4,7 +4,7 @@ export const themeEn = {
       theme_toolbar:
         'Choose a starting theme from the library. Name your theme and save when ready. Saving requires permission in this organization.',
       theme_controls:
-        'Adjust brand colors, style and assets. Preview your changes before saving. On a phone, switch between editing and preview.',
+        'Adjust colors, style and assets. Upload an image, wait for processing, then use the processed asset and save. You can reopen this editor to check progress. On a phone, switch between editing and preview.',
     },
     studio: {
       title: 'Theme Studio',
@@ -75,8 +75,6 @@ export const themeEn = {
       import: 'Import theme JSON',
       downloadTemplate: 'Download template',
       importFailed: 'The theme file is not valid JSON or does not match the theme document format.',
-      uploadFailed: 'The image could not be uploaded. Your theme is still here; try again.',
-      retryUpload: 'Retry upload',
       assetPreview: '{{asset}} preview',
       livePreview: 'Live preview',
       playerExperience: 'THE PLAYER EXPERIENCE',

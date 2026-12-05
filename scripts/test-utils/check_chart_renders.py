@@ -45,28 +45,42 @@ def render(name, archive, *args):
 
 def check_credentials(scenario, workloads):
     """Keep role-specific secrets out of unrelated processes."""
+    roles = {pod["containers"][0]["name"] for pod in workloads.values()}
     expected_roles = {"backend-http", "backend-realtime", "backend-worker"}
     if scenario == "bundle":
         expected_roles = {"backend-bundle"}
-    assert set(workloads) == expected_roles
-    for role, pod in workloads.items():
+    assert roles == expected_roles
+    for name, pod in workloads.items():
+        role = pod["containers"][0]["name"]
         environment = pod["containers"][0]["env"]
+        names = [item["name"] for item in environment]
+        assert len(names) == len(set(names)), f"Duplicate environment settings for {name}"
+        queues = next(
+            (item["value"].split(",") for item in environment if item["name"] == "WORKER_QUEUES"),
+            [],
+        )
         exposed = {item["name"] for item in environment if item["name"].endswith("_FILE")}
         required = {"DATABASE_URL_FILE"}
         if role != "backend-worker":
             required.add("BETTER_AUTH_SECRET_FILE")
-        if scenario in ("capabilities", "external-services"):
+        if scenario in (
+            "capabilities",
+            "external-services",
+            "media-only",
+            "imports-only",
+        ) and (role == "backend-http" or set(queues) & {"maintenance", "media", "imports"}):
             required.update(
                 {
-                    "MEDIA_STORAGE_ACCESS_KEY_ID_FILE",
-                    "MEDIA_STORAGE_SECRET_ACCESS_KEY_FILE",
+                    "FILE_STORAGE_S3_ACCESS_KEY_ID_FILE",
+                    "FILE_STORAGE_S3_SECRET_ACCESS_KEY_FILE",
                 }
             )
+        if scenario in ("capabilities", "external-services"):
             if role == "backend-http":
                 required.update({"CAP_SECRET_FILE", "VALKEY_URL_FILE"})
-            if role == "backend-worker":
+            if "email" in queues:
                 required.update({"SMTP_USER_FILE", "SMTP_PASSWORD_FILE"})
-        assert exposed == required, f"Unexpected credentials for {scenario}/{role}: {exposed}"
+        assert exposed == required, f"Unexpected credentials for {scenario}/{name}: {exposed}"
 
 
 def check_resources(scenario, objects):
@@ -81,7 +95,12 @@ def check_resources(scenario, objects):
         for r in objects
     ]
     assert len(identities) == len(set(identities)), f"Duplicate resource: {scenario}"
-    shared = {"CustomResourceDefinition", "ClusterRole", "ClusterRoleBinding", "Ingress"}
+    shared = {
+        "CustomResourceDefinition",
+        "ClusterRole",
+        "ClusterRoleBinding",
+        "Ingress",
+    }
     assert not any(r["kind"] in shared for r in objects)
     if scenario in ("external-services", "frontend-only"):
         stateful = {"Cluster", "StatefulSet", "PersistentVolumeClaim"}
@@ -89,18 +108,133 @@ def check_resources(scenario, objects):
     if scenario == "frontend-only":
         assert not any(r["kind"] == "Job" for r in objects)
     workloads = {
-        r["metadata"]["labels"]["app.kubernetes.io/name"]: r["spec"]["template"]["spec"]
+        r["metadata"]["name"]: r["spec"]["template"]["spec"]
         for r in objects
         if r["kind"] == "Deployment"
         and r["metadata"].get("labels", {}).get("app.kubernetes.io/name", "").startswith("backend-")
     }
-    if scenario in ("default", "bundle", "capabilities", "external-services"):
+    if scenario in (
+        "default",
+        "bundle",
+        "capabilities",
+        "external-services",
+        "media-only",
+        "imports-only",
+        "filesystem",
+    ):
         check_credentials(scenario, workloads)
-    if scenario in ("default", "bundle"):
+    if scenario in ("default", "bundle", "filesystem"):
         names = [r["metadata"]["name"] for r in objects]
         assert not any("seaweedfs" in name or "valkey" in name for name in names)
-    if scenario == "migration-only":
+    if scenario in ("media-only", "imports-only"):
+        names = [r["metadata"]["name"] for r in objects]
+        assert any("storage-initialize" in name for name in names)
+        assert not any("valkey" in name for name in names)
+        for pod in workloads.values():
+            environment = pod["containers"][0]["env"]
+            queue_list = next(
+                (entry["value"] for entry in environment if entry["name"] == "WORKER_QUEUES"),
+                "",
+            )
+            assert queue_list in ("", "maintenance", scenario.removesuffix("-only"))
+    if scenario == "filesystem":
+        for pod in workloads.values():
+            role = pod["containers"][0]["name"]
+            volumes = [volume for volume in pod["volumes"] if "persistentVolumeClaim" in volume]
+            assert len(volumes) == (0 if role == "backend-realtime" else 1)
+            for volume in volumes:
+                assert volume["persistentVolumeClaim"]["claimName"] == "qualified-files"
+    if scenario == "upgrade-only":
         assert not workloads
+    check_upgrade_storage(scenario, objects)
+
+
+def check_upgrade_storage(scenario, objects):
+    """Keep upgrade storage available independently of serving capabilities."""
+    upgrades = [
+        r["spec"]["template"]["spec"]
+        for r in objects
+        if r["kind"] == "Job"
+        if r["metadata"].get("labels", {}).get("app.kubernetes.io/name") == "upgrade"
+    ]
+    if scenario in ("s3-upgrade", "filesystem-upgrade", "filesystem"):
+        assert len(upgrades) == 1
+        pod = upgrades[0]
+        if scenario == "s3-upgrade":
+            environment = pod["containers"][0]["env"]
+            credentials = {item["name"] for item in environment if item["name"].endswith("_FILE")}
+            assert credentials == {
+                "DATABASE_URL_FILE",
+                "FILE_STORAGE_S3_ACCESS_KEY_ID_FILE",
+                "FILE_STORAGE_S3_SECRET_ACCESS_KEY_FILE",
+            }
+        else:
+            assert any(
+                volume.get("persistentVolumeClaim", {}).get("claimName") == "qualified-files"
+                for volume in pod["volumes"]
+            )
+
+
+def storage_scenarios(directory):
+    """Prepare supported capability/provider combinations using scoped chart settings."""
+    scenarios = {}
+    for scenario, capabilities, provider in [
+        ("media-only", ["media"], "s3"),
+        ("imports-only", ["imports"], "s3"),
+        ("filesystem", ["media", "imports"], "filesystem"),
+        ("s3-upgrade", [], "s3"),
+        ("filesystem-upgrade", [], "filesystem"),
+    ]:
+        configuration = {
+            "environment": {
+                **{f"PLEEY_CAPABILITY_{name.upper()}": "true" for name in capabilities},
+                "FILE_STORAGE_PROVIDER": provider,
+            },
+        }
+        if provider == "s3":
+            configuration["secrets"] = {
+                name: {"name": "pleey-runtime", "key": name}
+                for name in (
+                    "FILE_STORAGE_S3_ACCESS_KEY_ID",
+                    "FILE_STORAGE_S3_SECRET_ACCESS_KEY",
+                )
+            }
+        else:
+            configuration["environment"]["FILE_STORAGE_FILESYSTEM_ROOT"] = "/data/files"
+            configuration["fileStorageVolume"] = {
+                "existingClaim": "qualified-files",
+                "mountPath": "/data/files",
+            }
+        if scenario == "s3-upgrade":
+            configuration["secrets"]["OTEL_EXPORTER_OTLP_HEADERS"] = {
+                "name": "unrelated-telemetry",
+                "key": "headers",
+            }
+        path = directory / f"values-{scenario}.json"
+        path.write_text(
+            json.dumps(
+                {
+                    "backend": {
+                        "config": configuration,
+                        "roles": {
+                            "worker": {
+                                "pools": {
+                                    name: {
+                                        "queues": [name],
+                                        "replicas": 1,
+                                        "concurrency": {name: 1},
+                                    }
+                                    for name in capabilities
+                                }
+                            }
+                        },
+                    },
+                    "seaweedfs": {"enabled": provider == "s3"},
+                }
+            )
+        )
+        scenarios[scenario] = ("-f", str(path))
+    return scenarios
 
 
 def main():
@@ -113,7 +247,7 @@ def main():
         "backend.roles.worker.image",
         "backend.roles.bundle.image",
         "backend.roles.admin.image",
-        "backend.roles.migrate.image",
+        "backend.roles.upgrade.image",
         "frontend-web.image",
     )
     digest = "sha256:" + "a" * 64
@@ -122,6 +256,7 @@ def main():
         digest_arguments.extend(("--set-string", f"{path}.tag=,{path}.digest={digest}"))
     scenarios = {
         "default": (),
+        **storage_scenarios(directory),
         "capabilities": ("-f", "charts/application/ci/capabilities-values.yaml"),
         "bundle": (
             "--set",
@@ -132,7 +267,7 @@ def main():
         ),
         "replicated-http-and-worker": (
             "--set",
-            "backend.roles.http.replicas=2,backend.roles.worker.replicas=2",
+            "backend.roles.http.replicas=2,backend.roles.worker.pools.maintenance.replicas=2",
         ),
         "external-services": (
             "-f",
@@ -142,7 +277,7 @@ def main():
         ),
         "frontend-only": ("-f", "charts/application/ci/frontend-only-values.yaml"),
         "digest-only": tuple(digest_arguments),
-        "migration-only": (
+        "upgrade-only": (
             "--set",
             (
                 "backend.roles.http.enabled=false,backend.roles.realtime.enabled=false,"
@@ -178,6 +313,16 @@ def main():
         ),  # Distributed-party ownership is introduced in Phase 04.
         ("--set", "backend.roles.bundle.replicas=2"),
         ("--set", "backend.roles.bundle.enabled=true"),
+        (
+            "--set",
+            (
+                "backend.roles.worker.pools.duplicate.queues[0]=maintenance,"
+                "backend.roles.worker.pools.duplicate.replicas=1"
+            ),
+        ),
+        ("--set", "backend.roles.worker.pools.maintenance.queues[0]=media"),
+        ("--set", "backend.roles.worker.pools.maintenance.concurrency.imports=2"),
+        ("--set", "seaweedfs.enabled=true,backend.roles.upgrade.enabled=false"),
         ("--set-string", "backend.config.environment.PLEEY_CAPABILITY_CAPTCHA=true"),
         ("--set-string", "backend.config.environment.PLEEY_CAPABILITY_MEDIA=true"),
         (

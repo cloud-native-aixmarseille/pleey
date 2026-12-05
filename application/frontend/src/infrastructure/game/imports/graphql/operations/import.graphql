@@ -1,0 +1,22 @@
+fragment ImportSubmissionFields on ImportSubmissionType {
+  id
+  projectId
+  gameType
+  title
+  description
+  fileName
+  status
+  resultDefinitionId
+  failureCode
+  failureItemIndex
+}
+mutation SubmitImport($input: SubmitImportInput!) {
+  submitImport(input: $input) {
+    ...ImportSubmissionFields
+  }
+}
+query ImportSubmission($id: ID!) {
+  importSubmission(submissionId: $id) {
+    ...ImportSubmissionFields
+  }
+}

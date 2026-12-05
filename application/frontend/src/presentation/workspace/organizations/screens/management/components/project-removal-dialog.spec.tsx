@@ -1,6 +1,8 @@
+import { PlayableContentValuePolicy } from '@pleey/domain/game';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { MediaSubmissionFixtureFactory } from '../../../../../../test-utils/fixtures/media-submission-fixture-factory';
 import { ProjectFixtureFactory } from '../../../../../../test-utils/fixtures/project-fixture-factory';
 import { coerceUuidV7TestValue } from '../../../../../../test-utils/fixtures/uuid-v7-test-value';
 import { OrganizationIdentifierMockFactory } from '../../../../../../test-utils/mocks/organization-identifier-mock-factory';
@@ -17,7 +19,7 @@ const gameTypeParser = {
 const organizationIdentifier = new OrganizationIdentifierMockFactory().create();
 const projectIdentifier = new ProjectIdentifierMockFactory().create();
 const organizationFormFacade = {} as never;
-const playableItemEditorValidator = new PlayableItemEditorValidator();
+const playableItemEditorValidator = new PlayableItemEditorValidator(new PlayableContentValuePolicy());
 const projectFormFacade = {} as never;
 
 describe('ProjectRemovalDialog', () => {
@@ -70,6 +72,7 @@ describe('ProjectRemovalDialog', () => {
           gameTypeParser,
           organizationFormFacade,
           themeManagementFacade: {} as never,
+          mediaRecovery: new MediaSubmissionFixtureFactory().create().recovery,
           organizationIdentifier,
           playableItemEditorValidator,
           projectFormFacade,
@@ -127,6 +130,7 @@ describe('ProjectRemovalDialog', () => {
           gameTypeParser,
           organizationFormFacade,
           themeManagementFacade: {} as never,
+          mediaRecovery: new MediaSubmissionFixtureFactory().create().recovery,
           organizationIdentifier,
           playableItemEditorValidator,
           projectFormFacade,

@@ -5,7 +5,7 @@
 - Accepted date: N/A
 - Owner validation: B01-B07 business packages, database/file-storage ownership, configuration/composition ownership and physical package grouping, plus B14 business-module integration contracts, validated on 2026-12-02.
 - Runtime review: B08 configurable common startup, B09 bootstrap/image recipes, B10's `docker/{images,compose}` layout, B11 telemetry, B12 capabilities, B13 ordinary-job infrastructure, B15 runtime-specific adapter ownership and B16 Nest injection decorators in domain/application validated on 2026-12-02. B10 supersedes the earlier flat image paths while preserving the approved startup and package responsibilities.
-- Review completion: All B01-B18 decisions are owner validated. B17 records the existing cross-module backend primitives; B18 refines the source roots and shared domain entry points. The Phase 01 structure is implemented in PR #616; current qualification and formal repository adoption are tracked there. Later-phase packages remain scheduled work.
+- Review completion: All B01-B18 decisions are owner validated. B17 records the existing cross-module backend primitives; B18 refines the source roots and shared domain entry points. The Phase 01 structure and Phase 02 runtimes merged in PRs #616/#623. Phase 03 processing and the ADR 0044 upgrade refinement are implemented in PR #633; later fleet packages remain scheduled work.
 
 ## Context
 
@@ -416,6 +416,13 @@ The current default workspace provisioning and dashboard read model are known
 cross-feature surfaces; folder moves alone would not resolve their boundaries.
 
 ### B04: Database package ownership, validated 2026-12-02
+
+On 2026-12-05 the owner validated
+[ADR 0044](./0044-isolate-release-migrations-from-serving-code.md), superseding
+the migration placement below. `@pleey/upgrade` at `application/upgrade/`
+owns release migration execution/history and replaces the migration runtime.
+The current schema/client/readiness boundary remains here. Phase 03 must deliver
+the extraction and qualification; the original B04 selection follows as history.
 
 Select B04 option 1: `@pleey/backend-database` owns shared database
 client/connection integration, the physical application schema and migration
@@ -881,6 +888,13 @@ that the current application has a reproduced runtime failure. No new library,
 message broker, public product API or Nest decorator decision is selected here.
 
 ### B15: Runtime-specific adapter ownership, validated 2026-12-02
+
+[ADR 0044](./0044-isolate-release-migrations-from-serving-code.md), validated
+on 2026-12-05, supersedes the migration-command placement below with the
+standalone `@pleey/upgrade` package. Historical converters and their adapters
+belong there, including existing account/media conversions. Ordinary processing
+and cleanup remain in their current module/worker boundaries. This refinement
+does not move application processing into upgrade routines.
 
 Select B15 option 2 with the following ownership. The paths are package
 roots under `application/backend/`, introduced in their already selected

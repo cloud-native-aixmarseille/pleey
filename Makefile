@@ -4,7 +4,7 @@ SCOPE ?= all
 MODE ?= default
 PNPM := pnpm
 
-.PHONY: help setup build up dev down restart logs ps health shell migrate seed db-shell graphql-types dependencies-update dependencies-audit ci lint lint-fix linter linter-fix test test-backend test-frontend test-e2e test-watch test-ci test-chart test-install e2e-report docs-check
+.PHONY: help setup build up dev down restart logs ps health shell upgrade seed db-shell graphql-types dependencies-update dependencies-audit ci lint lint-fix linter linter-fix test test-backend test-frontend test-e2e test-watch test-ci test-chart test-install e2e-report docs-check
 
 help: ## Show supported commands
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "%-24s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -13,8 +13,8 @@ setup: test-install build ## Prepare local development (requires DHI builder log
 	$(COMPOSE) up -d --wait --wait-timeout 240
 	$(MAKE) seed
 
-build: ## Build the development runtime and migration images
-	$(COMPOSE) build backend-http backend-realtime backend-worker backend-migrate frontend-web
+build: ## Build the development runtime and upgrade images
+	$(COMPOSE) build backend-http backend-realtime backend-worker upgrade frontend-web
 
 up: ## Start the local development services
 	$(COMPOSE) up -d --wait --wait-timeout 240
@@ -40,11 +40,11 @@ health: ## Check current backend readiness
 shell: ## Open the development tooling container (production images have no shell)
 	$(COMPOSE) exec backend-http sh
 
-migrate: ## Apply the current native migration history to the development database
-	$(COMPOSE) run --rm backend-migrate
+upgrade: ## Apply the current release schema and data upgrade to the development installation
+	$(COMPOSE) run --rm upgrade
 
 seed: ## Load public development fixtures into the development database
-	$(COMPOSE) exec -T -e PLEEY_ALLOW_DEVELOPMENT_SEED=true backend-http pnpm --filter @pleey/backend-migrate seed
+	$(COMPOSE) exec -T -e PLEEY_ALLOW_DEVELOPMENT_SEED=true backend-http pnpm --filter @pleey/upgrade seed
 
 db-shell: ## Open the development database shell
 	$(COMPOSE) exec postgres psql -U pleeyapp -d pleeydb
