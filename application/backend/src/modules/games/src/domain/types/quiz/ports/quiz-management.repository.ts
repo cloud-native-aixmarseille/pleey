@@ -26,5 +26,5 @@ export interface QuizManagementRepository {
   findById(id: GameTypeId): Promise<Quiz | null>;
   update(id: QuizId, data: UpdateQuizData): Promise<Quiz>;
   delete(id: QuizId): Promise<void>;
-  hasActiveParty(gameId: GameId): Promise<boolean>;
+  hasParties(gameId: GameId): Promise<boolean>;
 }

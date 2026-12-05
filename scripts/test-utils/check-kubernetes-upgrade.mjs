@@ -6,8 +6,8 @@ import { join, resolve } from "node:path";
 const directory = resolve(process.argv[2]);
 const archive = resolve(process.argv[3]);
 const namespace = "pleey-upgrade";
-// Last implementation before the workspace/chart cutover, including its locked chart dependencies.
-const previousRevision = "e2b635a23e219b30104c37c28d2db4347e7111e3";
+// Merged Phase 01 release: the previous chart and unchanged six-migration application schema.
+const previousRevision = "9a65767327920b18d1c530fb2de946ba67c2312c";
 const run = (binary, args, options = {}) =>
   execFileSync(binary, args, {
     encoding: "utf8",
@@ -29,9 +29,9 @@ const sourceArchive = join(directory, "previous-chart.tar");
 run("git", ["archive", "--output", sourceArchive, previousRevision, "charts/application"]);
 run("tar", ["-xf", sourceArchive, "-C", historical]);
 const previous = join(historical, "charts/application");
-run("helm", ["repo", "add", "cloudnative-pg", "https://cloudnative-pg.github.io/charts"]);
-run("helm", ["repo", "add", "bokysan", "https://bokysan.github.io/docker-postfix/"]);
-for (const path of [join(previous, "charts/backend"), previous]) run("helm", ["dependency", "build", path]);
+run("helm", ["repo", "add", "valkey", "https://valkey.io/valkey-helm/"]);
+run("helm", ["repo", "add", "seaweedfs", "https://seaweedfs.github.io/seaweedfs/helm"]);
+run("helm", ["dependency", "build", previous]);
 apply({
   apiVersion: "v1",
   kind: "Namespace",
@@ -53,39 +53,17 @@ for (const name of ["pleey-runtime", "pleey-postgresql-bootstrap", "candidate-pu
   }
 }
 const oldValues = {
-  backend: {
-    replicaCount: 0,
-    migrationJob: { enabled: false },
-    smtp: { enabled: false },
-    auth: { existingSecret: { name: "pleey-runtime", jwtSecretKey: "JWT_SECRET" } },
-    captcha: { existingSecret: { name: "pleey-runtime", key: "CAP_SECRET" } },
-    valkey: {
-      enabled: false,
-      provider: "external",
-      external: { existingSecret: { name: "pleey-runtime", key: "VALKEY_URL" } },
-    },
-    database: {
-      cloudnativepg: { clusterName: "pleey-previous-postgresql", annotations: { "helm.sh/resource-policy": "keep" } },
-    },
-    media: {
-      endpoint: "https://storage.example.com",
-      bucket: "pleey-media",
-      publicBaseUrl: "https://storage.example.com/pleey-media",
-      existingSecret: { name: "pleey-runtime" },
-    },
-    passwordRecovery: {
-      frontendUrl: "https://upgrade.pleey.test",
-      smtp: { host: "mailpit.pleey.svc.cluster.local", from: "noreply@pleey.test" },
-    },
-  },
-  frontend: { enabled: false },
+  backend: { roles: { http: { enabled: false }, migrate: { enabled: false } }, tests: { enabled: false } },
+  "frontend-web": { enabled: false },
+  postgresql: { fullnameOverride: "pleey-previous-postgresql" },
+  valkey: { enabled: false },
+  seaweedfs: { enabled: false },
+  routing: { enabled: false, media: { enabled: false } },
   networkPolicy: { enabled: false },
-  tests: { enabled: false },
 };
 const oldFile = join(directory, "previous-values.json");
 writeFileSync(oldFile, JSON.stringify(oldValues));
-// The installed operator owns its CRDs. The historical chart bundles older
-// definitions that must not replace the operator's schema during this fixture.
+// Shared CRDs remain owned by the separately installed prerequisites.
 run(
   "helm",
   ["install", "pleey", previous, "-n", namespace, "-f", oldFile, "--skip-crds", "--wait", "--timeout", "5m"],
@@ -95,8 +73,11 @@ kubectl(["wait", "cluster/pleey-previous-postgresql", "--for=condition=Ready", "
 const originalCluster = get("cluster/pleey-previous-postgresql");
 const originalPrimary = originalCluster.status.currentPrimary;
 const originalClaims = get("pvc").items.map((item) => [item.metadata.name, item.metadata.uid]);
-const originalDatabase = get("secret/pleey-previous-postgresql-app").data;
-secret("upgrade-source", { DATABASE_URL: originalDatabase.uri });
+// The fixture explicitly provisions its bootstrap credentials; CloudNativePG does not create an app Secret.
+const sourceUrl = new URL(Buffer.from(get("secret/pleey-runtime").data.DATABASE_URL, "base64").toString());
+sourceUrl.hostname = "pleey-previous-postgresql-rw";
+sourceUrl.pathname = "/pleey";
+secret("upgrade-source", { DATABASE_URL: Buffer.from(sourceUrl.href).toString("base64") });
 secret("pleey-test-ca", { "ca.crt": get("secret/pleey-previous-postgresql-ca").data["ca.crt"] });
 
 function fixture(name, environment, command, source = "fixture-seed") {
@@ -128,12 +109,28 @@ const databaseEnv = (name) => [
   env("NODE_EXTRA_CA_CERTS", "/etc/pleey/ca-bundle.pem"),
   { name: "DATABASE_URL", valueFrom: { secretKeyRef: { name, key: "DATABASE_URL" } } },
 ];
-// The six historical SQL migrations are unchanged by this cutover. Use them to
-// construct real old-schema user/party/score data in the chart-owned PostgreSQL 17 database.
-fixture("previous-schema", databaseEnv("upgrade-source"), ["node", "dist/main.js"], "retry-migration");
-fixture("previous-data", databaseEnv("upgrade-source"), [
+// Use the shipped SQL and its real checksums to construct prior-release state.
+fixture("previous-schema-and-data", databaseEnv("upgrade-source"), [
   "node",
-  "/workspace/application/backend/src/runtimes/migrate/dist/seed/prisma/seed.js",
+  "-e",
+  `
+  const {createRequire} = require('node:module');
+  const {readFileSync} = require('node:fs');
+  const {join, dirname} = require('node:path');
+  const load = createRequire('/workspace/application/backend/src/platform/database/package.json');
+  const {Pool} = load('pg');
+  const {readPreviousMigrationCatalog} = load('@pleey/backend-database/migrations');
+  const root = dirname(load.resolve('@pleey/backend-database/package.json'));
+  const pool = new Pool({connectionString:process.env.DATABASE_URL,max:1});
+  (async () => {
+    await pool.query('CREATE TABLE _prisma_migrations (migration_name TEXT, checksum TEXT, finished_at TIMESTAMPTZ, rolled_back_at TIMESTAMPTZ)');
+    for (const migration of readPreviousMigrationCatalog()) {
+      await pool.query(readFileSync(join(root, 'previous-migrations', migration.name, 'migration.sql'), 'utf8'));
+      await pool.query('INSERT INTO _prisma_migrations VALUES ($1,$2,now(),NULL)', [migration.name,migration.checksum]);
+    }
+    await pool.query(${JSON.stringify(readFileSync(new URL("./previous-installation.sql", import.meta.url), "utf8"))});
+  })().finally(() => pool.end());
+`,
 ]);
 const sql = (primary, database, statement) =>
   kubectl(
@@ -141,13 +138,13 @@ const sql = (primary, database, statement) =>
     { input: statement },
   );
 const fingerprint = `SELECT json_build_object('users',(SELECT count(*) FROM users), 'parties',(SELECT count(*) FROM parties),
-  'scores',(SELECT json_agg(row_to_json(s)) FROM (SELECT * FROM scores ORDER BY id) s),
-  'migrations',(SELECT json_agg(row_to_json(m)) FROM (SELECT * FROM _prisma_migrations ORDER BY id) m));`;
-const before = sql(originalPrimary, "pleeydb", fingerprint);
+  'scores',(SELECT json_agg(row_to_json(s)) FROM (SELECT id, party_id, points, context FROM scores ORDER BY id) s),
+  'migrations',(SELECT json_agg(row_to_json(m)) FROM (SELECT * FROM _prisma_migrations ORDER BY migration_name) m));`;
+const before = sql(originalPrimary, "pleey", fingerprint);
 assert(JSON.parse(before).users >= 2);
 const backup = run(
   "kubectl",
-  ["-n", namespace, "exec", originalPrimary, "-c", "postgres", "--", "pg_dump", "-Fc", "-d", "pleeydb"],
+  ["-n", namespace, "exec", originalPrimary, "-c", "postgres", "--", "pg_dump", "-Fc", "-d", "pleey"],
   { encoding: null },
 );
 writeFileSync(join(directory, "previous.dump"), backup, { mode: 0o600 });
@@ -157,7 +154,7 @@ values.postgresql = { enabled: true };
 values.valkey = { enabled: false };
 values.seaweedfs = { enabled: false };
 values["frontend-web"].enabled = false;
-values.backend.roles.http.enabled = false;
+for (const role of ["http", "realtime", "worker", "bundle"]) values.backend.roles[role].enabled = false;
 values.backend.roles.migrate.enabled = false;
 values.routing = { enabled: false, media: { enabled: false } };
 values.backend.config.caBundleSecret = { name: "pleey-test-ca", key: "ca.crt" };
@@ -226,14 +223,27 @@ fixture(
     `
   const load = require('node:module').createRequire(require.resolve('@pleey/backend-http/runtime'));
   const {DatabaseReadiness}=load('@pleey/backend-database/readiness');
-  const {readBundledMigrations}=load('@pleey/backend-database/migrations');
-  new DatabaseReadiness().wait({connectionString:process.env.DATABASE_URL,timeoutMs:10000,expectedMigrations:readBundledMigrations()});
+  const {createDatabase}=load('@pleey/backend-database/runtime');
+  const database = createDatabase({connectionString:process.env.DATABASE_URL,maxConnections:1,connectionTimeoutMs:2000,statementTimeoutMs:5000});
+  new DatabaseReadiness(database).wait({timeoutMs:10000}).finally(() => database.$client.end());
 `,
   ],
   "reject-uncommitted-schema",
 );
 assert.equal(sql(primary, "pleey", fingerprint), before);
+const imported = JSON.parse(
+  sql(
+    primary,
+    "pleey",
+    `SELECT json_build_object(
+ 'accounts',(SELECT count(*) FROM auth_accounts WHERE password IS NOT NULL AND password NOT LIKE '$2%'),
+ 'sessions',(SELECT count(*) FROM auth_sessions),
+ 'participants',(SELECT count(*) FROM party_participants),
+ 'private',(SELECT is_private AND password_reset_required AND password_hash IS NULL FROM parties WHERE pin='123456'));`,
+  ),
+);
+assert.deepEqual(imported, { accounts: 2, sessions: 0, participants: 2, private: true });
 assert.equal(get("cluster/pleey-previous-postgresql").metadata.uid, originalCluster.metadata.uid);
 console.log(
-  "Previous chart ownership and PostgreSQL 17-to-19 logical restore passed with unchanged users, parties, scores and migration history.",
+  "Previous chart ownership, logical restore and native schema import passed with retained users, parties, scores and provenance; old credentials and sessions are retired.",
 );

@@ -89,7 +89,7 @@ jobs:
           --health-cmd "valkey-cli ping"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL_TEST: postgresql://pleey:ci-fixture@127.0.0.1:5432/pleey_test
+      PLEEY_TEST_DATABASE_URL: postgresql://pleey:ci-fixture@127.0.0.1:5432/pleey_test
       CAPTCHA_TEST_VALKEY_URL: redis://127.0.0.1:6379
     permissions:
       contents: read
@@ -117,18 +117,28 @@ jobs:
           pnpm lint:ci
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
-          DATABASE_URL="$DATABASE_URL_TEST" pnpm --filter @pleey/backend-migrate start
           pnpm test:ci
+          PLEEY_RUN_LOAD_TESTS=true pnpm --filter @pleey/backend-realtime test src/rooms/party-load.int.spec.ts
           pnpm docs:check
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: workspace-test-results
+          # Bound discovery to workspace roots; pnpm links otherwise duplicate reports through node_modules.
           path: |-
-            **/junit.xml
-            **/coverage/lcov.info
-            **/biome-report.sarif
+            .github/actions/determine-pr-checks/junit.xml
+            .github/actions/determine-pr-checks/coverage/lcov.info
+            application/frontend/junit.xml
+            application/frontend/coverage/lcov.info
+            application/frontend/biome-report.sarif
+            application/backend/src/modules/*/junit.xml
+            application/backend/src/modules/*/coverage/lcov.info
+            application/backend/src/platform/*/junit.xml
+            application/backend/src/platform/*/coverage/lcov.info
+            application/backend/src/runtimes/*/junit.xml
+            application/backend/src/runtimes/*/coverage/lcov.info
+          include-hidden-files: true
           retention-days: 7
   build-candidates:
     name: Build native production and browser candidates
@@ -169,11 +179,95 @@ jobs:
             ]
           },
           {
+            "name": "backend-realtime",
+            "tag": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
+            "context": ".",
+            "dockerfile": "docker/images/Dockerfile",
+            "target": "backend-realtime",
+            "build-args": {
+              "APP_VERSION": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
+              "SOURCE_REVISION": "${{ github.sha }}"
+            },
+            "platforms": [
+              {
+                "name": "linux/amd64",
+                "runs-on": "ubuntu-24.04"
+              },
+              {
+                "name": "linux/arm64",
+                "runs-on": "ubuntu-24.04-arm"
+              }
+            ]
+          },
+          {
+            "name": "backend-worker",
+            "tag": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
+            "context": ".",
+            "dockerfile": "docker/images/Dockerfile",
+            "target": "backend-worker",
+            "build-args": {
+              "APP_VERSION": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
+              "SOURCE_REVISION": "${{ github.sha }}"
+            },
+            "platforms": [
+              {
+                "name": "linux/amd64",
+                "runs-on": "ubuntu-24.04"
+              },
+              {
+                "name": "linux/arm64",
+                "runs-on": "ubuntu-24.04-arm"
+              }
+            ]
+          },
+          {
+            "name": "backend-bundle",
+            "tag": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
+            "context": ".",
+            "dockerfile": "docker/images/Dockerfile",
+            "target": "backend-bundle",
+            "build-args": {
+              "APP_VERSION": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
+              "SOURCE_REVISION": "${{ github.sha }}"
+            },
+            "platforms": [
+              {
+                "name": "linux/amd64",
+                "runs-on": "ubuntu-24.04"
+              },
+              {
+                "name": "linux/arm64",
+                "runs-on": "ubuntu-24.04-arm"
+              }
+            ]
+          },
+          {
             "name": "backend-migrate",
             "tag": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
             "context": ".",
             "dockerfile": "docker/images/Dockerfile",
             "target": "backend-migrate",
+            "build-args": {
+              "APP_VERSION": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
+              "SOURCE_REVISION": "${{ github.sha }}"
+            },
+            "platforms": [
+              {
+                "name": "linux/amd64",
+                "runs-on": "ubuntu-24.04"
+              },
+              {
+                "name": "linux/arm64",
+                "runs-on": "ubuntu-24.04-arm"
+              }
+            ]
+          },
+          {
+            "name": "backend-admin",
+            "tag": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
+            "context": ".",
+            "dockerfile": "docker/images/Dockerfile",
+            "target": "backend-admin",
             "build-args": {
               "APP_VERSION": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
               "SOURCE_REVISION": "${{ github.sha }}"
@@ -268,7 +362,7 @@ jobs:
           node --input-type=module <<'JS'
           import { appendFileSync } from 'node:fs';
           const images = JSON.parse(process.env.IMAGES);
-          for (const name of ['backend-http', 'backend-migrate', 'frontend-web', 'e2e']) {
+          for (const name of ['backend-http', 'backend-realtime', 'backend-worker', 'backend-bundle', 'backend-migrate', 'backend-admin', 'frontend-web', 'e2e']) {
             const image = images[name];
             const reference = `${image.registry}/${image.repository}@${image.digest}`;
             if (!/^[a-z0-9._:/-]+@sha256:[a-f0-9]{64}$/.test(reference)) throw Error('Invalid image reference');
@@ -285,7 +379,7 @@ jobs:
         run: |
           registry_config=$(mktemp -d "$RUNNER_TEMP/pleey-anonymous.XXXXXXXX")
           trap 'rm -rf -- "$registry_config"' EXIT
-          for reference in "$PLEEY_BACKEND_HTTP_IMAGE" "$PLEEY_BACKEND_MIGRATE_IMAGE" "$PLEEY_FRONTEND_WEB_IMAGE"; do
+          for reference in "$PLEEY_BACKEND_HTTP_IMAGE" "$PLEEY_BACKEND_REALTIME_IMAGE" "$PLEEY_BACKEND_WORKER_IMAGE" "$PLEEY_BACKEND_BUNDLE_IMAGE" "$PLEEY_BACKEND_MIGRATE_IMAGE" "$PLEEY_BACKEND_ADMIN_IMAGE" "$PLEEY_FRONTEND_WEB_IMAGE"; do
             docker --config "$registry_config" manifest inspect "$reference" > /dev/null
           done
       - name: Scan backend-http candidate
@@ -317,6 +411,38 @@ jobs:
             throw new Error('Native media libraries are missing from the image scan.');
           }
           JS
+      - name: Scan backend-realtime candidate
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.PLEEY_BACKEND_REALTIME_IMAGE }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          scanners: vuln
+      - name: Scan backend-worker candidate
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.PLEEY_BACKEND_WORKER_IMAGE }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          scanners: vuln
+      - name: Scan backend-bundle candidate
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.PLEEY_BACKEND_BUNDLE_IMAGE }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          scanners: vuln
+      - name: Scan backend-admin candidate
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.PLEEY_BACKEND_ADMIN_IMAGE }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          scanners: vuln
       - name: Scan backend-migrate candidate
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

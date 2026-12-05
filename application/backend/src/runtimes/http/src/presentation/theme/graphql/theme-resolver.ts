@@ -12,7 +12,7 @@ import { OrganizationIdentifier } from '@pleey/backend-workspaces/application';
 import { IdentityErrorCode } from '@pleey/domain/errors';
 import { type UserId } from '@pleey/domain/identity';
 import { GraphQLUpload } from 'graphql-upload-minimal';
-import { GqlJwtAuthGuard } from '../../identity/shared/guards/gql-jwt-auth-guard.js';
+import { RegisteredAccountGuard } from '../../identity/shared/guards/registered-account-guard.js';
 import type { GraphqlUploadFile } from '../../shared/graphql/graphql-upload-reader.js';
 import { ThemeAssetUploadReader } from './theme-asset-upload-reader.js';
 import { ThemePermissionsType } from './theme-permissions-type.js';
@@ -23,7 +23,7 @@ type ThemeAuthContext = {
   readonly user?: { readonly id: UserId };
 };
 @Resolver()
-@UseGuards(GqlJwtAuthGuard)
+@UseGuards(RegisteredAccountGuard)
 export class ThemeResolver {
   constructor(
     @Inject(ListThemesUseCase) private readonly listThemesUseCase: ListThemesUseCase,

@@ -1,156 +1,105 @@
-import { readFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
-import { PrismaPg } from '@prisma/adapter-pg';
+import { sql } from 'drizzle-orm';
+import type { Database } from './database.js';
 import { DatabaseReadinessError } from './database-readiness-error.js';
-import { PrismaClient } from './generated/client.js';
-
-interface DatabaseReadinessClient {
-  $queryRaw(query: TemplateStringsArray): Promise<unknown>;
-  $disconnect(): Promise<void>;
-}
+import { readNativeMigrationCatalog } from './migration-catalog.js';
 
 interface DatabaseReadinessDependencies {
-  readSecret: (file: string) => Promise<string>;
-  createClient: (connectionString: string, timeout: number) => DatabaseReadinessClient;
-  sleep: (milliseconds: number, signal?: AbortSignal) => Promise<void>;
-  now: () => number;
-  log: (message: string) => void;
-}
-
-interface MigrationRecord {
-  migration_name: string;
-  checksum: string;
-  finished_at: Date | null;
-  rolled_back_at: Date | null;
+  sleep(milliseconds: number, signal?: AbortSignal): Promise<void>;
+  now(): number;
+  log(message: string): void;
 }
 
 interface DatabaseReadinessOptions {
-  secretFile?: string;
-  connectionString?: string;
-  timeoutMs: number;
-  signal?: AbortSignal;
-  expectedMigrations?: readonly { readonly name: string; readonly checksum: string }[];
+  readonly timeoutMs: number;
+  readonly signal?: AbortSignal;
+  readonly requireSchema?: boolean;
+  readonly expectedMigrations?: ReturnType<typeof readNativeMigrationCatalog>;
 }
 
-const safeCodes = new Set([
-  'ENOENT',
-  'EACCES',
-  'ECONNREFUSED',
-  'ETIMEDOUT',
-  'P1000',
-  'P1001',
-  'P1002',
-  'P1011',
-  'P2010',
-]);
+interface SchemaReadinessRow extends Record<string, unknown> {
+  ready: boolean;
+  migrations: { checksum: string; createdAt: number }[];
+}
 
+const safeCodes = new Set(['ECONNREFUSED', 'ETIMEDOUT', '28P01', '28000', '42P01', '57014', '57P03']);
+
+/** Borrows the root pool. Cancellation never releases a connection with an unsettled query. */
 export class DatabaseReadiness {
-  private readonly readSecret: DatabaseReadinessDependencies['readSecret'];
-  private readonly createClient: DatabaseReadinessDependencies['createClient'];
-  private readonly sleep: DatabaseReadinessDependencies['sleep'];
-  private readonly now: DatabaseReadinessDependencies['now'];
-  private readonly log: DatabaseReadinessDependencies['log'];
-  constructor({
-    readSecret = (file) => readFile(file, 'utf8'),
-    createClient = (connectionString, timeout) =>
-      new PrismaClient({
-        adapter: new PrismaPg({
-          connectionString,
-          max: 1,
-          connectionTimeoutMillis: timeout,
-          query_timeout: timeout,
-          statement_timeout: timeout,
-        }),
-        log: [],
-      }),
-    sleep = (milliseconds, signal) => delay(milliseconds, undefined, { signal }),
-    now = Date.now,
-    log = (message) => process.stderr.write(`${message}\n`),
-  }: Partial<DatabaseReadinessDependencies> = {}) {
-    this.readSecret = readSecret;
-    this.createClient = createClient;
-    this.sleep = sleep;
-    this.now = now;
-    this.log = log;
+  private readonly dependencies: DatabaseReadinessDependencies;
+
+  constructor(
+    private readonly database: Pick<Database, 'execute'>,
+    dependencies: Partial<DatabaseReadinessDependencies> = {},
+  ) {
+    this.dependencies = {
+      sleep: (milliseconds, signal) => delay(milliseconds, undefined, { signal }),
+      now: Date.now,
+      log: (message) => process.stderr.write(`${message}\n`),
+      ...dependencies,
+    };
   }
 
   async wait({
-    secretFile,
-    connectionString,
     timeoutMs,
     signal: callerSignal,
-    expectedMigrations,
+    requireSchema = true,
+    expectedMigrations = readNativeMigrationCatalog(),
   }: DatabaseReadinessOptions): Promise<void> {
-    if ((!secretFile && !connectionString) || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1) {
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1)
       throw new DatabaseReadinessError('DATABASE_READINESS_INVALID_ARGUMENTS');
-    }
-
-    const started = this.now();
+    const { now, sleep, log } = this.dependencies;
+    const started = now();
     const deadline = started + timeoutMs;
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(), timeoutMs);
     const signal = callerSignal ? AbortSignal.any([callerSignal, timeout.signal]) : timeout.signal;
     let attempts = 0;
-
     try {
-      while (this.now() < deadline && !signal.aborted) {
+      while (now() < deadline && !signal.aborted) {
         attempts += 1;
-        let client: DatabaseReadinessClient | undefined;
         let ready = false;
         try {
-          const uri = connectionString ?? (await this.bounded(this.readSecret(secretFile ?? ''), signal)).trim();
-          if (uri) {
-            const parsed = new URL(uri);
-            if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) {
-              throw new DatabaseReadinessError('DATABASE_URI_INVALID');
-            }
-            const attemptTimeout = Math.max(1, Math.min(5000, deadline - this.now()));
-            client = this.createClient(uri, attemptTimeout);
-            await this.bounded(client.$queryRaw`SELECT 1`, signal);
-            if (expectedMigrations) {
-              const records = (await this.bounded(
-                client.$queryRaw`SELECT migration_name, checksum, finished_at, rolled_back_at FROM _prisma_migrations`,
-                signal,
-              )) as readonly MigrationRecord[];
-              const active = records.filter((record) => record.rolled_back_at === null);
-              ready =
-                active.length === expectedMigrations.length &&
-                active.every(
-                  (record) =>
-                    record.finished_at !== null &&
-                    expectedMigrations.some(
-                      (expected) => expected.name === record.migration_name && expected.checksum === record.checksum,
-                    ),
-                );
-              if (!ready) this.log('database-readiness status=waiting reason=incompatible-or-uncommitted-schema');
-            } else {
-              ready = true;
-            }
+          if (requireSchema) {
+            // One statement observes the exact committed migration set and data finalization together.
+            const result = await this.bounded(
+              this.database.execute<SchemaReadinessRow>(sql`
+              SELECT COALESCE((SELECT data_ready FROM installation_state WHERE id = 1), false) AS ready,
+                COALESCE(jsonb_agg(jsonb_build_object('checksum', hash, 'createdAt', created_at)
+                  ORDER BY created_at), '[]'::jsonb) AS migrations
+              FROM drizzle.__drizzle_migrations
+            `),
+              signal,
+            );
+            const state = result.rows[0];
+            ready =
+              state?.ready === true &&
+              state.migrations.length === expectedMigrations.length &&
+              state.migrations.every(
+                (record, index) =>
+                  record.checksum === expectedMigrations[index].checksum &&
+                  record.createdAt === expectedMigrations[index].createdAt,
+              );
+            if (!ready) log('database-readiness status=waiting reason=incompatible-or-uncommitted-schema');
+          } else {
+            await this.bounded(this.database.execute(sql`SELECT 1`), signal);
+            ready = true;
           }
         } catch (error) {
           const errorCode = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
           const code = typeof errorCode === 'string' && safeCodes.has(errorCode) ? errorCode : 'UNAVAILABLE';
-          this.log(
-            `database-readiness attempt=${attempts} status=waiting code=${code} elapsedMs=${this.now() - started}`,
-          );
-        } finally {
-          if (client) {
-            // Start cleanup even after cancellation. The overall deadline also bounds cleanup.
-            await this.bounded(client.$disconnect(), signal);
-          }
+          log(`database-readiness attempt=${attempts} status=waiting code=${code} elapsedMs=${now() - started}`);
         }
-
-        if (ready && !signal.aborted && this.now() < deadline) {
-          this.log(`database-readiness status=ready attempts=${attempts} elapsedMs=${this.now() - started}`);
+        if (ready && !signal.aborted && now() < deadline) {
+          log(`database-readiness status=ready attempts=${attempts} elapsedMs=${now() - started}`);
           return;
         }
-        await this.sleep(Math.min(2000, Math.max(0, deadline - this.now())), signal);
+        await sleep(Math.min(2000, Math.max(0, deadline - now())), signal);
       }
       throw new DatabaseReadinessError('DATABASE_READINESS_TIMEOUT');
     } catch {
       if (callerSignal?.aborted) throw new DatabaseReadinessError('DATABASE_READINESS_CANCELLED');
-      if (timeout.signal.aborted || this.now() >= deadline)
-        throw new DatabaseReadinessError('DATABASE_READINESS_TIMEOUT');
+      if (timeout.signal.aborted || now() >= deadline) throw new DatabaseReadinessError('DATABASE_READINESS_TIMEOUT');
       throw new DatabaseReadinessError('DATABASE_READINESS_FAILED');
     } finally {
       clearTimeout(timer);
@@ -159,22 +108,11 @@ export class DatabaseReadiness {
 
   private bounded<T>(operation: Promise<T>, signal: AbortSignal): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      const abort = () => {
-        signal.removeEventListener('abort', abort);
-        reject(new DatabaseReadinessError('DATABASE_READINESS_CANCELLED'));
-      };
+      const abort = () => reject(new DatabaseReadinessError('DATABASE_READINESS_CANCELLED'));
       if (signal.aborted) abort();
       else signal.addEventListener('abort', abort, { once: true });
-      Promise.resolve(operation).then(
-        (value) => {
-          signal.removeEventListener('abort', abort);
-          resolve(value);
-        },
-        (error) => {
-          signal.removeEventListener('abort', abort);
-          reject(error);
-        },
-      );
+      // Both outcomes remain observed after cancellation; the pool retains its native query lifecycle.
+      operation.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
     });
   }
 }

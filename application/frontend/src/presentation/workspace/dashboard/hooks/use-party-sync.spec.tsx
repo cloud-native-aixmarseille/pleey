@@ -1,128 +1,43 @@
-import type { PartyId } from '@pleey/domain/party';
-import { PartyRole, PartyStatus } from '@pleey/domain/party';
+import { PartyStatus } from '@pleey/domain/party';
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Party } from '../../../../domains/game/party/shared/entities/party';
 import type { PartyObservation } from '../../../../domains/game/party/shared/entities/party-observation';
 import { PartyFixtureFactory } from '../../../../test-utils/fixtures/party-fixture-factory';
 import { usePartySync } from './use-party-sync';
 
-const partyFixtureFactory = new PartyFixtureFactory();
-
-const mocks = vi.hoisted(() => ({
-  currentParty: null as PartyObservation | null,
-  getPartyByPartyId: vi.fn(),
-  observePartyById: vi.fn(() => vi.fn()),
-}));
-
-vi.mock('../../../game/party/shared/contexts/party-context', () => ({
-  useParty: () => mocks,
-}));
-
-function createParty(overrides: Partial<Party> = {}): Party {
-  return partyFixtureFactory.createParty({
-    partyId: 1,
-    gameId: 17,
-    pin: 'AB12CD',
-    status: PartyStatus.WAITING,
-    role: PartyRole.HOST,
-    createdAt: '2026-04-22T10:00:00.000Z',
-    ...overrides,
-  });
-}
+const fixtures = new PartyFixtureFactory();
+const mocks = vi.hoisted(() => ({ party: null as PartyObservation | null }));
+vi.mock('../../../game/party/shared/contexts/party-context', () => ({ useParty: () => mocks }));
 
 describe('usePartySync', () => {
-  it('observes only the current party', () => {
+  it('updates the current summary from its native room projection', () => {
     // Arrange
+    const currentParty = fixtures.createParty({ partyId: 1, status: PartyStatus.WAITING });
     const upsertParty = vi.fn();
-
-    mocks.observePartyById.mockClear();
-    mocks.currentParty = null;
-    mocks.getPartyByPartyId.mockReset();
-
+    mocks.party = fixtures.createPartyObservation({ partyId: 1, status: PartyStatus.ACTIVE });
     // Act
-    renderHook(() =>
-      usePartySync({
-        currentParty: createParty({
-          partyId: partyFixtureFactory.createParty({ partyId: 3 }).partyId,
-          pin: partyFixtureFactory.createParty({ pin: 'ACTIVE1' }).pin,
-          status: PartyStatus.ACTIVE,
-        }),
-        upsertParty,
-      }),
-    );
-
+    renderHook(() => usePartySync({ currentParty, upsertParty }));
     // Assert
-    expect(mocks.observePartyById).toHaveBeenCalledTimes(1);
-    expect(mocks.observePartyById).toHaveBeenCalledWith(partyFixtureFactory.createParty({ partyId: 3 }).partyId);
-    expect(mocks.observePartyById).not.toHaveBeenCalledWith(partyFixtureFactory.createParty({ partyId: 1 }).partyId);
-    expect(mocks.observePartyById).not.toHaveBeenCalledWith(partyFixtureFactory.createParty({ partyId: 2 }).partyId);
+    expect(upsertParty).toHaveBeenCalledExactlyOnceWith({ ...currentParty, status: PartyStatus.ACTIVE });
   });
 
-  it('projects observations only for the current party', () => {
-    // Arrange
-    const upsertParty = vi.fn();
-    const activeParty = createParty({
-      partyId: partyFixtureFactory.createParty({ partyId: 1 }).partyId,
-      pin: partyFixtureFactory.createParty({ pin: 'ACTIVE1' }).pin,
-      status: PartyStatus.WAITING,
-    });
-
-    mocks.observePartyById.mockClear();
-    mocks.getPartyByPartyId.mockImplementation((partyId?: PartyId | null) => {
-      if (partyId === partyFixtureFactory.createParty({ partyId: 1 }).partyId) {
-        return partyFixtureFactory.createPartyObservation({
-          partyId: 1,
-          pin: 'ACTIVE1',
-          status: PartyStatus.ACTIVE,
-          players: [],
-        });
-      }
-
-      return null;
-    });
-
-    mocks.currentParty = partyFixtureFactory.createPartyObservation({
-      partyId: 1,
-      pin: 'ACTIVE1',
-      status: PartyStatus.ACTIVE,
-      players: [],
-    });
-
-    // Act
-    renderHook(() =>
-      usePartySync({
-        currentParty: activeParty,
-        upsertParty,
-      }),
-    );
-
-    // Assert
-    expect(upsertParty).toHaveBeenCalledTimes(1);
-    expect(upsertParty).toHaveBeenCalledWith({
-      ...activeParty,
-      status: PartyStatus.ACTIVE,
-    });
-  });
-
-  it('does not observe anything when there is no current party', () => {
-    // Arrange
-    const upsertParty = vi.fn();
-
-    mocks.observePartyById.mockClear();
-    mocks.currentParty = null;
-    mocks.getPartyByPartyId.mockReset();
-
-    // Act
-    renderHook(() =>
-      usePartySync({
-        currentParty: null,
-        upsertParty,
-      }),
-    );
-
-    // Assert
-    expect(mocks.observePartyById).not.toHaveBeenCalled();
-    expect(upsertParty).not.toHaveBeenCalled();
-  });
+  it.each(['absent', 'other-party', 'unchanged'] as const)(
+    'does not replace a summary for a %s projection',
+    (scenario) => {
+      // Arrange
+      const currentParty = fixtures.createParty({ partyId: 1 });
+      const upsertParty = vi.fn();
+      mocks.party =
+        scenario === 'absent'
+          ? null
+          : fixtures.createPartyObservation({
+              partyId: scenario === 'other-party' ? 2 : 1,
+              status: scenario === 'other-party' ? PartyStatus.ACTIVE : currentParty.status,
+            });
+      // Act
+      renderHook(() => usePartySync({ currentParty, upsertParty }));
+      // Assert
+      expect(upsertParty).not.toHaveBeenCalled();
+    },
+  );
 });

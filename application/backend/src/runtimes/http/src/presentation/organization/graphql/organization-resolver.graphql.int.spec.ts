@@ -1,3 +1,4 @@
+import { NodeAdapter } from '@nestjs/platform-node';
 import 'reflect-metadata';
 import * as path from 'node:path';
 import { ApolloDriver, type ApolloDriverConfig } from '@nestjs/apollo';
@@ -22,7 +23,7 @@ import { OrganizationRole } from '@pleey/domain/organization';
 import { I18nJsonLoader, I18nModule } from 'nestjs-i18n';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { GqlJwtAuthGuard } from '../../identity/shared/guards/gql-jwt-auth-guard.js';
+import { RegisteredAccountGuard } from '../../identity/shared/guards/registered-account-guard.js';
 import { ErrorCodeHttpStatusService } from '../../shared/error-handling/error-code-http-status.service.js';
 import { ERROR_CODE_HTTP_STATUS_RESOLVERS } from '../../shared/error-handling/error-code-http-status-resolvers.token.js';
 import { ERROR_CODE_TRANSLATORS } from '../../shared/error-handling/error-code-translators.token.js';
@@ -161,13 +162,13 @@ describe('OrganizationResolver', () => {
       imports: [TestOrganizationGraphqlModule],
     });
 
-    moduleBuilder.overrideGuard(GqlJwtAuthGuard).useValue({
+    moduleBuilder.overrideGuard(RegisteredAccountGuard).useValue({
       canActivate: () => true,
     });
 
     const moduleRef = await moduleBuilder.compile();
 
-    app = moduleRef.createNestApplication();
+    app = moduleRef.createNestApplication(new NodeAdapter());
     app.useGlobalFilters(
       new I18nHttpExceptionFilter(moduleRef.get(ErrorTranslationService), moduleRef.get(ErrorCodeHttpStatusService)),
     );

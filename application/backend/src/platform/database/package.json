@@ -12,8 +12,8 @@
     "!dist/test-utils/**",
     "!dist/exports/testing.*",
     "src/i18n/**",
-    "prisma/schema.prisma",
-    "prisma/migrations/**"
+    "drizzle/**",
+    "previous-migrations/**"
   ],
   "exports": {
     "./runtime": {
@@ -31,18 +31,11 @@
       "types": "./dist/exports/readiness.d.ts",
       "default": "./dist/exports/readiness.js"
     },
-    "./client": {
-      "pleey-source": "./src/generated/client.ts",
-      "types": "./dist/generated/client.d.ts",
-      "default": "./dist/generated/client.js"
-    },
     "./migrations": {
-      "pleey-source": "./src/bundled-migrations.ts",
-      "types": "./dist/bundled-migrations.d.ts",
-      "default": "./dist/bundled-migrations.js"
+      "pleey-source": "./src/exports/migrations.ts",
+      "types": "./dist/exports/migrations.d.ts",
+      "default": "./dist/exports/migrations.js"
     },
-    "./prisma/schema.prisma": "./prisma/schema.prisma",
-    "./prisma/migrations/migration_lock.toml": "./prisma/migrations/migration_lock.toml",
     "./package.json": "./package.json",
     "./testing": {
       "pleey-source": "./src/exports/testing.ts"
@@ -51,10 +44,20 @@
       "pleey-source": "./src/exports/configuration.ts",
       "types": "./dist/exports/configuration.d.ts",
       "default": "./dist/exports/configuration.js"
+    },
+    "./schema": {
+      "pleey-source": "./src/schema.ts",
+      "types": "./dist/schema.d.ts",
+      "default": "./dist/schema.js"
+    },
+    "./limits": {
+      "pleey-source": "./src/exports/limits.ts",
+      "types": "./dist/exports/limits.d.ts",
+      "default": "./dist/exports/limits.js"
     }
   },
   "scripts": {
-    "build": "pnpm db:generate && tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=junit.xml --coverage.enabled --coverage.reporter=lcov --coverage.reporter=text",
@@ -63,26 +66,30 @@
     "lint:ci": "pnpm lint:guards && pnpm typecheck && biome ci --config-path biome.json --error-on-warnings .",
     "lint:fix": "biome check --config-path biome.json --write --error-on-warnings .",
     "format": "biome format --config-path biome.json --write .",
-    "db:generate": "prisma generate"
+    "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
     "@nestjs/common": "^12.5.1",
+    "@nestjs/drizzle": "^0.0.2",
     "@pleey/backend-configuration": "workspace:*",
     "@pleey/domain": "workspace:*",
-    "@prisma/adapter-pg": "^7.10.1",
-    "@prisma/client": "^7.10.1",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "uuid": "^14.0.3",
+    "rate-limiter-flexible": "11.6.2"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
     "@nestjs/core": "^12.5.1",
     "@nestjs/testing": "^12.5.1",
-    "@pleey/backend-primitives": "workspace:*",
     "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1",
     "@vitest/coverage-v8": "^5.1.1",
-    "prisma": "^7.10.1",
+    "drizzle-kit": "^0.31.11",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "@electric-sql/pglite": "^0.6.1"
   }
 }

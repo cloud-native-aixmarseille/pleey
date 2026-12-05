@@ -1,5 +1,6 @@
 import { GameType } from '@pleey/domain/game';
-import { DEFAULT_PARTY_SETTINGS, PartyStatus } from '@pleey/domain/party';
+import { DEFAULT_PARTY_SETTINGS, PartyRoundState, PartyStatus } from '@pleey/domain/party';
+
 import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { PartyObservation } from '../../../../../../../domains/game/party/shared/entities/party-observation';
@@ -64,6 +65,12 @@ function createPredictionParty(context: PartyObservation['context']): PartyObser
       username: 'Host',
     },
     isObserverHost: false,
+    roundExecutionId: null,
+    roundState: PartyRoundState.OPEN,
+    canControl: true,
+    scoringExcluded: false,
+    passwordResetRequired: false,
+    mediaUnavailable: false,
     permissions: new PartyFixtureFactory().createHostPermissions(),
     partyId: partyIdentifier.parse(1),
     pin: partyPinIdentifier.parse('AB12CD'),

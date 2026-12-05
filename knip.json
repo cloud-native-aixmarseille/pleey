@@ -7,69 +7,146 @@
         "scripts/test-utils/provision-production-fixture.mjs",
         "scripts/test-utils/provision-kubernetes-fixture.mjs",
         "scripts/test-utils/check-kubernetes-lifecycle.mjs",
-        "scripts/test-utils/check-kubernetes-upgrade.mjs"
+        "scripts/test-utils/check-kubernetes-upgrade.mjs",
+        "scripts/test-utils/prepare-realtime-crash.mjs"
       ],
-      "project": ["scripts/**/*.{mjs,ts}"],
-      "ignoreBinaries": ["openssl", "kubectl"]
+      "project": [
+        "scripts/**/*.{mjs,ts}"
+      ],
+      "ignoreBinaries": [
+        "openssl",
+        "kubectl"
+      ]
     },
     "application/frontend": {
-      "entry": ["src/**/*.{spec,test}.{ts,tsx}", "scripts/**/*.{js,mjs,ts}"],
-      "project": ["src/**/*.{ts,tsx}", "scripts/**/*.{js,mjs,ts}"],
-      "ignoreDependencies": ["markdown-it", "github-slugger"]
+      "entry": [
+        "src/**/*.{spec,test}.{ts,tsx}",
+        "scripts/**/*.{js,mjs,ts}"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "scripts/**/*.{js,mjs,ts}"
+      ],
+      "ignoreDependencies": [
+        "markdown-it",
+        "github-slugger"
+      ]
     },
     "application/domain": {
-      "project": ["src/**/*.ts"]
+      "project": [
+        "src/**/*.ts"
+      ]
     },
     "e2e": {
-      "entry": ["tests/**/*.spec.ts", "contracts/**/*.spec.ts"],
-      "project": ["**/*.ts"]
+      "entry": [
+        "tests/**/*.spec.ts",
+        "contracts/**/*.spec.ts"
+      ],
+      "project": [
+        "**/*.ts"
+      ]
     },
     ".github/actions/determine-pr-checks": {
-      "entry": ["ci-pr-routing.mjs"],
-      "project": ["*.{mjs,js}"]
+      "entry": [
+        "ci-pr-routing.mjs"
+      ],
+      "project": [
+        "*.{mjs,js}"
+      ]
     },
     "application/backend/src/modules/*": {
-      "entry": ["src/exports/**/*.ts", "src/**/*.spec.ts"],
-      "project": ["src/**/*.ts"]
+      "entry": [
+        "src/exports/**/*.ts",
+        "src/**/*.spec.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
     },
     "application/backend/src/platform/*": {
-      "entry": ["src/exports/**/*.ts", "src/**/*.spec.ts"],
-      "project": ["src/**/*.ts"]
+      "entry": [
+        "src/exports/**/*.ts",
+        "src/**/*.spec.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
     },
     "application/backend/src/runtimes/*": {
-      "entry": ["src/exports/**/*.ts", "src/**/*.spec.ts"],
-      "project": ["src/**/*.ts"]
+      "entry": [
+        "src/**/*.spec.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
     },
     "application/backend/src/platform/database": {
-      "entry": ["src/exports/**/*.ts", "src/**/*.spec.ts"],
-      "project": ["src/**/*.ts"],
-      "ignoreDependencies": ["@prisma/client"]
+      "entry": [
+        "src/exports/**/*.ts",
+        "src/**/*.spec.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
     },
     "application/backend/src/modules/media": {
-      "entry": ["src/exports/**/*.ts", "src/**/*.spec.ts"],
-      "project": ["src/**/*.{ts,cjs}"],
-      "ignoreBinaries": ["prlimit"]
+      "entry": [
+        "src/exports/**/*.ts",
+        "src/**/*.spec.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,cjs}"
+      ],
+      "ignoreBinaries": [
+        "prlimit"
+      ]
     },
     "docker/images/backend-*": {
-      "entry": ["src/main.ts"],
-      "project": ["src/**/*.ts"]
+      "entry": [
+        "src/main.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
     },
     "application/backend/src/platform/bootstrap": {
-      "entry": ["src/**/*.spec.ts"],
-      "project": ["src/**/*.ts"]
+      "entry": [
+        "src/**/*.spec.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
     },
     "application/backend/src/platform/configuration": {
-      "entry": ["src/exports/**/*.ts", "src/**/*.spec.ts"],
-      "project": ["src/**/*.ts"]
+      "entry": [
+        "src/exports/**/*.ts",
+        "src/**/*.spec.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
     },
     "application/backend/src/runtimes/migrate": {
-      "entry": ["src/configuration/prisma.config.ts", "prisma/seed.ts"],
-      "project": ["src/**/*.ts", "prisma/**/*.ts"]
+      "entry": [
+        "development/seed.ts"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "development/**/*.ts"
+      ]
     },
     "application/backend/src/runtimes/http": {
-      "entry": ["src/exports/**/*.ts", "src/**/*.spec.ts"],
-      "project": ["src/**/*.ts"],
-      "ignoreDependencies": ["graphql-ws"]
+      "entry": [
+        "src/exports/**/*.ts",
+        "src/**/*.spec.ts",
+        "src/generate-schema.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ],
+      "ignoreDependencies": [
+        "graphql-ws"
+      ]
     }
   }
 }

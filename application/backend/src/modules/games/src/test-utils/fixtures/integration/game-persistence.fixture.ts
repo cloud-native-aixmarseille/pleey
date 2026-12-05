@@ -1,0 +1,122 @@
+import type { Database } from '@pleey/backend-database/runtime';
+import { mediaAssets, organizations, projects, users } from '@pleey/backend-database/schema';
+import { NativeDatabaseFixture } from '@pleey/backend-database/testing';
+import { DrizzleMediaAssetLifecycle } from '@pleey/backend-media/persistence';
+import { PaginationQueryNormalizer } from '@pleey/backend-primitives/pagination';
+import { ProjectIdentifier } from '@pleey/backend-workspaces/api';
+import { SelectableOption } from '@pleey/domain/game';
+import type { UserId } from '@pleey/domain/identity';
+import type { ProjectId } from '@pleey/domain/project';
+import { GameIdentifier } from '../../../application/shared/services/identifiers/game-identifier.js';
+import { PredictionPromptIdentifier } from '../../../application/types/prediction/services/prediction-prompt-identifier.js';
+import { PredictionSelectableOptionIdentifier } from '../../../application/types/prediction/services/prediction-selectable-option-identifier.js';
+import { QuizQuestionIdentifier } from '../../../application/types/quiz/services/quiz-question-identifier.js';
+import { QuizSelectableOptionIdentifier } from '../../../application/types/quiz/services/quiz-selectable-option-identifier.js';
+import { GameTypeIdentifier } from '../../../application/types/shared/services/game-type-identifier.js';
+import type { PredictionPromptMutationData } from '../../../domain/types/prediction/ports/prediction-prompt.repository.js';
+import { QuizQuestionType } from '../../../domain/types/quiz/entities/quiz-question.js';
+import type { QuizQuestionMutationData } from '../../../domain/types/quiz/ports/quiz-question.repository.js';
+import { DrizzleGameCatalogAdapter } from '../../../infrastructure/management/drizzle-game-catalog.adapter.js';
+import { DrizzlePredictionManagementRepository } from '../../../infrastructure/types/prediction/drizzle-prediction-management.repository.js';
+import { DrizzlePredictionPromptRepository } from '../../../infrastructure/types/prediction/drizzle-prediction-prompt.repository.js';
+import { DrizzleQuizManagementRepository } from '../../../infrastructure/types/quiz/drizzle-quiz-management.repository.js';
+import { DrizzleQuizQuestionRepository } from '../../../infrastructure/types/quiz/drizzle-quiz-question.repository.js';
+import { SelectableOptionMapper } from '../../../infrastructure/types/shared/selectable-option-mapper.js';
+
+export class GamePersistenceFixture {
+  readonly quizzes: DrizzleQuizManagementRepository;
+  readonly questions: DrizzleQuizQuestionRepository;
+  readonly predictions: DrizzlePredictionManagementRepository;
+  readonly prompts: DrizzlePredictionPromptRepository;
+  readonly catalog: DrizzleGameCatalogAdapter;
+
+  private constructor(
+    private readonly native: NativeDatabaseFixture,
+    readonly database: Database,
+    readonly projectId: ProjectId,
+    readonly hostId: UserId,
+  ) {
+    const gameIds = new GameIdentifier();
+    const typeIds = new GameTypeIdentifier();
+    const projectIds = new ProjectIdentifier();
+    const pagination = new PaginationQueryNormalizer();
+    const options = new SelectableOptionMapper();
+    this.quizzes = new DrizzleQuizManagementRepository(database, gameIds, typeIds, projectIds);
+    this.predictions = new DrizzlePredictionManagementRepository(database, gameIds, typeIds, projectIds);
+    this.questions = new DrizzleQuizQuestionRepository(
+      database,
+      typeIds,
+      new QuizQuestionIdentifier(),
+      new QuizSelectableOptionIdentifier(),
+      options,
+      pagination,
+      new DrizzleMediaAssetLifecycle(),
+    );
+    this.prompts = new DrizzlePredictionPromptRepository(
+      database,
+      typeIds,
+      new PredictionPromptIdentifier(),
+      new PredictionSelectableOptionIdentifier(),
+      options,
+      pagination,
+    );
+    this.catalog = new DrizzleGameCatalogAdapter(database, gameIds, typeIds, pagination);
+  }
+
+  static async open(serverUrl?: string): Promise<GamePersistenceFixture> {
+    const native = new NativeDatabaseFixture();
+    const database = await native.open(serverUrl);
+    try {
+      const [organization] = await database.insert(organizations).values({ name: 'Authoring' }).returning();
+      const [project] = await database
+        .insert(projects)
+        .values({ organizationId: organization.id, name: 'Project' })
+        .returning();
+      const [host] = await database.insert(users).values({ username: 'Host', email: 'host@example.test' }).returning();
+      return new GamePersistenceFixture(native, database, new ProjectIdentifier().parse(project.id), host.id as UserId);
+    } catch (error) {
+      await native.close();
+      throw error;
+    }
+  }
+
+  question(overrides: Partial<QuizQuestionMutationData> = {}): QuizQuestionMutationData {
+    return {
+      questionText: 'Question',
+      type: QuizQuestionType.Multiple,
+      timeLimit: 20,
+      points: 100,
+      answers: [new SelectableOption(null, 'Answer', 0, true)],
+      ...overrides,
+    };
+  }
+
+  prompt(overrides: Partial<PredictionPromptMutationData> = {}): PredictionPromptMutationData {
+    return {
+      promptText: 'Prompt',
+      timeLimit: 20,
+      points: 100,
+      options: [new SelectableOption(null, 'Option', 0, true)],
+      ...overrides,
+    };
+  }
+
+  async asset(name: string, expiresAt = new Date(Date.now() + 60_000)) {
+    const [asset] = await this.database
+      .insert(mediaAssets)
+      .values({
+        objectKey: name,
+        uri: `s3://assets/${name}`,
+        mimeType: 'image/png',
+        byteSize: 1,
+        status: 'pending',
+        deleteAfter: expiresAt,
+      })
+      .returning();
+    return asset;
+  }
+
+  close(): Promise<void> {
+    return this.native.close();
+  }
+}

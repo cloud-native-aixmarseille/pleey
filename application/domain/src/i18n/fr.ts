@@ -3,7 +3,7 @@ export const fr = {
     errors: {
       quizNotFound: "Quiz introuvable",
       questionNotFound: "Question introuvable",
-      quizHasActiveParty: "Impossible de supprimer ce quiz tant qu'une partie est en cours",
+      quizHasParties: "Impossible de supprimer ce quiz car des parties lui sont rattachées",
       invalidCorrectAnswer: "La bonne réponse sélectionnée est invalide",
       correctAnswerOptionEmpty: "L'option choisie comme bonne réponse ne peut pas être vide",
       invalidQuestionMedia: "Ce fichier média de question est invalide",
@@ -16,7 +16,7 @@ export const fr = {
     errors: {
       predictionNotFound: "Pronostic introuvable",
       promptNotFound: "Question de pronostic introuvable",
-      predictionHasActiveParty: "Impossible de supprimer ce pronostic tant qu'une partie est en cours",
+      predictionHasParties: "Impossible de supprimer ce pronostic car des parties lui sont rattachées",
       invalidCorrectOption: "L'issue résolue sélectionnée est invalide",
       optionTextEmpty: "Le texte de l'option ne peut pas être vide",
       importInvalidFile: "Ce fichier d'import de pronostic n'a pas pu être analysé",

@@ -1,1 +1,1 @@
-export { readDatabaseConnectionString } from '../configuration/database-configuration.js';
+export { readDatabaseConfiguration } from '../configuration/database-configuration.js';

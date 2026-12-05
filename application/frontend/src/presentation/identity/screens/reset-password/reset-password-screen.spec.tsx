@@ -19,7 +19,7 @@ vi.mock('../../../shared/routing/router', async (importOriginal) => {
 describe('ResetPasswordScreen', () => {
   it('submits the fragment token and matching passwords, removes the token from the URL, and offers sign-in', async () => {
     // Arrange
-    const token = 'a'.repeat(64);
+    const token = 'native_opaque-reset.proof';
     window.history.replaceState(null, '', `/identity/reset-password#token=${token}`);
     const auth = new AuthContextMockFactory().createValue();
     renderWithFormProvider(
@@ -92,7 +92,7 @@ describe('ResetPasswordScreen', () => {
 
   it('revalidates confirmation when the password is corrected', async () => {
     // Arrange
-    const token = 'a'.repeat(64);
+    const token = 'native_opaque-reset.proof';
     window.history.replaceState(null, '', `/identity/reset-password#token=${token}`);
     const auth = new AuthContextMockFactory().createValue();
     renderWithFormProvider(

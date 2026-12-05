@@ -9,6 +9,10 @@ export const sharedEn = {
   },
   shared: {
     bootstrap: {
+      updateRequired: 'This version of Pleey needs an update. Reload when it is safe to continue.',
+      waitBeforeReload: 'Finish or reconnect to your party and confirm any pending answer before reloading.',
+      reload: 'Reload Pleey',
+      pageUnavailable: 'This page could not load. Check your connection and try again. Your party connection is kept.',
       loading: 'Connecting to Pleey...',
       unavailable: 'Pleey could not load. Check your connection and try again.',
       retry: 'Try again',

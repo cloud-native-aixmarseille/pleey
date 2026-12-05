@@ -9,6 +9,12 @@ export const sharedFr = {
   },
   shared: {
     bootstrap: {
+      updateRequired:
+        'Cette version de Pleey doit être mise à jour. Rechargez la page quand vous pouvez continuer sans risque.',
+      waitBeforeReload: 'Terminez ou rejoignez votre partie et vérifiez toute réponse en attente avant de recharger.',
+      reload: 'Recharger Pleey',
+      pageUnavailable:
+        'Impossible de charger cette page. Vérifiez votre connexion et réessayez. La connexion à votre partie est conservée.',
       loading: 'Connexion à Pleey...',
       unavailable: 'Impossible de charger Pleey. Vérifiez votre connexion et réessayez.',
       retry: 'Réessayer',

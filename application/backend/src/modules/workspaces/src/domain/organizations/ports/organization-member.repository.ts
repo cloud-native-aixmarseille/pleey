@@ -28,7 +28,6 @@ export interface OrganizationMemberRepository {
     pageSize: number,
     search?: string,
   ): Promise<PaginatedResult<OrganizationMember>>;
-  findLatestByUser(userId: UserId): Promise<OrganizationMember | null>;
   findPageByUser(
     userId: UserId,
     page: number,

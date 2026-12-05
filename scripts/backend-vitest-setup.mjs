@@ -8,20 +8,5 @@ for (const [name, value] of Object.entries(createAppEnvironmentFixture())) {
   }
 }
 
-function deriveTestDatabaseUrlFromDev(devUrl) {
-  const url = new URL(devUrl);
-  const dbName = url.pathname.replace(/^\//, "");
-  const testDbName = dbName.endsWith("_test") ? dbName : `${dbName}_test`;
-  url.pathname = `/${testDbName}`;
-  return url.toString();
-}
-
-// PrismaService reads DATABASE_URL; tests should redirect to a test DB when available.
-const devUrl = process.env.DATABASE_URL;
-const explicitTestUrl = process.env.DATABASE_URL_TEST;
-
-if (explicitTestUrl && explicitTestUrl.trim().length > 0) {
-  process.env.DATABASE_URL = explicitTestUrl;
-} else if (devUrl && devUrl.trim().length > 0) {
-  process.env.DATABASE_URL = deriveTestDatabaseUrlFromDev(devUrl);
-}
+// Native fixtures create isolated databases using only PLEEY_TEST_DATABASE_URL.
+// Never derive a database target from a developer's runtime credentials.

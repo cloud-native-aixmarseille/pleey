@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { CapabilityErrorCode } from '@pleey/domain/capabilities';
+import { RequestErrorCode } from '@pleey/domain/errors';
 import { I18nService } from 'nestjs-i18n';
 import type { ErrorCodeTranslationPort } from './error-code-translation.port.js';
 import { ERROR_CODE_TRANSLATORS } from './error-code-translators.token.js';
@@ -12,6 +14,10 @@ export class ErrorTranslationService {
   ) {}
 
   async translateErrorCode(code: string): Promise<string> {
+    if (code === RequestErrorCode.RATE_LIMITED) return this.i18n.translate('shared.errors.rateLimited');
+    if (code === RequestErrorCode.LIMIT_UNAVAILABLE)
+      return this.i18n.translate('shared.errors.requestLimitUnavailable');
+    if (code === CapabilityErrorCode.DISABLED) return this.i18n.translate('shared.errors.capabilityDisabled');
     for (const translator of this.translators) {
       if (translator.canTranslate(code)) {
         return translator.translate(code);

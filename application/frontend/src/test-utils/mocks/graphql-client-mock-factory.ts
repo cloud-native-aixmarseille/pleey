@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
-import { AuthPayloadInspector } from '../../domains/identity/services/auth-payload-inspector';
 import { GraphqlClient } from '../../infrastructure/graphql/client/graphql-client';
+import { NativeAuthenticationClient } from '../../infrastructure/identity/native-authentication-client';
 
 type GraphqlRequestMock = (
   operation: string,
@@ -23,7 +23,7 @@ interface GraphqlClientMock {
 
 class GraphqlClientDouble extends GraphqlClient {
   constructor(private readonly requestMockImpl: GraphqlRequestMock) {
-    super(new AuthPayloadInspector());
+    super(new NativeAuthenticationClient());
   }
 
   override request<TData, TVariables extends Record<string, unknown> = Record<string, unknown>>(

@@ -1,0 +1,6 @@
+{{- if and .Values.roles.bundle.enabled (or .Values.roles.http.enabled .Values.roles.realtime.enabled .Values.roles.worker.enabled) -}}
+{{- fail "backend.roles.bundle cannot run alongside separate HTTP, realtime or worker roles; select one process arrangement" -}}
+{{- end -}}
+{{- if ne (hasKey .Values.config.secrets "SMTP_USER") (hasKey .Values.config.secrets "SMTP_PASSWORD") -}}
+{{- fail "backend.config.secrets.SMTP_USER and SMTP_PASSWORD must be supplied together" -}}
+{{- end -}}

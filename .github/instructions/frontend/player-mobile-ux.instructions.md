@@ -1,7 +1,7 @@
 ---
 name: "Pleey Player Mobile UX Rules"
 description: "Use when working on Pleey player-facing presentation surfaces (party player screens, game-type player surfaces) under application/frontend."
-applyTo: "application/frontend/src/presentation/{**/player/**,**/*player*}.{ts,tsx}"
+applyTo: "application/frontend/src/presentation/{**/player/**,**/_player_}.{ts,tsx}"
 ---
 
 # Pleey player mobile UX rules

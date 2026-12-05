@@ -1,6 +1,7 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { Suspense, useEffect, useEffectEvent, useState } from 'react';
 import type { ApplicationShellConfig } from '../../../application/shared/ports/application-shell-config.port';
 import { useAuth } from '../../identity/contexts/auth-context';
+import { usePresentationTranslation } from '../i18n/use-presentation-translation';
 import { Outlet } from '../routing/router';
 import { AppShellHeader } from './app-shell-header';
 import { mainContentStyle, shellContentStyle, shellMainStyle } from './app-shell-layout.styles';
@@ -18,6 +19,7 @@ const EMPTY_SHELL_CONFIG: ApplicationShellConfig = {
 
 export function AppShellLayout({ loadShellConfig }: AppShellLayoutProps) {
   const { user } = useAuth();
+  const { t } = usePresentationTranslation();
   const isAuthenticated = user !== null;
   const [shellConfig, setShellConfig] = useState<ApplicationShellConfig>(EMPTY_SHELL_CONFIG);
   const [navOpened, setNavOpened] = useState(false);
@@ -83,7 +85,9 @@ export function AppShellLayout({ loadShellConfig }: AppShellLayoutProps) {
 
       <main style={shellContentStyle}>
         <div style={mainContentStyle}>
-          <Outlet />
+          <Suspense fallback={<div role="status">{t('shared.bootstrap.loading')}</div>}>
+            <Outlet />
+          </Suspense>
         </div>
       </main>
     </div>

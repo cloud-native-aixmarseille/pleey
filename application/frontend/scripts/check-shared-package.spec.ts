@@ -23,12 +23,9 @@ if (!scriptPath) {
   throw new Error("Unable to locate the shared domain package checker script for tests.");
 }
 
-const {
-  checkPackageApiSurface,
-  checkPartyRealtimeFixtures,
-  checkSharedSourceImports,
-  checkSupersededApplicationContracts,
-} = await import(pathToFileURL(scriptPath).href);
+const { checkPackageApiSurface, checkSharedSourceImports, checkSupersededApplicationContracts } = await import(
+  pathToFileURL(scriptPath).href
+);
 
 describe("shared domain package checker", () => {
   it("exposes one bounded theme asset policy", () => {
@@ -159,42 +156,6 @@ describe("shared domain package checker", () => {
     // Act + Assert
     try {
       expect(() => checkSharedSourceImports(packageRoot)).toThrow("Forbidden imports detected");
-    } finally {
-      fs.rmSync(tempDirectory, { recursive: true, force: true });
-    }
-  });
-
-  it("rejects fixture drift for realtime contract coverage", () => {
-    // Arrange
-    const tempDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "pleey-shared-fixtures-"));
-    const fixturePath = path.join(tempDirectory, "party-realtime-events.json");
-    const fixture = {
-      validClientToServerEvents: ["join-party"],
-      invalidClientToServerEvents: [],
-      validServerToClientEvents: ["party-snapshot"],
-      invalidServerToClientEvents: [],
-    };
-    fs.writeFileSync(fixturePath, JSON.stringify(fixture));
-    const backendEventsPath = path.resolve(
-      import.meta.dirname,
-      "../../backend/src/runtimes/http/src/presentation/game/party/realtime/party-socket-events.ts",
-    );
-    const frontendEventsPath = path.resolve(
-      import.meta.dirname,
-      "../src/infrastructure/game/party/shared/socket-io-party-realtime.types.ts",
-    );
-    const sharedPartyEventsPath = path.resolve(import.meta.dirname, "../../domain/src/party/index.ts");
-
-    // Act + Assert
-    try {
-      expect(() =>
-        checkPartyRealtimeFixtures({
-          backendEventsPath,
-          frontendEventsPath,
-          fixturePath,
-          sharedPartyEventsPath,
-        }),
-      ).toThrow("Client-to-server fixture events must match backend inbound events");
     } finally {
       fs.rmSync(tempDirectory, { recursive: true, force: true });
     }

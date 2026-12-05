@@ -14,7 +14,7 @@ setup: test-install build ## Prepare local development (requires DHI builder log
 	$(MAKE) seed
 
 build: ## Build the development runtime and migration images
-	$(COMPOSE) build backend-http backend-migrate frontend-web
+	$(COMPOSE) build backend-http backend-realtime backend-worker backend-migrate frontend-web
 
 up: ## Start the local development services
 	$(COMPOSE) up -d --wait --wait-timeout 240
@@ -35,7 +35,7 @@ ps: ## Show local services
 	$(COMPOSE) ps
 
 health: ## Check current backend readiness
-	$(COMPOSE) exec -T backend-http node -e "fetch('http://127.0.0.1:3001/ready').then(r=>process.exit(r.ok?0:1))"
+	$(COMPOSE) exec -T backend-http node -e "fetch('http://127.0.0.1:3000/ready').then(r=>process.exit(r.ok?0:1))"
 
 shell: ## Open the development tooling container (production images have no shell)
 	$(COMPOSE) exec backend-http sh
@@ -44,7 +44,7 @@ migrate: ## Apply the current native migration history to the development databa
 	$(COMPOSE) run --rm backend-migrate
 
 seed: ## Load public development fixtures into the development database
-	$(COMPOSE) exec -T backend-http pnpm --filter @pleey/backend-migrate seed
+	$(COMPOSE) exec -T -e PLEEY_ALLOW_DEVELOPMENT_SEED=true backend-http pnpm --filter @pleey/backend-migrate seed
 
 db-shell: ## Open the development database shell
 	$(COMPOSE) exec postgres psql -U pleeyapp -d pleeydb

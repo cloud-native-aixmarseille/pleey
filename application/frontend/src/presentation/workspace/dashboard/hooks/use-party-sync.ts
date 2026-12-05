@@ -9,38 +9,13 @@ interface UsePartySyncOptions {
 }
 
 export function usePartySync({ currentParty, upsertParty }: UsePartySyncOptions) {
-  const { getPartyByPartyId, observePartyById } = useParty();
+  const { party: observation } = useParty();
   const upsertPartyEffect = useEffectEvent(upsertParty);
-
   useEffect(() => {
-    if (!currentParty) {
-      return;
-    }
-
-    const release = observePartyById(currentParty.partyId);
-
-    return () => {
-      release();
-    };
-  }, [currentParty, observePartyById]);
-
-  useEffect(() => {
-    if (!currentParty) {
-      return;
-    }
-
-    const observation = getPartyByPartyId(currentParty.partyId);
-
-    if (!observation) {
-      return;
-    }
-
+    if (!currentParty || observation?.partyId !== currentParty.partyId) return;
     const projectedParty = projectPartySummary(observation, currentParty);
-
-    if (!isSameParty(projectedParty, currentParty)) {
-      upsertPartyEffect(projectedParty);
-    }
-  }, [currentParty, getPartyByPartyId]);
+    if (!isSameParty(projectedParty, currentParty)) upsertPartyEffect(projectedParty);
+  }, [currentParty, observation]);
 }
 
 function projectPartySummary(observation: PartyObservation, currentParty: Party): Party {

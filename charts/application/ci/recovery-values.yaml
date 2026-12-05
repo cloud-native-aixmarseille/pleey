@@ -3,4 +3,3 @@ backend:
   config:
     environment:
       FRONTEND_URL: https://pleey.example.com
-      CORS_ORIGIN: https://pleey.example.com

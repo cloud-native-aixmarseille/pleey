@@ -472,7 +472,7 @@ workflow updates remain tracked as P8 and do not change the accepted decision.
 [backend-normalizer]: https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/application/backend/src/domain/theme/services/theme-document-normalizer.ts
 [frontend-normalizer]: ../../../../application/frontend/src/domains/theme/services/theme-document-normalizer.ts
 [backend-events]: https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/application/backend/src/presentation/game/party/realtime/party-socket-events.ts
-[frontend-events]: ../../../../application/frontend/src/infrastructure/game/party/shared/socket-io-party-realtime.types.ts
+[frontend-events]: https://github.com/cloud-native-aixmarseille/pleey/blob/9a65767327920b18d1c530fb2de946ba67c2312c/application/frontend/src/infrastructure/game/party/shared/socket-io-party-realtime.types.ts
 [template-test]: https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/scripts/quiz-import-templates.spec.ts
 [option-policy]: https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/application/backend/src/domain/game/types/shared/services/selectable-option-policy.ts
 [media-policy]: https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/application/backend/src/domain/game/types/quiz/services/quiz-question-media-policy.ts
@@ -485,5 +485,5 @@ workflow updates remain tracked as P8 and do not change the accepted decision.
 [frontend-error]: ../../../../application/frontend/src/domains/shared/errors/domain-error.ts
 [translation-sharing]: ./0025-share-business-error-translations.md
 [backend-context]: https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/application/backend/src/domain/game/party/shared/entities/party-runtime-context.ts
-[frontend-context]: ../../../../application/frontend/src/domains/game/party/shared/entities/party-runtime-context.ts
+[frontend-context]: https://github.com/cloud-native-aixmarseille/pleey/blob/9a65767327920b18d1c530fb2de946ba67c2312c/application/frontend/src/domains/game/party/shared/entities/party-runtime-context.ts
 [projector]: https://github.com/cloud-native-aixmarseille/pleey/blob/e2b635a23e219b30104c37c28d2db4347e7111e3/application/backend/src/domain/game/party/shared/services/party-runtime-context-projection.service.ts

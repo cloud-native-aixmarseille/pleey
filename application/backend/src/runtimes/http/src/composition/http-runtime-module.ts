@@ -1,14 +1,27 @@
 import * as path from 'node:path';
 import { ApolloDriver, type ApolloDriverConfig } from '@nestjs/apollo';
 import { type DynamicModule, Inject, MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { GraphQLModule } from '@nestjs/graphql';
-import { JwtSessionAuthenticator } from '@pleey/backend-identity/infrastructure';
+import { type Database, getDrizzleToken } from '@pleey/backend-database/runtime';
+import {
+  DefaultWorkspaceProvisioningProvider,
+  type ParticipationIdentityTransfer,
+  ParticipationIdentityTransferProvider,
+} from '@pleey/backend-identity/application';
+import { AuthenticationModule } from '@pleey/backend-identity/infrastructure';
+import { PgBoss } from '@pleey/backend-jobs/runtime';
+import { PgBossPartyIdentityDelivery } from '@pleey/backend-parties/infrastructure';
 import { THEME_ASSET_MAX_FILE_SIZE_BYTES } from '@pleey/backend-themes/domain';
+import { DefaultWorkspaceService } from '@pleey/backend-workspaces/application';
+import { DrizzleDefaultWorkspacePersistence } from '@pleey/backend-workspaces/infrastructure';
+import { AuthGuard } from '@thallesp/nestjs-better-auth';
 import { GraphQLUpload, graphqlUploadExpress } from 'graphql-upload-minimal';
 import { AcceptLanguageResolver, I18nJsonLoader, I18nModule, QueryResolver } from 'nestjs-i18n';
 import { AppConfigModule } from '../configuration/app-config.module.js';
 import { type AppRuntimeConfiguration } from '../configuration/app-runtime-configuration.token.js';
 import { APP_SERVER_CONFIG, type AppServerConfig } from '../configuration/app-server-config.token.js';
+import { RateLimitedAuthenticationGuard } from '../infrastructure/limits/rate-limited-authentication-guard.js';
 import { GameErrorHttpStatusService } from '../presentation/game/shared/error-handling/game-error-http-status.service.js';
 import { GameErrorTranslationService } from '../presentation/game/shared/error-handling/game-error-translation.service.js';
 import { PredictionErrorHttpStatusService } from '../presentation/game/types/prediction/shared/error-handling/prediction-error-http-status.service.js';
@@ -36,22 +49,9 @@ import { PredictionModule } from './modules/game/types/prediction-module.js';
 import { QuizModule } from './modules/game/types/quiz-module.js';
 import { HealthModule } from './modules/health/health-module.js';
 import { IdentityModule } from './modules/identity/identity-module.js';
+import { MediaModule } from './modules/media/media-module.js';
 import { OrganizationModule } from './modules/organization/organization-module.js';
 import { ThemeModule } from './modules/theme/theme-module.js';
-
-function parseAuthorizationHeader(connectionParams?: Record<string, unknown>): string | null {
-  const authorizationValue = connectionParams?.authorization;
-
-  if (authorizationValue === undefined) return null;
-  if (typeof authorizationValue !== 'string') throw new Error('Unauthorized');
-
-  const [scheme, token, extra] = authorizationValue.split(' ');
-  if (scheme?.toLowerCase() !== 'bearer' || !token || extra !== undefined) {
-    throw new Error('Unauthorized');
-  }
-
-  return token;
-}
 
 @Module({
   imports: [
@@ -59,7 +59,7 @@ function parseAuthorizationHeader(connectionParams?: Record<string, unknown>): s
     GraphQLModule.forRootAsync<ApolloDriverConfig>({
       driver: ApolloDriver,
       imports: [IdentityModule],
-      useFactory: (serverConfig: AppServerConfig, sessions: JwtSessionAuthenticator) => {
+      useFactory: (serverConfig: AppServerConfig) => {
         return {
           autoSchemaFile: serverConfig.graphqlSchemaOutputPath ?? true,
           sortSchema: true,
@@ -68,38 +68,11 @@ function parseAuthorizationHeader(connectionParams?: Record<string, unknown>): s
           resolvers: {
             Upload: GraphQLUpload,
           },
-          subscriptions: {
-            'graphql-ws': {
-              onConnect: async (context) => {
-                const connectionParams =
-                  context.connectionParams && typeof context.connectionParams === 'object'
-                    ? (context.connectionParams as Record<string, unknown>)
-                    : undefined;
-
-                const token = parseAuthorizationHeader(connectionParams);
-
-                if (!token) {
-                  return true;
-                }
-
-                const payload = await sessions.authenticate(token);
-                const extra = context.extra;
-                if (extra && typeof extra === 'object') {
-                  (extra as Record<string, unknown>).user = payload;
-                  (extra as Record<string, unknown>).authorization = `Bearer ${token}`;
-                }
-
-                return true;
-              },
-            },
-          },
-          context: ({ req, extra }: { req?: unknown; extra?: Record<string, unknown> }) => ({
-            req: req ?? { headers: { authorization: extra?.authorization } },
-            user: extra?.user ?? null,
-          }),
+          includeStacktraceInErrorResponses: false,
+          context: ({ req, res }: { req: unknown; res: unknown }) => ({ req, res }),
         };
       },
-      inject: [APP_SERVER_CONFIG, JwtSessionAuthenticator],
+      inject: [APP_SERVER_CONFIG],
     }),
     I18nModule.forRootAsync({
       imports: [],
@@ -124,6 +97,8 @@ function parseAuthorizationHeader(connectionParams?: Record<string, unknown>): s
   ],
   controllers: [],
   providers: [
+    AuthGuard,
+    { provide: APP_GUARD, useClass: RateLimitedAuthenticationGuard },
     IdentityErrorHttpStatusService,
     IdentityErrorTranslationService,
     GameErrorHttpStatusService,
@@ -212,7 +187,28 @@ export class HttpRuntimeModule implements NestModule {
   static register(configuration: AppRuntimeConfiguration): DynamicModule {
     return {
       module: HttpRuntimeModule,
-      imports: [AppConfigModule.register(configuration)],
+      imports: [
+        AppConfigModule.register(configuration),
+        MediaModule.register(configuration),
+        AuthenticationModule.register(configuration.identity, {
+          providers: [
+            {
+              provide: DefaultWorkspaceProvisioningProvider,
+              inject: [getDrizzleToken()],
+              useFactory: (database: Database) =>
+                new DefaultWorkspaceService(new DrizzleDefaultWorkspacePersistence(database)),
+            },
+            {
+              provide: ParticipationIdentityTransferProvider,
+              inject: [PgBoss],
+              useFactory: (jobs: PgBoss): ParticipationIdentityTransfer => {
+                const delivery = new PgBossPartyIdentityDelivery(jobs);
+                return { execute: (operation, signal) => delivery.transfer(operation, signal) };
+              },
+            },
+          ],
+        }),
+      ],
     };
   }
 

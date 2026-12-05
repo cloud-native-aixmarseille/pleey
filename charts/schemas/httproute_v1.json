@@ -76,9 +76,7 @@
                 "type": "string"
               }
             },
-            "required": [
-              "name"
-            ],
+            "required": ["name"],
             "type": "object",
             "additionalProperties": false
           },
@@ -242,11 +240,7 @@
                                 "type": "string"
                               }
                             },
-                            "required": [
-                              "group",
-                              "kind",
-                              "name"
-                            ],
+                            "required": ["group", "kind", "name"],
                             "type": "object",
                             "additionalProperties": false
                           },
@@ -272,18 +266,13 @@
                                       "type": "string"
                                     }
                                   },
-                                  "required": [
-                                    "name",
-                                    "value"
-                                  ],
+                                  "required": ["name", "value"],
                                   "type": "object",
                                   "additionalProperties": false
                                 },
                                 "maxItems": 16,
                                 "type": "array",
-                                "x-kubernetes-list-map-keys": [
-                                  "name"
-                                ],
+                                "x-kubernetes-list-map-keys": ["name"],
                                 "x-kubernetes-list-type": "map"
                               },
                               "remove": {
@@ -314,18 +303,13 @@
                                       "type": "string"
                                     }
                                   },
-                                  "required": [
-                                    "name",
-                                    "value"
-                                  ],
+                                  "required": ["name", "value"],
                                   "type": "object",
                                   "additionalProperties": false
                                 },
                                 "maxItems": 16,
                                 "type": "array",
-                                "x-kubernetes-list-map-keys": [
-                                  "name"
-                                ],
+                                "x-kubernetes-list-map-keys": ["name"],
                                 "x-kubernetes-list-type": "map"
                               }
                             },
@@ -374,9 +358,7 @@
                                     "type": "integer"
                                   }
                                 },
-                                "required": [
-                                  "name"
-                                ],
+                                "required": ["name"],
                                 "type": "object",
                                 "x-kubernetes-validations": [
                                   {
@@ -401,9 +383,7 @@
                                     "type": "integer"
                                   }
                                 },
-                                "required": [
-                                  "numerator"
-                                ],
+                                "required": ["numerator"],
                                 "type": "object",
                                 "x-kubernetes-validations": [
                                   {
@@ -421,9 +401,7 @@
                                 "type": "integer"
                               }
                             },
-                            "required": [
-                              "backendRef"
-                            ],
+                            "required": ["backendRef"],
                             "type": "object",
                             "x-kubernetes-validations": [
                               {
@@ -458,16 +436,11 @@
                                   },
                                   "type": {
                                     "description": "Type defines the type of path modifier. Additional types may be\nadded in a future release of the API.\n\nNote that values may be added to this enum, implementations\nmust ensure that unknown values will not cause a crash.\n\nUnknown values here must result in the implementation setting the\nAccepted Condition for the Route to `status: False`, with a\nReason of `UnsupportedValue`.",
-                                    "enum": [
-                                      "ReplaceFullPath",
-                                      "ReplacePrefixMatch"
-                                    ],
+                                    "enum": ["ReplaceFullPath", "ReplacePrefixMatch"],
                                     "type": "string"
                                   }
                                 },
-                                "required": [
-                                  "type"
-                                ],
+                                "required": ["type"],
                                 "type": "object",
                                 "x-kubernetes-validations": [
                                   {
@@ -498,22 +471,13 @@
                               },
                               "scheme": {
                                 "description": "Scheme is the scheme to be used in the value of the `Location` header in\nthe response. When empty, the scheme of the request is used.\n\nScheme redirects can affect the port of the redirect, for more information,\nrefer to the documentation for the port field of this filter.\n\nNote that values may be added to this enum, implementations\nmust ensure that unknown values will not cause a crash.\n\nUnknown values here must result in the implementation setting the\nAccepted Condition for the Route to `status: False`, with a\nReason of `UnsupportedValue`.\n\nSupport: Extended",
-                                "enum": [
-                                  "http",
-                                  "https"
-                                ],
+                                "enum": ["http", "https"],
                                 "type": "string"
                               },
                               "statusCode": {
                                 "default": 302,
                                 "description": "StatusCode is the HTTP status code to be used in response.\n\nNote that values may be added to this enum, implementations\nmust ensure that unknown values will not cause a crash.\n\nUnknown values here must result in the implementation setting the\nAccepted Condition for the Route to `status: False`, with a\nReason of `UnsupportedValue`.\n\nSupport: statusCode 301 and 302 are Core; all others are Extended.",
-                                "enum": [
-                                  301,
-                                  302,
-                                  303,
-                                  307,
-                                  308
-                                ],
+                                "enum": [301, 302, 303, 307, 308],
                                 "type": "integer"
                               }
                             },
@@ -542,18 +506,13 @@
                                       "type": "string"
                                     }
                                   },
-                                  "required": [
-                                    "name",
-                                    "value"
-                                  ],
+                                  "required": ["name", "value"],
                                   "type": "object",
                                   "additionalProperties": false
                                 },
                                 "maxItems": 16,
                                 "type": "array",
-                                "x-kubernetes-list-map-keys": [
-                                  "name"
-                                ],
+                                "x-kubernetes-list-map-keys": ["name"],
                                 "x-kubernetes-list-type": "map"
                               },
                               "remove": {
@@ -584,18 +543,13 @@
                                       "type": "string"
                                     }
                                   },
-                                  "required": [
-                                    "name",
-                                    "value"
-                                  ],
+                                  "required": ["name", "value"],
                                   "type": "object",
                                   "additionalProperties": false
                                 },
                                 "maxItems": 16,
                                 "type": "array",
-                                "x-kubernetes-list-map-keys": [
-                                  "name"
-                                ],
+                                "x-kubernetes-list-map-keys": ["name"],
                                 "x-kubernetes-list-type": "map"
                               }
                             },
@@ -640,16 +594,11 @@
                                   },
                                   "type": {
                                     "description": "Type defines the type of path modifier. Additional types may be\nadded in a future release of the API.\n\nNote that values may be added to this enum, implementations\nmust ensure that unknown values will not cause a crash.\n\nUnknown values here must result in the implementation setting the\nAccepted Condition for the Route to `status: False`, with a\nReason of `UnsupportedValue`.",
-                                    "enum": [
-                                      "ReplaceFullPath",
-                                      "ReplacePrefixMatch"
-                                    ],
+                                    "enum": ["ReplaceFullPath", "ReplacePrefixMatch"],
                                     "type": "string"
                                   }
                                 },
-                                "required": [
-                                  "type"
-                                ],
+                                "required": ["type"],
                                 "type": "object",
                                 "x-kubernetes-validations": [
                                   {
@@ -676,9 +625,7 @@
                             "additionalProperties": false
                           }
                         },
-                        "required": [
-                          "type"
-                        ],
+                        "required": ["type"],
                         "type": "object",
                         "x-kubernetes-validations": [
                           {
@@ -814,9 +761,7 @@
                       "type": "integer"
                     }
                   },
-                  "required": [
-                    "name"
-                  ],
+                  "required": ["name"],
                   "type": "object",
                   "x-kubernetes-validations": [
                     {
@@ -954,11 +899,7 @@
                           "type": "string"
                         }
                       },
-                      "required": [
-                        "group",
-                        "kind",
-                        "name"
-                      ],
+                      "required": ["group", "kind", "name"],
                       "type": "object",
                       "additionalProperties": false
                     },
@@ -984,18 +925,13 @@
                                 "type": "string"
                               }
                             },
-                            "required": [
-                              "name",
-                              "value"
-                            ],
+                            "required": ["name", "value"],
                             "type": "object",
                             "additionalProperties": false
                           },
                           "maxItems": 16,
                           "type": "array",
-                          "x-kubernetes-list-map-keys": [
-                            "name"
-                          ],
+                          "x-kubernetes-list-map-keys": ["name"],
                           "x-kubernetes-list-type": "map"
                         },
                         "remove": {
@@ -1026,18 +962,13 @@
                                 "type": "string"
                               }
                             },
-                            "required": [
-                              "name",
-                              "value"
-                            ],
+                            "required": ["name", "value"],
                             "type": "object",
                             "additionalProperties": false
                           },
                           "maxItems": 16,
                           "type": "array",
-                          "x-kubernetes-list-map-keys": [
-                            "name"
-                          ],
+                          "x-kubernetes-list-map-keys": ["name"],
                           "x-kubernetes-list-type": "map"
                         }
                       },
@@ -1086,9 +1017,7 @@
                               "type": "integer"
                             }
                           },
-                          "required": [
-                            "name"
-                          ],
+                          "required": ["name"],
                           "type": "object",
                           "x-kubernetes-validations": [
                             {
@@ -1113,9 +1042,7 @@
                               "type": "integer"
                             }
                           },
-                          "required": [
-                            "numerator"
-                          ],
+                          "required": ["numerator"],
                           "type": "object",
                           "x-kubernetes-validations": [
                             {
@@ -1133,9 +1060,7 @@
                           "type": "integer"
                         }
                       },
-                      "required": [
-                        "backendRef"
-                      ],
+                      "required": ["backendRef"],
                       "type": "object",
                       "x-kubernetes-validations": [
                         {
@@ -1170,16 +1095,11 @@
                             },
                             "type": {
                               "description": "Type defines the type of path modifier. Additional types may be\nadded in a future release of the API.\n\nNote that values may be added to this enum, implementations\nmust ensure that unknown values will not cause a crash.\n\nUnknown values here must result in the implementation setting the\nAccepted Condition for the Route to `status: False`, with a\nReason of `UnsupportedValue`.",
-                              "enum": [
-                                "ReplaceFullPath",
-                                "ReplacePrefixMatch"
-                              ],
+                              "enum": ["ReplaceFullPath", "ReplacePrefixMatch"],
                               "type": "string"
                             }
                           },
-                          "required": [
-                            "type"
-                          ],
+                          "required": ["type"],
                           "type": "object",
                           "x-kubernetes-validations": [
                             {
@@ -1210,22 +1130,13 @@
                         },
                         "scheme": {
                           "description": "Scheme is the scheme to be used in the value of the `Location` header in\nthe response. When empty, the scheme of the request is used.\n\nScheme redirects can affect the port of the redirect, for more information,\nrefer to the documentation for the port field of this filter.\n\nNote that values may be added to this enum, implementations\nmust ensure that unknown values will not cause a crash.\n\nUnknown values here must result in the implementation setting the\nAccepted Condition for the Route to `status: False`, with a\nReason of `UnsupportedValue`.\n\nSupport: Extended",
-                          "enum": [
-                            "http",
-                            "https"
-                          ],
+                          "enum": ["http", "https"],
                           "type": "string"
                         },
                         "statusCode": {
                           "default": 302,
                           "description": "StatusCode is the HTTP status code to be used in response.\n\nNote that values may be added to this enum, implementations\nmust ensure that unknown values will not cause a crash.\n\nUnknown values here must result in the implementation setting the\nAccepted Condition for the Route to `status: False`, with a\nReason of `UnsupportedValue`.\n\nSupport: statusCode 301 and 302 are Core; all others are Extended.",
-                          "enum": [
-                            301,
-                            302,
-                            303,
-                            307,
-                            308
-                          ],
+                          "enum": [301, 302, 303, 307, 308],
                           "type": "integer"
                         }
                       },
@@ -1254,18 +1165,13 @@
                                 "type": "string"
                               }
                             },
-                            "required": [
-                              "name",
-                              "value"
-                            ],
+                            "required": ["name", "value"],
                             "type": "object",
                             "additionalProperties": false
                           },
                           "maxItems": 16,
                           "type": "array",
-                          "x-kubernetes-list-map-keys": [
-                            "name"
-                          ],
+                          "x-kubernetes-list-map-keys": ["name"],
                           "x-kubernetes-list-type": "map"
                         },
                         "remove": {
@@ -1296,18 +1202,13 @@
                                 "type": "string"
                               }
                             },
-                            "required": [
-                              "name",
-                              "value"
-                            ],
+                            "required": ["name", "value"],
                             "type": "object",
                             "additionalProperties": false
                           },
                           "maxItems": 16,
                           "type": "array",
-                          "x-kubernetes-list-map-keys": [
-                            "name"
-                          ],
+                          "x-kubernetes-list-map-keys": ["name"],
                           "x-kubernetes-list-type": "map"
                         }
                       },
@@ -1352,16 +1253,11 @@
                             },
                             "type": {
                               "description": "Type defines the type of path modifier. Additional types may be\nadded in a future release of the API.\n\nNote that values may be added to this enum, implementations\nmust ensure that unknown values will not cause a crash.\n\nUnknown values here must result in the implementation setting the\nAccepted Condition for the Route to `status: False`, with a\nReason of `UnsupportedValue`.",
-                              "enum": [
-                                "ReplaceFullPath",
-                                "ReplacePrefixMatch"
-                              ],
+                              "enum": ["ReplaceFullPath", "ReplacePrefixMatch"],
                               "type": "string"
                             }
                           },
-                          "required": [
-                            "type"
-                          ],
+                          "required": ["type"],
                           "type": "object",
                           "x-kubernetes-validations": [
                             {
@@ -1388,9 +1284,7 @@
                       "additionalProperties": false
                     }
                   },
-                  "required": [
-                    "type"
-                  ],
+                  "required": ["type"],
                   "type": "object",
                   "x-kubernetes-validations": [
                     {
@@ -1510,10 +1404,7 @@
                           "type": {
                             "default": "Exact",
                             "description": "Type specifies how to match against the value of the header.\n\nSupport: Core (Exact)\n\nSupport: Implementation-specific (RegularExpression)\n\nSince RegularExpression HeaderMatchType has implementation-specific\nconformance, implementations can support POSIX, PCRE or any other dialects\nof regular expressions. Please read the implementation's documentation to\ndetermine the supported dialect.",
-                            "enum": [
-                              "Exact",
-                              "RegularExpression"
-                            ],
+                            "enum": ["Exact", "RegularExpression"],
                             "type": "string"
                           },
                           "value": {
@@ -1523,33 +1414,18 @@
                             "type": "string"
                           }
                         },
-                        "required": [
-                          "name",
-                          "value"
-                        ],
+                        "required": ["name", "value"],
                         "type": "object",
                         "additionalProperties": false
                       },
                       "maxItems": 16,
                       "type": "array",
-                      "x-kubernetes-list-map-keys": [
-                        "name"
-                      ],
+                      "x-kubernetes-list-map-keys": ["name"],
                       "x-kubernetes-list-type": "map"
                     },
                     "method": {
                       "description": "Method specifies HTTP method matcher.\nWhen specified, this route will be matched only if the request has the\nspecified method.\n\nSupport: Extended",
-                      "enum": [
-                        "GET",
-                        "HEAD",
-                        "POST",
-                        "PUT",
-                        "DELETE",
-                        "CONNECT",
-                        "OPTIONS",
-                        "TRACE",
-                        "PATCH"
-                      ],
+                      "enum": ["GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "TRACE", "PATCH"],
                       "type": "string"
                     },
                     "path": {
@@ -1562,11 +1438,7 @@
                         "type": {
                           "default": "PathPrefix",
                           "description": "Type specifies how to match against the path Value.\n\nSupport: Core (Exact, PathPrefix)\n\nSupport: Implementation-specific (RegularExpression)",
-                          "enum": [
-                            "Exact",
-                            "PathPrefix",
-                            "RegularExpression"
-                          ],
+                          "enum": ["Exact", "PathPrefix", "RegularExpression"],
                           "type": "string"
                         },
                         "value": {
@@ -1640,10 +1512,7 @@
                           "type": {
                             "default": "Exact",
                             "description": "Type specifies how to match against the value of the query parameter.\n\nSupport: Extended (Exact)\n\nSupport: Implementation-specific (RegularExpression)\n\nSince RegularExpression QueryParamMatchType has Implementation-specific\nconformance, implementations can support POSIX, PCRE or any other\ndialects of regular expressions. Please read the implementation's\ndocumentation to determine the supported dialect.",
-                            "enum": [
-                              "Exact",
-                              "RegularExpression"
-                            ],
+                            "enum": ["Exact", "RegularExpression"],
                             "type": "string"
                           },
                           "value": {
@@ -1653,18 +1522,13 @@
                             "type": "string"
                           }
                         },
-                        "required": [
-                          "name",
-                          "value"
-                        ],
+                        "required": ["name", "value"],
                         "type": "object",
                         "additionalProperties": false
                       },
                       "maxItems": 16,
                       "type": "array",
-                      "x-kubernetes-list-map-keys": [
-                        "name"
-                      ],
+                      "x-kubernetes-list-map-keys": ["name"],
                       "x-kubernetes-list-type": "map"
                     }
                   },
@@ -1817,11 +1681,7 @@
                     },
                     "status": {
                       "description": "status of the condition, one of True, False, Unknown.",
-                      "enum": [
-                        "True",
-                        "False",
-                        "Unknown"
-                      ],
+                      "enum": ["True", "False", "Unknown"],
                       "type": "string"
                     },
                     "type": {
@@ -1831,22 +1691,14 @@
                       "type": "string"
                     }
                   },
-                  "required": [
-                    "lastTransitionTime",
-                    "message",
-                    "reason",
-                    "status",
-                    "type"
-                  ],
+                  "required": ["lastTransitionTime", "message", "reason", "status", "type"],
                   "type": "object",
                   "additionalProperties": false
                 },
                 "maxItems": 8,
                 "minItems": 1,
                 "type": "array",
-                "x-kubernetes-list-map-keys": [
-                  "type"
-                ],
+                "x-kubernetes-list-map-keys": ["type"],
                 "x-kubernetes-list-type": "map"
               },
               "controllerName": {
@@ -1902,18 +1754,12 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "name"
-                ],
+                "required": ["name"],
                 "type": "object",
                 "additionalProperties": false
               }
             },
-            "required": [
-              "conditions",
-              "controllerName",
-              "parentRef"
-            ],
+            "required": ["conditions", "controllerName", "parentRef"],
             "type": "object",
             "additionalProperties": false
           },
@@ -1922,15 +1768,11 @@
           "x-kubernetes-list-type": "atomic"
         }
       },
-      "required": [
-        "parents"
-      ],
+      "required": ["parents"],
       "type": "object",
       "additionalProperties": false
     }
   },
-  "required": [
-    "spec"
-  ],
+  "required": ["spec"],
   "type": "object"
 }

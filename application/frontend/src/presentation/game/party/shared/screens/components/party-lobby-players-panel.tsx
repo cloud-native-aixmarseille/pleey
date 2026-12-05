@@ -1,4 +1,3 @@
-import { PartyPlayerKind } from '@pleey/domain/party';
 import type { ReactNode } from 'react';
 import type { PartyObservationPlayer } from '../../../../../../domains/game/party/shared/entities/party-observation-player';
 import { ProfileTile } from '../../../../../shared/ui/data/profile-tile';
@@ -60,9 +59,7 @@ function sortPlayers(players: readonly PartyObservationPlayer[]): PartyObservati
 }
 
 function toPlayerKey(player: PartyObservationPlayer): string {
-  return player.identity.kind === PartyPlayerKind.USER
-    ? `user:${player.identity.userId}`
-    : `guest:${player.identity.guestId}`;
+  return player.participantId;
 }
 
 export function PartyLobbyPlayersPanel({

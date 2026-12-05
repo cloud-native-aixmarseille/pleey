@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 FROM dhi.io/node:26.14.0-debian13@sha256:c20350296f22c621dfe9dea5fc50d149721b6261c20a1862e069caf076ab2b47 AS node-runtime
 
-FROM dhi.io/node:26.14.0-debian13-dev@sha256:bffce95ced7c2e4b617ee288cbf5324f7db4eae4fc444e5e1b90a95960db2091 AS tooling
+FROM dhi.io/node:26.14.0-debian13-dev@sha256:822eaea8d315dfbf3c19deb79c6fd129fb569fd617b04649b1f958955eb27b6d AS tooling
 
 # hadolint ignore=DL3002
 USER 0
@@ -13,6 +13,7 @@ RUN corepack enable pnpm
 # hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends init-system-helpers \
     && apt-get install -y --no-install-recommends ffmpeg util-linux dumb-init \
+    libssl3t64=3.5.10-1~deb13u1 openssl-provider-legacy=3.5.10-1~deb13u1 \
     && rm -rf /var/lib/apt/lists/*
 
 FROM tooling AS dependencies
@@ -24,12 +25,21 @@ COPY application/backend/src/modules/parties/package.json ./application/backend/
 COPY application/backend/src/modules/themes/package.json ./application/backend/src/modules/themes/
 COPY application/backend/src/modules/workspaces/package.json ./application/backend/src/modules/workspaces/
 COPY application/backend/src/platform/bootstrap/package.json ./application/backend/src/platform/bootstrap/
+COPY application/backend/src/platform/capabilities/package.json ./application/backend/src/platform/capabilities/
+COPY application/backend/src/platform/jobs/package.json ./application/backend/src/platform/jobs/
 COPY application/backend/src/platform/configuration/package.json ./application/backend/src/platform/configuration/
 COPY application/backend/src/platform/database/package.json ./application/backend/src/platform/database/
 COPY application/backend/src/platform/primitives/package.json ./application/backend/src/platform/primitives/
 COPY application/backend/src/platform/telemetry/package.json ./application/backend/src/platform/telemetry/
+COPY application/backend/src/runtimes/realtime/package.json ./application/backend/src/runtimes/realtime/
+COPY application/backend/src/runtimes/worker/package.json ./application/backend/src/runtimes/worker/
+COPY application/backend/src/runtimes/admin/package.json ./application/backend/src/runtimes/admin/
 COPY application/backend/src/runtimes/http/package.json ./application/backend/src/runtimes/http/
 COPY application/backend/src/runtimes/migrate/package.json ./application/backend/src/runtimes/migrate/
+COPY docker/images/backend-realtime/package.json ./docker/images/backend-realtime/
+COPY docker/images/backend-worker/package.json ./docker/images/backend-worker/
+COPY docker/images/backend-bundle/package.json ./docker/images/backend-bundle/
+COPY docker/images/backend-admin/package.json ./docker/images/backend-admin/
 COPY docker/images/backend-http/package.json ./docker/images/backend-http/
 COPY docker/images/backend-migrate/package.json ./docker/images/backend-migrate/
 COPY application/frontend/package.json ./application/frontend/
@@ -45,12 +55,17 @@ COPY . .
 FROM source AS build
 RUN pnpm build
 RUN --mount=type=cache,id=pleey-pnpm-store,target=/workspace/.cache/pnpm-store \
-    pnpm --filter @pleey/image-backend-http --prod deploy /deploy/backend-http \
-    && pnpm --filter @pleey/image-backend-migrate --prod deploy /deploy/backend-migrate
+    for role in http realtime worker bundle migrate admin; do \
+      pnpm --filter "@pleey/image-backend-$role" --prod deploy "/deploy/backend-$role"; \
+    done
 COPY --from=node-runtime / /runtime-base/
-RUN sh docker/images/copy-native-runtime.sh /native-runtime /runtime-base
+RUN sh docker/images/copy-runtime-packages.sh /security-runtime /runtime-base libssl3t64 openssl-provider-legacy \
+    && sh docker/images/copy-native-runtime.sh /init-runtime /runtime-base /usr/bin/dumb-init \
+    && sh docker/images/copy-native-runtime.sh /media-runtime /runtime-base /usr/bin/ffmpeg /usr/bin/ffprobe /usr/bin/prlimit
 
-FROM node-runtime AS backend-http
+# Common runtime metadata and containment; each image receives only its own pnpm deployment.
+FROM node-runtime AS backend-base
+COPY --from=build /security-runtime/ /
 ARG APP_VERSION=dev
 ARG SOURCE_REVISION
 ENV NODE_ENV=production APP_VERSION=${APP_VERSION}
@@ -58,26 +73,39 @@ LABEL org.opencontainers.image.source="https://github.com/cloud-native-aixmarsei
     org.opencontainers.image.version=${APP_VERSION} \
     org.opencontainers.image.revision=${SOURCE_REVISION}
 WORKDIR /app
-COPY --from=build /native-runtime/ /
-COPY --from=build --chown=1000:1000 /deploy/backend-http/ ./
 USER 1000:1000
-EXPOSE 3001
+
+FROM backend-base AS serving-runtime
+COPY --from=build /init-runtime/ /
+EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=5s --start-period=130s --retries=3 \
-    CMD ["node", "-e", "fetch('http://127.0.0.1:3001/ready',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    CMD ["node", "-e", "fetch('http://127.0.0.1:'+ (process.env.PORT || 3000) +'/ready',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
 CMD ["node", "dist/main.js"]
 
-FROM node-runtime AS backend-migrate
-ARG APP_VERSION=dev
-ARG SOURCE_REVISION
-ENV NODE_ENV=production APP_VERSION=${APP_VERSION} CHECKPOINT_DISABLE=1
-LABEL org.opencontainers.image.source="https://github.com/cloud-native-aixmarseille/pleey" \
-    org.opencontainers.image.version=${APP_VERSION} \
-    org.opencontainers.image.revision=${SOURCE_REVISION}
-WORKDIR /app
+FROM serving-runtime AS backend-http
+COPY --from=build /media-runtime/ /
+COPY --from=build --chown=1000:1000 /deploy/backend-http/ ./
+
+FROM serving-runtime AS backend-realtime
+COPY --from=build --chown=1000:1000 /deploy/backend-realtime/ ./
+EXPOSE 3001
+
+FROM serving-runtime AS backend-worker
+COPY --from=build --chown=1000:1000 /deploy/backend-worker/ ./
+
+FROM serving-runtime AS backend-bundle
+COPY --from=build /media-runtime/ /
+COPY --from=build --chown=1000:1000 /deploy/backend-bundle/ ./
+EXPOSE 3001
+
+FROM backend-base AS backend-migrate
 COPY --from=build --chown=1000:1000 /deploy/backend-migrate/ ./
-USER 1000:1000
 CMD ["node", "dist/main.js"]
+
+FROM backend-base AS backend-admin
+COPY --from=build --chown=1000:1000 /deploy/backend-admin/ ./
+ENTRYPOINT ["node", "dist/main.js"]
 
 FROM nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae AS frontend-web
 # Apply distribution fixes released after the upstream image; scan and promote
@@ -112,7 +140,7 @@ COPY --from=build /workspace/ /workspace/
 WORKDIR /workspace
 RUN node /opt/corepack/dist/corepack.js enable pnpm --install-directory /usr/local/bin \
     && pnpm --version && node --version \
-    && pnpm --filter @pleey/backend-migrate exec tsc -p prisma/tsconfig.seed.json
+    && pnpm --filter @pleey/backend-migrate exec tsc -p development/tsconfig.seed.json
 ENV NODE_OPTIONS=--conditions=pleey-source
 WORKDIR /workspace/e2e
 CMD ["pnpm", "test:smoke"]

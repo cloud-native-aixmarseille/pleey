@@ -8,7 +8,6 @@ import type {
   PartyRuntimeResultLifecycleContext,
   PartyRuntimeStageLifecycleContext,
 } from '@pleey/domain/party';
-import { PartyRuntimePhase } from '@pleey/domain/party';
 
 export { PartyRuntimePhase } from '@pleey/domain/party';
 
@@ -51,21 +50,3 @@ export type PartyRuntimeContext =
   | PartyRuntimeStagePhaseContext
   | PartyRuntimeResultPhaseContext
   | PartyRuntimeEndedContext;
-
-export function isStagePartyRuntimeContext(
-  context: PartyRuntimeContext | null | undefined,
-): context is PartyRuntimeStagePhaseContext {
-  return context?.lifecycle.phase === PartyRuntimePhase.STAGE;
-}
-
-export function isResultPartyRuntimeContext(
-  context: PartyRuntimeContext | null | undefined,
-): context is PartyRuntimeResultPhaseContext {
-  return context?.lifecycle.phase === PartyRuntimePhase.RESULT;
-}
-
-export function isEndedPartyRuntimeContext(
-  context: PartyRuntimeContext | null | undefined,
-): context is PartyRuntimeEndedContext {
-  return context?.lifecycle.phase === PartyRuntimePhase.ENDED;
-}

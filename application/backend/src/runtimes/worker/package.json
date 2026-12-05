@@ -1,0 +1,62 @@
+{
+  "name": "@pleey/backend-worker",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Pleey ordinary background-job runtime",
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "files": [
+    "dist/**",
+    "!dist/**/*.spec.*",
+    "!dist/test-utils/**"
+  ],
+  "exports": {
+    "./runtime": {
+      "pleey-source": "./src/runtime.ts",
+      "types": "./dist/runtime.d.ts",
+      "default": "./dist/runtime.js"
+    },
+    "./configuration": {
+      "pleey-source": "./src/load-worker-configuration.ts",
+      "types": "./dist/load-worker-configuration.d.ts",
+      "default": "./dist/load-worker-configuration.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=junit.xml --coverage.enabled --coverage.reporter=lcov --coverage.reporter=text",
+    "test:watch": "vitest --watch",
+    "lint:guards": "node ../../../../../scripts/lint-backend-package.mjs backend-worker",
+    "lint:ci": "pnpm lint:guards && pnpm typecheck && biome ci --config-path biome.json --error-on-warnings .",
+    "lint:fix": "biome check --config-path biome.json --write --error-on-warnings .",
+    "format": "biome format --config-path biome.json --write ."
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.5.1",
+    "@nestjs/core": "^12.5.1",
+    "@nestjs/mail": "^0.0.2",
+    "@pleey/backend-configuration": "workspace:*",
+    "@pleey/backend-database": "workspace:*",
+    "@pleey/backend-identity": "workspace:*",
+    "@pleey/backend-jobs": "workspace:*",
+    "nestjs-i18n": "^10.8.5",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "@pleey/backend-parties": "workspace:*",
+    "@pleey/backend-bootstrap": "workspace:*",
+    "@pleey/backend-media": "workspace:*",
+    "@pleey/domain": "workspace:*",
+    "@pleey/backend-primitives": "workspace:*"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "@types/node": "^26.6.6",
+    "@vitest/coverage-v8": "^5.1.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.1",
+    "@nestjs/testing": "^12.5.1"
+  }
+}

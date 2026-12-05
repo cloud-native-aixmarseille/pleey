@@ -1,26 +1,38 @@
-import type { PartyActionId, PartyId } from '@pleey/domain/party';
-import { useEffect, useRef, useState } from 'react';
+import { type PartyActionId, PartyCommandKind, PartyHostAction, type PartyId } from '@pleey/domain/party';
+import { useEffect, useState } from 'react';
+import { PartyJourneyStatus } from '../../../../../application/game/party/shared/ports/party-journey';
 import { HostPartyRuntimeCommand } from '../../../../../domains/game/party/host/ports/party-host-runtime-controls.port';
 import type { PartyObservation } from '../../../../../domains/game/party/shared/entities/party-observation';
-import type { PartyRuntimeNoticeKind } from '../../../../../domains/game/party/shared/ports/party-observation.port';
-import { usePartyLobbyHostRuntime } from '../../host/screens/use-party-lobby-host-runtime';
-import { usePartyLobbyJoinSession } from '../../player/screens/use-party-lobby-join-session';
-import { usePartyLobbyPlayerSession } from '../../player/screens/use-party-lobby-player-session';
+import { PartyManagementErrorCode } from '../../../../../domains/game/party/shared/errors/party-management-error-code';
+import { useAuth } from '../../../../identity/contexts/auth-context';
+import { usePresentationParams, usePresentationPathname } from '../../../../shared/routing/router';
+import { usePresentationFeedbackChannel } from '../../../../shared/ui/feedback/use-presentation-feedback-channel';
+import { useParty } from '../contexts/party-context';
 import { usePartyDependencies } from '../contexts/party-dependencies-context';
 import type { PartyLobbyScreenProps } from './party-lobby-screen-props';
 import {
   defaultResolveDashboardRoute,
   defaultResolveHomeRoute,
   defaultResolveHostedPartyRoute,
-  defaultResolveJoinPartyRoute,
   defaultResolvePartyLeaderboardRoute,
   defaultResolvePartyResultRoute,
   defaultResolvePartyStageRoute,
   PartyLobbyRouteKind,
   PartyScreenSection,
+  resolveStageSegmentFromPathname,
 } from './party-lobby-screen-route-utils';
-import { usePartyLobbyScreenViewState } from './use-party-lobby-screen-view-state';
-import { usePartySessionRecovery } from './use-party-session-recovery';
+
+const hostActions: Record<HostPartyRuntimeCommand, PartyHostAction> = {
+  advanceStage: PartyHostAction.ADVANCE,
+  endParty: PartyHostAction.END,
+  pauseParty: PartyHostAction.PAUSE,
+  restartStage: PartyHostAction.RESTART,
+  resumeParty: PartyHostAction.RESUME,
+  revealStageResult: PartyHostAction.REVEAL,
+  rewindParty: PartyHostAction.REWIND_PARTY,
+  rewindStage: PartyHostAction.REWIND_STAGE,
+  startParty: PartyHostAction.START,
+};
 
 export interface PartyLobbyScreenState {
   readonly advanceStage: () => Promise<void>;
@@ -49,7 +61,6 @@ export interface PartyLobbyScreenState {
   readonly pendingHostRuntimeCommand: HostPartyRuntimeCommand | null;
   readonly party: PartyObservation | undefined;
   readonly playerActionErrorMessage: string | null;
-  readonly runtimeNoticeKind: PartyRuntimeNoticeKind | null;
   readonly requestEndParty: () => void;
   readonly redirectTo: string | null;
   readonly regenerateGuestAvatar: () => void;
@@ -76,207 +87,151 @@ export function usePartyLobbyScreenState({
   resolvePartyLeaderboardRoute = defaultResolvePartyLeaderboardRoute,
   resolvePartyResultRoute = defaultResolvePartyResultRoute,
   resolvePartyStageRoute = defaultResolvePartyStageRoute,
-  resolveJoinPartyRoute = defaultResolveJoinPartyRoute,
   screenSection = PartyScreenSection.LOBBY,
 }: PartyLobbyScreenProps): PartyLobbyScreenState {
-  const { partyIdentifier, partyLobbyFacade, partyLobbyRuntimeRedirectResolver, partyPinIdentifier, stageIdentifier } =
-    usePartyDependencies();
-  const [joinErrorMessage, setJoinErrorMessage] = useState<string | null>(null);
-  const [isJoinSubmitting, setIsJoinSubmitting] = useState(false);
-  const [, setIsLeaveSubmitting] = useState(false);
-  const [runtimeNoticeKind, setRuntimeNoticeKind] = useState<PartyRuntimeNoticeKind | null>(null);
-  const [joinedPartyId, setJoinedPartyId] = useState<PartyId | null>(null);
+  const journey = useParty();
+  const { user, identityBusy } = useAuth();
+  const dependencies = usePartyDependencies();
+  const params = usePresentationParams<'pin' | 'partyId' | 'stageId'>();
+  const pathname = usePresentationPathname();
+  const normalizedPin = normalizePin
+    ? normalizePin(params.pin)
+    : dependencies.partyPinIdentifier.parseOrNull(params.pin);
+  const normalizedPartyId = normalizePartyId
+    ? normalizePartyId(params.partyId)
+    : dependencies.partyIdentifier.parseOrNull(params.partyId);
+  const party =
+    journey.party &&
+    (routeKind === PartyLobbyRouteKind.PIN
+      ? journey.party.pin === normalizedPin
+      : journey.party.partyId === normalizedPartyId)
+      ? journey.party
+      : undefined;
+  const [draft] = useState(() => dependencies.guestPartyEntryDraftFactory.create());
+  const [guestName, setGuestName] = useState(draft.guestName);
+  const [avatarSeed, setAvatarSeed] = useState(draft.avatarSeed);
+  const [partyPassword, setPartyPassword] = useState('');
+  const [passwordRequired, setPasswordRequired] = useState(false);
+  const [confirmation, setConfirmation] = useState<HostPartyRuntimeCommand | null>(null);
   const [leaveRedirectTo, setLeaveRedirectTo] = useState<string | null>(null);
-  const {
-    consumeRuntimeNotice,
-    connectionState,
-    currentGuestId,
-    currentPartyPin,
-    currentPlayer,
-    isAuthenticated,
-    isCurrentUserHost,
-    normalizedPartyId,
-    normalizedPin,
+  const feedback = usePresentationFeedbackChannel();
+  useEffect(() => {
+    if (
+      journey.errorMessage === PartyManagementErrorCode.PARTY_PASSWORD_REQUIRED ||
+      journey.errorMessage === PartyManagementErrorCode.PARTY_PASSWORD_INVALID
+    )
+      setPasswordRequired(true);
+    if (party) setPartyPassword('');
+  }, [journey.errorMessage, party?.partyId]);
+  const pending = journey.pendingCommand;
+  const pendingHostCommand =
+    pending?.kind === PartyCommandKind.HOST
+      ? ((Object.entries(hostActions).find(([, action]) => action === pending.action)?.[0] as
+          | HostPartyRuntimeCommand
+          | undefined) ?? null)
+      : null;
+
+  async function perform(action: () => Promise<void>) {
+    feedback.clearError();
+    try {
+      await action();
+    } catch (error) {
+      feedback.handleError(error, { fallbackMessage: PartyManagementErrorCode.PARTY_COMMAND_NOT_AVAILABLE });
+    }
+  }
+  async function host(command: HostPartyRuntimeCommand) {
+    setConfirmation(null);
+    if (!party) return;
+    await perform(async () => {
+      await journey.send({
+        kind: PartyCommandKind.HOST,
+        action: hostActions[command],
+        roundExecutionId: party.roundExecutionId,
+      });
+      if (command === HostPartyRuntimeCommand.EndParty) setLeaveRedirectTo(resolveDashboardRoute());
+    });
+  }
+  const runtimeRedirectTo = dependencies.partyLobbyRuntimeRedirectResolver.resolve({
     party,
-    requestedPartyStageId,
-    runtimeNotice,
-    user,
-    viewModel,
-  } = usePartyLobbyScreenViewState({
-    isJoinSubmitting,
-    joinErrorMessage,
-    joinedPartyId,
-    leaveRedirectTo,
-    normalizePartyId,
-    normalizePin,
-    partyIdentifier,
-    partyLobbyFacade,
-    partyPinIdentifier,
-    resolveJoinPartyRoute,
-    resolvePartyLobbyRoute,
-    routeKind,
-    stageIdentifier,
-  });
-  const hasObservedCurrentPlayerRef = useRef(currentPlayer !== null);
-  const { shouldPreserveJoinedPartyId } = usePartySessionRecovery({
-    connectionState,
-    currentGuestId,
-    currentPartyPin,
-    currentPlayer,
-    hasObservedCurrentPlayer: hasObservedCurrentPlayerRef.current,
-    isCurrentUserHost,
-    joinedPartyId,
-    party,
-    partyLobbyFacade,
-    setJoinErrorMessage,
-    setJoinedPartyId,
-    userId: user?.id ?? null,
-  });
-  const {
-    guestName,
-    isPasswordRequired,
-    partyPassword,
-    guestAvatarPreviewUri,
-    joinParty,
-    regenerateGuestAvatar,
-    regenerateGuestName,
-    setGuestName,
-    setPartyPassword,
-  } = usePartyLobbyJoinSession({
-    currentGuestId,
-    currentPlayer,
-    normalizedPin,
-    onPartyJoined: setJoinedPartyId,
-    partyLobbyFacade,
-    partyObservation: party,
-    persistedGuestJoinGuestId: viewModel.persistedGuestJoinGuestId,
-    setIsJoinSubmitting,
-    setJoinErrorMessage,
-    user,
-  });
-  const { leaveParty, pendingPlayerActionId, playerActionErrorMessage, submitAction } = usePartyLobbyPlayerSession({
-    currentGuestId,
-    onPartyLeft: () => setLeaveRedirectTo(resolveHomeRoute()),
-    party,
-    partyLobbyFacade,
-    setIsLeaveSubmitting,
-    setJoinErrorMessage,
-  });
-  const {
-    cancelHostRuntimeConfirmation,
-    confirmHostRuntimeConfirmation,
-    hostRuntimeErrorMessage,
-    kickPlayer,
-    pendingKickedPlayerKey,
-    pendingHostRuntimeCommand,
-    pendingHostRuntimeConfirmationCommand,
-    requestHostRuntimeConfirmation,
-    runHostRuntimeCommand,
-  } = usePartyLobbyHostRuntime({
-    onEndPartyCompleted: () => setLeaveRedirectTo(resolveDashboardRoute()),
-    party,
-    partyLobbyFacade,
-  });
-  const runtimeRedirectTo = partyLobbyRuntimeRedirectResolver.resolve({
-    party,
-    requestedPartyStageId,
+    requestedPartyStageId: dependencies.stageIdentifier.parseOrNull(
+      params.stageId ?? resolveStageSegmentFromPathname(pathname, routeKind),
+    ),
     resolvePartyLeaderboardRoute,
     resolvePartyLobbyRoute,
     resolvePartyResultRoute,
     resolvePartyStageRoute,
     screenSection,
   });
-
-  useEffect(() => {
-    if (runtimeNotice === null || isCurrentUserHost || currentPlayer === null) {
-      return;
-    }
-
-    setRuntimeNoticeKind(runtimeNotice.kind);
-    consumeRuntimeNotice(runtimeNotice);
-  }, [consumeRuntimeNotice, currentPlayer, isCurrentUserHost, runtimeNotice]);
-
-  useEffect(() => {
-    if (!runtimeNoticeKind) {
-      return;
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      setRuntimeNoticeKind(null);
-    }, 4000);
-
-    return () => {
-      window.clearTimeout(timeoutId);
-    };
-  }, [runtimeNoticeKind]);
-
-  useEffect(() => {
-    if (currentPlayer !== null) {
-      hasObservedCurrentPlayerRef.current = true;
-      return;
-    }
-
-    if (!hasObservedCurrentPlayerRef.current) {
-      return;
-    }
-
-    if (shouldPreserveJoinedPartyId) {
-      return;
-    }
-
-    hasObservedCurrentPlayerRef.current = false;
-    setJoinedPartyId(null);
-  }, [currentPlayer, shouldPreserveJoinedPartyId]);
-
   return {
-    advanceStage: () => runHostRuntimeCommand(HostPartyRuntimeCommand.AdvanceStage),
-    cancelHostRuntimeConfirmation,
-    clearJoinErrorMessage: () => setJoinErrorMessage(null),
-    confirmHostRuntimeConfirmation,
-    errorMessage: viewModel.errorMessage,
-    guestAvatarPreviewUri,
+    advanceStage: () => host(HostPartyRuntimeCommand.AdvanceStage),
+    cancelHostRuntimeConfirmation: () => setConfirmation(null),
+    clearJoinErrorMessage: feedback.clearError,
+    confirmHostRuntimeConfirmation: async () => {
+      if (confirmation) await host(confirmation);
+    },
+    errorMessage: journey.errorMessage,
+    guestAvatarPreviewUri: dependencies.guestPartyEntryDraftFactory.createPreviewUrl(avatarSeed),
     guestName,
-    hostRuntimeErrorMessage,
+    hostRuntimeErrorMessage: party?.isObserverHost ? (journey.commandErrorMessage ?? feedback.errorMessage) : null,
     hasInvalidPinRoute: routeKind === PartyLobbyRouteKind.PIN && normalizedPin === null,
-    isAuthenticated,
-    isJoinSubmitting,
-    joinPin: viewModel.joinPin,
-    joinPartyRequiresPassword: isPasswordRequired,
+    isAuthenticated: user !== null,
+    isJoinSubmitting:
+      identityBusy ||
+      journey.status === PartyJourneyStatus.PREPARING ||
+      journey.status === PartyJourneyStatus.ATTACHING,
+    joinPin: normalizedPin ?? party?.pin ?? '',
+    joinPartyRequiresPassword: passwordRequired,
     joinPartyPassword: partyPassword,
-    joinErrorMessage,
-    joinParty,
-    kickPlayer,
-    leaveParty,
+    joinErrorMessage: feedback.errorMessage ?? journey.errorMessage,
+    joinParty: async () => {
+      if (!normalizedPin) return;
+      if (!user && !guestName.trim()) {
+        feedback.setErrorMessage(PartyManagementErrorCode.GUEST_NAME_REQUIRED);
+        return;
+      }
+      feedback.clearError();
+      journey.join({ pin: normalizedPin, displayName: guestName, avatarSeed, password: partyPassword || undefined });
+    },
+    kickPlayer: (player) =>
+      perform(() => journey.send({ kind: PartyCommandKind.KICK, participantId: player.participantId })),
+    leaveParty: () =>
+      perform(async () => {
+        await journey.send({ kind: PartyCommandKind.LEAVE });
+        setLeaveRedirectTo(resolveHomeRoute());
+      }),
     normalizedPartyId,
-    pendingHostRuntimeConfirmationCommand,
-    pendingKickedPlayerKey,
-    pendingPlayerActionId,
-    pauseParty: () => runHostRuntimeCommand(HostPartyRuntimeCommand.PauseParty),
-    pendingHostRuntimeCommand,
+    pendingHostRuntimeConfirmationCommand: confirmation,
+    pendingKickedPlayerKey: pending?.kind === PartyCommandKind.KICK ? pending.participantId : null,
+    pendingPlayerActionId:
+      pending?.kind === PartyCommandKind.ANSWER ? (pending.selectedActionId as PartyActionId) : null,
+    pauseParty: () => host(HostPartyRuntimeCommand.PauseParty),
+    pendingHostRuntimeCommand: pendingHostCommand,
     party,
-    playerActionErrorMessage,
-    runtimeNoticeKind,
-    requestEndParty: () => {
-      requestHostRuntimeConfirmation(HostPartyRuntimeCommand.EndParty);
-    },
-    redirectTo: viewModel.redirectTo ?? runtimeRedirectTo,
-    regenerateGuestAvatar,
-    regenerateGuestName,
-    restartStage: async () => {
-      requestHostRuntimeConfirmation(HostPartyRuntimeCommand.RestartStage);
-    },
+    playerActionErrorMessage: !party?.isObserverHost ? (journey.commandErrorMessage ?? feedback.errorMessage) : null,
+    requestEndParty: () => setConfirmation(HostPartyRuntimeCommand.EndParty),
+    redirectTo:
+      leaveRedirectTo ??
+      (routeKind === PartyLobbyRouteKind.PIN && party ? resolvePartyLobbyRoute(party.partyId) : runtimeRedirectTo),
+    regenerateGuestAvatar: () => setAvatarSeed(dependencies.guestPartyEntryDraftFactory.createAvatarSeed()),
+    regenerateGuestName: () => setGuestName(dependencies.guestPartyEntryDraftFactory.createGuestName()),
+    restartStage: async () => setConfirmation(HostPartyRuntimeCommand.RestartStage),
     routeKind,
-    resumeParty: () => runHostRuntimeCommand(HostPartyRuntimeCommand.ResumeParty),
-    revealStageResult: () => runHostRuntimeCommand(HostPartyRuntimeCommand.RevealStageResult),
-    rewindParty: async () => {
-      requestHostRuntimeConfirmation(HostPartyRuntimeCommand.RewindParty);
-    },
-    rewindStage: async () => {
-      requestHostRuntimeConfirmation(HostPartyRuntimeCommand.RewindStage);
-    },
+    resumeParty: () => host(HostPartyRuntimeCommand.ResumeParty),
+    revealStageResult: () => host(HostPartyRuntimeCommand.RevealStageResult),
+    rewindParty: async () => setConfirmation(HostPartyRuntimeCommand.RewindParty),
+    rewindStage: async () => setConfirmation(HostPartyRuntimeCommand.RewindStage),
     setGuestName,
     setJoinPartyPassword: setPartyPassword,
-    startParty: () => runHostRuntimeCommand(HostPartyRuntimeCommand.StartParty),
-    submitAction,
+    startParty: () => host(HostPartyRuntimeCommand.StartParty),
+    submitAction: async (actionId) => {
+      if (party?.roundExecutionId)
+        await perform(() =>
+          journey.send({
+            kind: PartyCommandKind.ANSWER,
+            roundExecutionId: party.roundExecutionId!,
+            selectedActionId: actionId,
+          }),
+        );
+    },
   };
 }

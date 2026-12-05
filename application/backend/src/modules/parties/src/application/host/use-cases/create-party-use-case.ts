@@ -14,7 +14,6 @@ import { GamePermissionResolver } from '../../management/services/game-permissio
 import type { CreatePartyDto } from '../../shared/dto/create-party.dto.js';
 import { PartyManagementPort } from '../../shared/ports/party-management.port.js';
 import { PartyPinIdentifier } from '../../shared/services/identifiers/party-pin-identifier.js';
-import { BroadcastPartyObservationUseCase } from '../../shared/use-cases/broadcast-party-observation-use-case.js';
 
 @Injectable()
 export class CreatePartyUseCase {
@@ -25,7 +24,6 @@ export class CreatePartyUseCase {
     private readonly partyManagement: PartyManagementPort,
     private readonly membershipAccess: OrganizationAuthorization,
     private readonly gamePermissionResolver: GamePermissionResolver,
-    private readonly broadcastPartyObservationUseCase: BroadcastPartyObservationUseCase,
     private readonly partySettingsResolver: PartySettingsResolver,
     private readonly partyPinIdentifier: PartyPinIdentifier,
     @Inject(PasswordService)
@@ -85,16 +83,13 @@ export class CreatePartyUseCase {
     for (let attempt = 0; attempt < CreatePartyUseCase.MAX_PIN_GENERATION_ATTEMPTS; attempt += 1) {
       try {
         const party = await this.partyManagement.createParty({
+          sessionId: input.sessionId,
           gameId: input.gameId,
           hostUserId: input.hostUserId,
           pin: this.generatePin(),
           privatePartyPasswordHash,
           settings,
           themeDocument,
-        });
-
-        await this.broadcastPartyObservationUseCase.broadcastIfPresent({
-          partyId: party.partyId,
         });
 
         return party;

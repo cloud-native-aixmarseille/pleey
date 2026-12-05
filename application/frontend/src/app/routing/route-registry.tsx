@@ -8,6 +8,7 @@ import { ROUTE_FACTORY, type RouteFactory } from '../../application/shared/ports
 import { HomeScreen } from '../../presentation/home/screens/home/home-screen';
 import { NotFoundScreen } from '../../presentation/not-found/screens/not-found/not-found-screen';
 import { AppShellLayout } from '../../presentation/shared/layouts/app-shell-layout';
+import { ApplicationRecoveryScreen } from '../../presentation/shared/screens/application-recovery-screen';
 
 export const ROUTE_REGISTRY = Symbol.for('routeRegistry');
 
@@ -26,6 +27,7 @@ export class RouteRegistry {
     return [
       {
         path: '/',
+        errorElement: <ApplicationRecoveryScreen />,
         element: (
           <AppShellLayout loadShellConfig={() => this.applicationShellConfigPort.loadApplicationShellConfig()} />
         ),

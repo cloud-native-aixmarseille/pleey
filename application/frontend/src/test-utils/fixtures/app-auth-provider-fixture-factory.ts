@@ -1,54 +1,73 @@
-import { vi } from 'vitest';
+import { cleanStores } from 'nanostores';
+import { onTestFinished, vi } from 'vitest';
 import { AppAuthProviderFactory } from '../../app/bootstrap/modules/identity/app-auth-provider-factory';
-import type { AuthSessionTransportHandlers } from '../../application/identity/ports/auth-session-transport.port';
-import { AuthPayloadInspector } from '../../domains/identity/services/auth-payload-inspector';
+import { UserIdentifier } from '../../application/identity/shared/services/identifiers/user-identifier';
 import { GraphqlClient } from '../../infrastructure/graphql/client/graphql-client';
-import { GraphqlAuthRepository } from '../../infrastructure/identity/graphql-auth.repository';
-import { PersistedAuthSessionAdapter } from '../../infrastructure/identity/persisted-auth-session.adapter';
-import { LocalStorageAdapter } from '../../infrastructure/storage/local-storage.adapter';
+import { IdentityLinkingHint } from '../../infrastructure/identity/identity-linking-hint';
+import { NativeAuthRepository } from '../../infrastructure/identity/native-auth.repository';
+import {
+  NativeAuthenticationClient,
+  type NativeBrowserSession,
+} from '../../infrastructure/identity/native-authentication-client';
+import { StoragePortMockFactory } from '../mocks/storage-port-mock-factory';
+import { WorkspaceSelectionPortMockFactory } from '../mocks/workspace-selection-port-mock-factory';
 import { AuthFixtureFactory } from './auth-fixture-factory';
 
 export class AppAuthProviderFixtureFactory {
-  createConnected() {
-    const fixture = this.create();
-    const inspector = new AuthPayloadInspector();
-    const client = new GraphqlClient(inspector);
-    const sessions = new PersistedAuthSessionAdapter(new LocalStorageAdapter(), client);
-    const repository = new GraphqlAuthRepository(client, inspector);
-    fixture.authSession.restore.mockImplementation(() => sessions.restore());
-    fixture.authSession.updateUser.mockImplementation((user) => sessions.updateUser(user));
-    fixture.authSession.registerHandlers.mockImplementation((handlers) => sessions.registerHandlers(handlers));
-    fixture.currentUser.execute.mockImplementation(() => repository.currentUser());
-    return { ...fixture, sessions };
+  session(anonymous = false, number = 1): NativeBrowserSession {
+    const user = new AuthFixtureFactory().createUser({ id: number });
+    const createdAt = new Date('2026-01-01T00:00:00Z');
+    return {
+      user: {
+        id: user.id,
+        name: user.username,
+        email: user.email,
+        emailVerified: false,
+        isAnonymous: anonymous,
+        createdAt,
+        updatedAt: createdAt,
+        image: null,
+        avatarMediaId: null,
+      },
+      session: {
+        id: `session-${number}`,
+        token: `native-private-token-${number}`,
+        userId: user.id,
+        createdAt,
+        updatedAt: createdAt,
+        expiresAt: new Date('2099-01-01T00:00:00Z'),
+        ipAddress: null,
+        userAgent: null,
+      },
+    };
   }
 
-  create() {
-    const fixtures = new AuthFixtureFactory();
-    const currentUser = { execute: vi.fn().mockResolvedValue(fixtures.createUser()) };
-    const authSession = {
-      watch: vi.fn<(listener: () => void) => () => void>().mockReturnValue(() => {}),
-      restore: vi.fn().mockReturnValue(fixtures.createAuthSession()),
-      commit: vi.fn(),
-      updateUser: vi.fn(),
-      clear: vi.fn(),
-      suspend: vi.fn(),
-      registerHandlers: vi.fn<(handlers: AuthSessionTransportHandlers) => void>(),
-    };
-    const login = { execute: vi.fn().mockResolvedValue(fixtures.createAuthSession()) };
-    const logout = { execute: vi.fn().mockResolvedValue(undefined) };
-    const workspace = { clear: vi.fn() };
-    const factory = new AppAuthProviderFactory(
-      currentUser as never,
-      { execute: vi.fn() } as never,
-      { execute: vi.fn() } as never,
-      authSession as never,
-      login as never,
-      { execute: vi.fn() } as never,
-      logout as never,
-      { execute: vi.fn() } as never,
-      { execute: vi.fn() } as never,
-      workspace as never,
+  create(initial: NativeBrowserSession | null = this.session()) {
+    let current = initial;
+    const fetch = vi.fn().mockImplementation(() => Promise.resolve(Response.json(current)));
+    vi.stubGlobal('fetch', fetch);
+    const authentication = new NativeAuthenticationClient();
+    onTestFinished(() => cleanStores(authentication.client.$store.atoms.session));
+    const repository = new NativeAuthRepository(
+      authentication,
+      new GraphqlClient(authentication),
+      new UserIdentifier(),
     );
-    return { factory, currentUser, authSession, login, logout, workspace };
+    const workspace = new WorkspaceSelectionPortMockFactory().create();
+    const storage = new StoragePortMockFactory().create();
+    const hint = new IdentityLinkingHint();
+    const factory = new AppAuthProviderFactory(authentication, repository, hint, workspace, storage);
+    const publish = (next: NativeBrowserSession | null, unavailable = false) => {
+      current = next;
+      const atom = authentication.client.$store.atoms.session;
+      atom.set({
+        ...atom.get(),
+        data: next,
+        isPending: false,
+        isRefetching: false,
+        error: unavailable ? { status: 503, statusText: 'Unavailable', message: 'Unavailable' } : null,
+      });
+    };
+    return { factory, authentication, repository, workspace, storage, hint, fetch, publish };
   }
 }

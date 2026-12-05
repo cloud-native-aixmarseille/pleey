@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import type { OrganizationId } from '../../../domains/organization/entities/organization';
 import { isDomainError } from '../../../domains/shared/errors/domain-error';
 import type { ManagedTheme } from '../../../domains/theme/entities/managed-theme';
+import { useCapabilities } from '../../shared/contexts/capabilities-context';
 import { usePresentationFormPort } from '../../shared/forms/form-provider';
 import { usePresentationTranslation } from '../../shared/i18n/use-presentation-translation';
 import { usePresentationNavigationBlocker } from '../../shared/routing/router';
@@ -50,6 +51,7 @@ export function ThemeDocumentEditor({
   readonly onReload: () => void;
   readonly onConflict: () => void;
 }) {
+  const { media } = useCapabilities();
   const { t } = usePresentationTranslation();
   const editorRef = useRef<HTMLDivElement>(null);
   const descriptionId = useId();
@@ -129,7 +131,7 @@ export function ThemeDocumentEditor({
     try {
       onUploadingChange(true);
       const imported = await facade.importDocument(organizationId, file, {
-        allowAssetUpload: assetPermission.allowed,
+        allowAssetUpload: media && assetPermission.allowed,
       });
       setImportFailed(false);
       history.change(imported);
@@ -288,17 +290,19 @@ export function ThemeDocumentEditor({
                       </ContentStack>
                       <nav aria-label={t('theme.studio.sections')}>
                         <ActionRow gap="xs">
-                          {(['brand', 'style', 'assets'] as const).map((value) => (
-                            <Button
-                              key={value}
-                              size="sm"
-                              intent={section === value ? 'secondary' : 'ghost'}
-                              aria-pressed={section === value}
-                              onClick={() => setSection(value)}
-                            >
-                              {t(`theme.studio.sectionsCopy.${value}`)}
-                            </Button>
-                          ))}
+                          {(media ? (['brand', 'style', 'assets'] as const) : (['brand', 'style'] as const)).map(
+                            (value) => (
+                              <Button
+                                key={value}
+                                size="sm"
+                                intent={section === value ? 'secondary' : 'ghost'}
+                                aria-pressed={section === value}
+                                onClick={() => setSection(value)}
+                              >
+                                {t(`theme.studio.sectionsCopy.${value}`)}
+                              </Button>
+                            ),
+                          )}
                         </ActionRow>
                       </nav>
                       <div hidden={section !== 'brand'}>
@@ -315,17 +319,19 @@ export function ThemeDocumentEditor({
                           onChange={history.change}
                         />
                       </div>
-                      <div hidden={section !== 'assets'}>
-                        <ThemeAssetFields
-                          organizationId={organizationId}
-                          assets={document.overrides.assets ?? {}}
-                          disabled={disabled || !!draft.recoverable}
-                          onUploadingChange={onUploadingChange}
-                          onChange={(assets) =>
-                            history.change({ ...document, overrides: { ...document.overrides, assets } })
-                          }
-                        />
-                      </div>
+                      {media && (
+                        <div hidden={section !== 'assets'}>
+                          <ThemeAssetFields
+                            organizationId={organizationId}
+                            assets={document.overrides.assets ?? {}}
+                            disabled={disabled || !!draft.recoverable}
+                            onUploadingChange={onUploadingChange}
+                            onChange={(assets) =>
+                              history.change({ ...document, overrides: { ...document.overrides, assets } })
+                            }
+                          />
+                        </div>
+                      )}
                     </ContentStack>
                   </ElevatedPanel>
                 </aside>

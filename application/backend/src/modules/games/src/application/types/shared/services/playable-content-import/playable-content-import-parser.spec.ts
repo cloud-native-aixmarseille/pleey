@@ -1,39 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { PlayableContentImportParserErrorCode } from '../../../../../domain/types/shared/errors/import-parser.error.js';
+import { createPlayableContentImportSourceMock } from '../../../../../test-utils/mock-factories/playable-content-import-source.mock-factory.js';
 import { CsvPlayableContentImportFormatParser } from './csv-playable-content-import-format-parser.js';
-import { PlayableContentImportSource } from './import-source.js';
 import { JsonPlayableContentImportFormatParser } from './json-playable-content-import-format-parser.js';
 import { MarkdownPlayableContentImportFormatParser } from './markdown-playable-content-import-format-parser.js';
 import { PlaintextPlayableContentImportFormatParser } from './plaintext-playable-content-import-format-parser.js';
 import { PlayableContentImportParser } from './playable-content-import-parser.js';
 import { PlayableContentImportParserContainer } from './playable-content-import-parser-container.js';
 import { TrueFalseImportValueParser } from './true-false-import-value-parser.js';
-
-class TestPlayableContentImportSource extends PlayableContentImportSource {
-  readAllCalls = 0;
-  readLinesCalls = 0;
-
-  constructor(
-    readonly fileName: string,
-    private readonly content: string,
-  ) {
-    super();
-  }
-
-  async readAll(): Promise<string> {
-    this.readAllCalls += 1;
-
-    return this.content;
-  }
-
-  async *readLines(): AsyncIterable<string> {
-    this.readLinesCalls += 1;
-
-    for (const line of this.content.split(/\r?\n/u)) {
-      yield line;
-    }
-  }
-}
 
 describe('PlayableContentImportParser', () => {
   const trueFalseValues = new TrueFalseImportValueParser();
@@ -91,19 +65,19 @@ describe('PlayableContentImportParser', () => {
       { readAllCalls: 0, readLinesCalls: 1 },
     ],
   ])('parses supported import formats from %s', async (fileName, content, expectedConsumption) => {
-    const source = new TestPlayableContentImportSource(fileName, content);
+    const source = createPlayableContentImportSourceMock(fileName, content);
     const result = await parser.parse(source);
 
     expect(result).toHaveLength(1);
     expect(result[0]?.text.length).toBeGreaterThan(0);
     expect(result[0]?.options.length).toBeGreaterThanOrEqual(2);
-    expect(source.readAllCalls).toBe(expectedConsumption.readAllCalls);
-    expect(source.readLinesCalls).toBe(expectedConsumption.readLinesCalls);
+    expect(source.readAll).toHaveBeenCalledTimes(expectedConsumption.readAllCalls);
+    expect(source.readLines).toHaveBeenCalledTimes(expectedConsumption.readLinesCalls);
   });
 
   it('falls back to buffered format detection for extensionless imports', async () => {
     // Arrange
-    const source = new TestPlayableContentImportSource(
+    const source = createPlayableContentImportSourceMock(
       'prediction-import',
       ['Prompt: Which team scores first?', 'Time: 30', 'Points: 250', '- [x] Home', '- [ ] Away'].join('\n'),
     );
@@ -113,13 +87,13 @@ describe('PlayableContentImportParser', () => {
 
     // Assert
     expect(result).toHaveLength(1);
-    expect(source.readAllCalls).toBe(1);
-    expect(source.readLinesCalls).toBe(0);
+    expect(source.readAll).toHaveBeenCalledTimes(1);
+    expect(source.readLines).toHaveBeenCalledTimes(0);
   });
 
   it('parses markdown quiz imports that use headings, metadata, and checklist answers', async () => {
     // Arrange
-    const source = new TestPlayableContentImportSource(
+    const source = createPlayableContentImportSourceMock(
       'pleey-quiz-import.md',
       [
         '# BuildKit Powers - Quiz Pleey',
@@ -163,7 +137,7 @@ describe('PlayableContentImportParser', () => {
   it('rejects unsupported file extensions', async () => {
     // Arrange + Act + Assert
     await expect(
-      parser.parse(new TestPlayableContentImportSource('quiz-import.docx', 'Question: Example')),
+      parser.parse(createPlayableContentImportSourceMock('quiz-import.docx', 'Question: Example')),
     ).rejects.toThrow(PlayableContentImportParserErrorCode.UNSUPPORTED_FORMAT);
   });
 
@@ -186,7 +160,7 @@ describe('PlayableContentImportParser', () => {
     ['quiz-import.csv', 'question,type,correct\nExample,truefalse,Vrai', true],
   ])('normalizes translated true/false options in %s (%s)', async (fileName, content, trueIsCorrect) => {
     // Arrange
-    const source = new TestPlayableContentImportSource(fileName, content);
+    const source = createPlayableContentImportSourceMock(fileName, content);
 
     // Act
     const result = await parser.parse(source);
@@ -207,7 +181,7 @@ describe('PlayableContentImportParser', () => {
     'rejects invalid true/false pairs: %s',
     async (options) => {
       // Arrange
-      const source = new TestPlayableContentImportSource(
+      const source = createPlayableContentImportSourceMock(
         'quiz-import.md',
         `## Question\nType: truefalse\n- [x] ${options}`,
       );
@@ -221,7 +195,7 @@ describe('PlayableContentImportParser', () => {
 
   it('preserves translated labels for explicit multiple-choice questions', async () => {
     // Arrange
-    const source = new TestPlayableContentImportSource(
+    const source = createPlayableContentImportSourceMock(
       'quiz-import.md',
       '## Question\nType: multiple\n- [x] Vrai\n- [ ] Faux',
     );
@@ -255,7 +229,7 @@ describe('PlayableContentImportParser', () => {
     ['2', false],
   ])('preserves the existing CSV correct-answer alias %s', async (correctValue, trueIsCorrect) => {
     // Arrange
-    const source = new TestPlayableContentImportSource(
+    const source = createPlayableContentImportSourceMock(
       'quiz-import.csv',
       `question,type,correct\nExample,truefalse,${correctValue}`,
     );

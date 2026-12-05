@@ -1,4 +1,5 @@
-import { PartyStatus } from '@pleey/domain/party';
+import { PartyRoundState, PartyStatus } from '@pleey/domain/party';
+
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { PartyStageFixtureFactory } from '../../../../../../../test-utils/fixtures/party-stage-fixture-factory';
@@ -17,7 +18,10 @@ describe('useStageTiming', () => {
     // Arrange
     vi.useFakeTimers();
     vi.setSystemTime(now);
-    const party = fixtures.createObservation();
+    const party = fixtures.createObservation(
+      {},
+      { roundState: isReading ? PartyRoundState.READING : PartyRoundState.OPEN },
+    );
     // Act + Assert
     try {
       // Act
@@ -29,7 +33,7 @@ describe('useStageTiming', () => {
     }
   });
 
-  it('finishes reading at its deadline for an untimed stage', () => {
+  it('keeps an untimed stage in reading until the server opens it', () => {
     // Arrange
     vi.useFakeTimers();
     vi.setSystemTime(100_000);
@@ -38,13 +42,15 @@ describe('useStageTiming', () => {
       stageTimeLimitSeconds: 0,
       stageRemainingDurationMs: null,
     });
-    const { result } = renderHook(() => useStageTiming(party));
+    const { result, rerender } = renderHook(({ party }) => useStageTiming(party), { initialProps: { party } });
     // Act + Assert
     try {
       // Act
       act(() => vi.advanceTimersByTime(3_000));
       // Assert
-      expect(result.current).toEqual({ isReading: false, remainingDurationMs: null, totalDurationMs: null });
+      expect(result.current).toEqual({ isReading: true, remainingDurationMs: null, totalDurationMs: null });
+      rerender({ party: { ...party, roundState: PartyRoundState.OPEN } });
+      expect(result.current.isReading).toBe(false);
     } finally {
       vi.useRealTimers();
     }
@@ -71,7 +77,7 @@ describe('useStageTiming', () => {
     }
   });
 
-  it('uses a resumed reading deadline without restarting the configured delay', () => {
+  it('preserves the answer deadline when the server opens a resumed round', () => {
     // Arrange
     vi.useFakeTimers();
     vi.setSystemTime(200_000);
@@ -89,6 +95,7 @@ describe('useStageTiming', () => {
       // Act
       rerender({ party: resumed });
       act(() => vi.advanceTimersByTime(2_000));
+      rerender({ party: { ...resumed, roundState: PartyRoundState.OPEN } });
       // Assert
       expect(result.current).toEqual({ isReading: false, remainingDurationMs: 20_000, totalDurationMs: 20_000 });
     } finally {

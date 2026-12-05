@@ -1,6 +1,6 @@
 ---
 name: "Pleey Backend NestJS Rules"
-description: "Use when working on Pleey backend NestJS, Prisma, GraphQL, Socket.IO, or Vitest files under application/backend."
+description: "Use when working on Pleey backend NestJS, Drizzle, GraphQL, Colyseus, or Vitest files under application/backend."
 applyTo: "application/backend/**/*.{ts,js,mts,cts}"
 ---
 
@@ -14,7 +14,7 @@ Use `docs/technical/architecture/backend.md` and `docs/technical/development/bac
 - Read `process.env` only from `application/backend/src/platform/configuration/src/` because runtime configuration must be normalized once and then injected.
 - Bind runtime collaborators through native Nest class providers and port/token bindings in composition. Use factories when construction needs them; do not require a factory for every business class or remove permitted injection decorators. Business unit tests may construct classes directly with controlled dependencies.
 - Validate GraphQL, HTTP, and WebSocket input at transport boundaries because missing DTO validation is a common source of production bugs.
-- Prefer minimal Prisma `select` and `include` shapes, and use DataLoader-style batching for nested reads, because GraphQL overfetching and N+1 queries are easy to introduce.
+- Select only the required Drizzle columns and batch nested reads because GraphQL overfetching and N+1 queries are easy to introduce.
 - Use Vitest for backend tests because the repository test stack and examples assume it.
 
 Preferred pattern:

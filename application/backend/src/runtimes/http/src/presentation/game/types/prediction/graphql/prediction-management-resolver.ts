@@ -19,7 +19,7 @@ import { ProjectIdentifier } from '@pleey/backend-workspaces/application';
 import { IdentityErrorCode } from '@pleey/domain/errors';
 import { GameType } from '@pleey/domain/game';
 import { type UserId } from '@pleey/domain/identity';
-import { GqlJwtAuthGuard } from '../../../../identity/shared/guards/gql-jwt-auth-guard.js';
+import { RegisteredAccountGuard } from '../../../../identity/shared/guards/registered-account-guard.js';
 import { PaginationInput } from '../../../../shared/graphql/types/pagination-input.js';
 import { PlayableContentUploadReader } from '../../shared/graphql/playable-content-upload-reader.js';
 import { SelectableOptionInputMapper } from '../../shared/graphql/selectable-option-input-mapper.js';
@@ -59,7 +59,7 @@ export class PredictionManagementResolver {
   ) {}
 
   @Query(() => PredictionType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async prediction(
     @Args('predictionId', { type: () => ID }) predictionId: string,
     @Context() context: GraphqlAuthContext,
@@ -73,7 +73,7 @@ export class PredictionManagementResolver {
   }
 
   @Mutation(() => PredictionType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async createPrediction(
     @Args('input') input: CreatePredictionInput,
     @Context() context: GraphqlAuthContext,
@@ -91,7 +91,7 @@ export class PredictionManagementResolver {
   }
 
   @Mutation(() => PredictionType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async createPredictionFromImport(
     @Args('input') input: CreatePredictionFromImportInput,
     @Context() context: GraphqlAuthContext,
@@ -111,7 +111,7 @@ export class PredictionManagementResolver {
   }
 
   @Mutation(() => PredictionType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async updatePrediction(
     @Args('predictionId', { type: () => ID }) predictionId: string,
     @Args('input') input: UpdatePredictionInput,
@@ -130,7 +130,7 @@ export class PredictionManagementResolver {
   }
 
   @Mutation(() => Boolean)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async deletePrediction(
     @Args('predictionId', { type: () => ID }) predictionId: string,
     @Context() context: GraphqlAuthContext,
@@ -142,7 +142,7 @@ export class PredictionManagementResolver {
   }
 
   @Query(() => PredictionPromptListType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async predictionPrompts(
     @Args('predictionId', { type: () => ID }) predictionId: string,
     @Context() context: GraphqlAuthContext,
@@ -158,7 +158,7 @@ export class PredictionManagementResolver {
   }
 
   @Mutation(() => PredictionPromptType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async createPredictionPrompt(
     @Args('input') input: CreatePredictionPromptInput,
     @Context() context: GraphqlAuthContext,
@@ -182,7 +182,7 @@ export class PredictionManagementResolver {
   }
 
   @Mutation(() => PredictionPromptType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async updatePredictionPrompt(
     @Args('promptId', { type: () => ID }) promptId: string,
     @Args('input') input: UpdatePredictionPromptInput,
@@ -207,7 +207,7 @@ export class PredictionManagementResolver {
   }
 
   @Mutation(() => Boolean)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async deletePredictionPrompt(
     @Args('promptId', { type: () => ID }) promptId: string,
     @Context() context: GraphqlAuthContext,

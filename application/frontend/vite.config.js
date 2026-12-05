@@ -4,7 +4,8 @@ import { defineConfig } from 'vite';
 
 export default defineConfig(() => {
   const cacheDir = process.env.VITE_CACHE_DIR;
-  const proxyTarget = process.env.VITE_DEV_PROXY_TARGET || 'http://localhost:3001';
+  const proxyTarget = process.env.VITE_DEV_PROXY_TARGET || 'http://localhost:3000';
+  const realtimeTarget = process.env.VITE_DEV_REALTIME_PROXY_TARGET || 'http://localhost:3001';
 
   return {
     cacheDir,
@@ -35,10 +36,11 @@ export default defineConfig(() => {
           target: proxyTarget,
           changeOrigin: true,
         },
-        '/socket.io': {
-          target: proxyTarget,
+        '/realtime': {
+          target: realtimeTarget,
           ws: true,
           changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/realtime/, ''),
         },
       },
     },

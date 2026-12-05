@@ -179,7 +179,7 @@ describe('I18nHttpExceptionFilter', () => {
       code: 'INTERNAL_SERVER_ERROR',
       http: { status: 500 },
     });
-    expect(loggerErrorSpy).toHaveBeenCalledExactlyOnceWith(exception.message, exception.stack);
+    expect(loggerErrorSpy).toHaveBeenCalledExactlyOnceWith('HTTP_REQUEST_FAILED');
   });
 });
 

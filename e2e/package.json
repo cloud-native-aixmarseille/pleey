@@ -12,7 +12,9 @@
     "report": "playwright show-report --host 0.0.0.0 --port 9323",
     "docs:screenshots": "playwright test --config usage.config.ts",
     "test:contracts": "vitest run",
-    "test:ci": "vitest run"
+    "test:ci": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint:ci": "pnpm typecheck"
   },
   "keywords": [
     "e2e",
@@ -23,9 +25,11 @@
     "@axe-core/playwright": "^4.14.0",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
+    "@pleey/domain": "workspace:*",
     "@pleey/frontend-web": "workspace:*",
     "reflect-metadata": "^0.2.2",
     "vitest": "^5.1.1",
-    "@pleey/backend-games": "workspace:*"
+    "@pleey/backend-games": "workspace:*",
+    "typescript": "^6.0.3"
   }
 }

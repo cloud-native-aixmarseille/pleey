@@ -1,0 +1,51 @@
+{
+  "name": "@pleey/backend-admin",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Pleey installation account administration",
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "files": [
+    "dist/**",
+    "!dist/**/*.spec.*",
+    "!dist/test-utils/**"
+  ],
+  "exports": {
+    "./main": {
+      "pleey-source": "./src/main.ts",
+      "types": "./dist/main.d.ts",
+      "default": "./dist/main.js"
+    },
+    "./bootstrap-auth": {
+      "pleey-source": "./src/bootstrap-auth.mts",
+      "types": "./dist/bootstrap-auth.d.mts",
+      "default": "./dist/bootstrap-auth.mjs"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint:guards": "node ../../../../../scripts/lint-backend-package.mjs backend-admin",
+    "lint:ci": "pnpm lint:guards && pnpm typecheck && biome ci --config-path biome.json --error-on-warnings .",
+    "lint:fix": "biome check --config-path biome.json --write --error-on-warnings .",
+    "format": "biome format --config-path biome.json --write .",
+    "start": "node dist/main.js",
+    "test": "vitest run",
+    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=junit.xml --coverage.enabled --coverage.reporter=lcov --coverage.reporter=text"
+  },
+  "dependencies": {
+    "@pleey/backend-configuration": "workspace:*",
+    "@pleey/backend-database": "workspace:*",
+    "@pleey/backend-identity": "workspace:*",
+    "@pleey/backend-workspaces": "workspace:*",
+    "auth": "1.7.29"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "@types/node": "^26.6.6",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.1",
+    "@vitest/coverage-v8": "^5.1.1"
+  }
+}

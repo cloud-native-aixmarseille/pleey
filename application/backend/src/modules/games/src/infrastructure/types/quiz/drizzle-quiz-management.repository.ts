@@ -1,0 +1,142 @@
+import { Injectable } from '@nestjs/common';
+import { type Database, type DatabaseTransaction, InjectDrizzle } from '@pleey/backend-database/runtime';
+import { games, parties, questionAnswers, questions, quizzes } from '@pleey/backend-database/schema';
+import { ProjectIdentifier } from '@pleey/backend-workspaces/api';
+import { type GameId, GameType, type GameTypeId } from '@pleey/domain/game';
+import { and, count, eq, isNull } from 'drizzle-orm';
+import { GameIdentifier } from '../../../application/shared/services/identifiers/game-identifier.js';
+import { GameTypeIdentifier } from '../../../application/types/shared/services/game-type-identifier.js';
+import { Quiz, type QuizId } from '../../../domain/types/quiz/entities/quiz.js';
+import { QuizHasPartiesError, QuizNotFoundError } from '../../../domain/types/quiz/errors/index.js';
+import type {
+  CreateQuizData,
+  CreateQuizWithQuestionsData,
+  QuizManagementRepository,
+  UpdateQuizData,
+} from '../../../domain/types/quiz/ports/quiz-management.repository.js';
+import { lockGameForAuthoring, lockProjectForAuthoring } from '../shared/game-authoring-locks.js';
+
+@Injectable()
+export class DrizzleQuizManagementRepository implements QuizManagementRepository {
+  constructor(
+    @InjectDrizzle() private readonly database: Database,
+    private readonly gameIdentifier: GameIdentifier,
+    private readonly gameTypeIdentifier: GameTypeIdentifier,
+    private readonly projectIdentifier: ProjectIdentifier,
+  ) {}
+
+  create(data: CreateQuizData): Promise<Quiz> {
+    return this.createWithQuestions({ ...data, questions: [] });
+  }
+
+  async createWithQuestions(data: CreateQuizWithQuestionsData): Promise<Quiz> {
+    return this.database.transaction(async (transaction) => {
+      await lockProjectForAuthoring(transaction, data.projectId);
+      const [game] = await transaction
+        .insert(games)
+        .values({ type: GameType.Quiz, title: data.title, description: data.description, projectId: data.projectId })
+        .returning();
+      const [definition] = await transaction.insert(quizzes).values({ gameId: game.id }).returning();
+      for (const [position, stage] of data.questions.entries()) {
+        const [record] = await transaction
+          .insert(questions)
+          .values({
+            quizId: definition.id,
+            position,
+            questionText: stage.questionText,
+            type: stage.type,
+            timeLimit: stage.timeLimit,
+            points: stage.points,
+          })
+          .returning();
+        if (stage.answers.length)
+          await transaction.insert(questionAnswers).values(
+            stage.answers.map((option) => ({
+              questionId: record.id,
+              text: option.text,
+              position: option.position,
+              isCorrect: option.isCorrect,
+            })),
+          );
+      }
+      return this.toDomain(definition.id, game, data.questions.length);
+    });
+  }
+
+  async findById(id: GameTypeId): Promise<Quiz | null> {
+    const [record] = await this.database
+      .select({ id: quizzes.id, game: games })
+      .from(quizzes)
+      .innerJoin(games, eq(quizzes.gameId, games.id))
+      .where(and(eq(quizzes.id, id), isNull(quizzes.deletedAt), isNull(games.deletedAt)))
+      .limit(1);
+    if (!record) return null;
+    const [stages] = await this.database
+      .select({ count: count() })
+      .from(questions)
+      .where(and(eq(questions.quizId, id), isNull(questions.deletedAt)));
+    return this.toDomain(id, record.game, stages.count);
+  }
+
+  async update(id: QuizId, data: UpdateQuizData): Promise<Quiz> {
+    return this.database.transaction(async (transaction) => {
+      const definition = await this.lockDefinition(transaction, id);
+      const [game] = await transaction
+        .update(games)
+        .set({ title: data.title, description: data.description })
+        .where(eq(games.id, definition.gameId))
+        .returning();
+      const [stages] = await transaction
+        .select({ count: count() })
+        .from(questions)
+        .where(and(eq(questions.quizId, id), isNull(questions.deletedAt)));
+      return this.toDomain(id, game, stages.count);
+    });
+  }
+
+  async delete(id: QuizId): Promise<void> {
+    await this.database.transaction(async (transaction) => {
+      const definition = await this.lockDefinition(transaction, id);
+      const [party] = await transaction
+        .select({ id: parties.id })
+        .from(parties)
+        .where(eq(parties.gameId, definition.gameId))
+        .limit(1);
+      if (party) throw new QuizHasPartiesError({ gameId: definition.gameId });
+      const deletedAt = new Date();
+      await transaction.update(quizzes).set({ deletedAt }).where(eq(quizzes.id, id));
+      await transaction.update(games).set({ deletedAt }).where(eq(games.id, definition.gameId));
+    });
+  }
+
+  async hasParties(gameId: GameId): Promise<boolean> {
+    const [party] = await this.database
+      .select({ id: parties.id })
+      .from(parties)
+      .where(eq(parties.gameId, gameId))
+      .limit(1);
+    return Boolean(party);
+  }
+
+  private async lockDefinition(transaction: DatabaseTransaction, id: string) {
+    const [definition] = await transaction
+      .select()
+      .from(quizzes)
+      .where(and(eq(quizzes.id, id), isNull(quizzes.deletedAt)));
+    if (!definition) throw new QuizNotFoundError({ quizId: id });
+    await lockGameForAuthoring(transaction, definition.gameId);
+    return definition;
+  }
+
+  private toDomain(id: string, game: typeof games.$inferSelect, stageCount: number): Quiz {
+    return new Quiz(
+      this.gameTypeIdentifier.parse(id),
+      this.gameIdentifier.parse(game.id),
+      this.projectIdentifier.parse(game.projectId),
+      game.title,
+      game.description,
+      game.createdAt,
+      stageCount,
+    );
+  }
+}

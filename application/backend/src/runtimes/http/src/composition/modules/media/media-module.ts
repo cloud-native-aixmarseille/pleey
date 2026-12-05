@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { type DynamicModule, Module } from '@nestjs/common';
 import { MediaMutationService } from '@pleey/backend-media/application';
 import {
   MediaAccessIssuer,
@@ -7,32 +7,54 @@ import {
   MediaProcessor,
 } from '@pleey/backend-media/domain';
 import {
+  DrizzleMediaAccessIssuer,
+  DrizzleMediaAssetLifecycle,
+  DrizzleMediaAssetPublisher,
   LegacyQuestionMediaMigrator,
-  MediaAssetCleanupWorker,
-  PrismaMediaAccessIssuer,
-  PrismaMediaAssetLifecycle,
-  PrismaMediaAssetPublisher,
+  MEDIA_PROCESSING_CONFIG,
+  MEDIA_STORAGE_CONFIG,
   S3MediaObjectStorage,
   SharpFfmpegMediaProcessor,
 } from '@pleey/backend-media/infrastructure';
-import { DatabaseModule } from '../database/database-module.js';
+import { createDomainError } from '@pleey/backend-primitives/errors';
+import { Capability, CapabilityErrorCode } from '@pleey/domain/capabilities';
+import type { AppRuntimeConfiguration } from '../../../configuration/app-runtime-configuration.token.js';
 
-@Module({
-  imports: [DatabaseModule],
-  providers: [
-    MediaMutationService,
-    PrismaMediaAccessIssuer,
-    { provide: MediaAccessIssuer, useExisting: PrismaMediaAccessIssuer },
-    PrismaMediaAssetLifecycle,
-    PrismaMediaAssetPublisher,
-    S3MediaObjectStorage,
-    SharpFfmpegMediaProcessor,
-    MediaAssetCleanupWorker,
-    LegacyQuestionMediaMigrator,
-    { provide: MediaAssetPublisher, useExisting: PrismaMediaAssetPublisher },
-    { provide: MediaObjectStorage, useExisting: S3MediaObjectStorage },
-    { provide: MediaProcessor, useExisting: SharpFfmpegMediaProcessor },
-  ],
-  exports: [MediaMutationService, PrismaMediaAssetLifecycle, MediaAccessIssuer],
-})
-export class MediaModule {}
+@Module({})
+export class MediaModule {
+  static register(configuration: AppRuntimeConfiguration): DynamicModule {
+    const unavailable = async (): Promise<never> => {
+      throw createDomainError(
+        { code: CapabilityErrorCode.DISABLED, messageKey: 'shared.errors.capabilityDisabled' },
+        { capability: 'media' },
+      );
+    };
+    return {
+      module: MediaModule,
+      global: true,
+      providers: [
+        MediaMutationService,
+        DrizzleMediaAssetLifecycle,
+        ...(configuration.capabilities[Capability.MEDIA]
+          ? [
+              { provide: MEDIA_STORAGE_CONFIG, useValue: configuration.mediaStorage },
+              { provide: MEDIA_PROCESSING_CONFIG, useValue: configuration.mediaProcessing },
+              DrizzleMediaAccessIssuer,
+              DrizzleMediaAssetPublisher,
+              S3MediaObjectStorage,
+              SharpFfmpegMediaProcessor,
+              LegacyQuestionMediaMigrator,
+              { provide: MediaAccessIssuer, useExisting: DrizzleMediaAccessIssuer },
+              { provide: MediaAssetPublisher, useExisting: DrizzleMediaAssetPublisher },
+              { provide: MediaObjectStorage, useExisting: S3MediaObjectStorage },
+              { provide: MediaProcessor, useExisting: SharpFfmpegMediaProcessor },
+            ]
+          : [
+              { provide: MediaAccessIssuer, useValue: { issue: unavailable } },
+              { provide: MediaAssetPublisher, useValue: { publish: unavailable, discard: unavailable } },
+            ]),
+      ],
+      exports: [MediaMutationService, DrizzleMediaAssetLifecycle, MediaAccessIssuer],
+    };
+  }
+}

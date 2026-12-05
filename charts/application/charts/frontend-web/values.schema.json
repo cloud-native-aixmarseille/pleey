@@ -21,9 +21,7 @@
             "minLength": 1
           }
         },
-        "required": [
-          "name"
-        ]
+        "required": ["name"]
       }
     },
     "global": {
@@ -45,19 +43,10 @@
           "pattern": "^(sha256:[a-f0-9]{64})?$"
         },
         "pullPolicy": {
-          "enum": [
-            "IfNotPresent",
-            "Always",
-            "Never"
-          ]
+          "enum": ["IfNotPresent", "Always", "Never"]
         }
       },
-      "required": [
-        "repository",
-        "tag",
-        "digest",
-        "pullPolicy"
-      ],
+      "required": ["repository", "tag", "digest", "pullPolicy"],
       "anyOf": [
         {
           "properties": {
@@ -97,10 +86,7 @@
           }
         }
       },
-      "required": [
-        "requests",
-        "limits"
-      ]
+      "required": ["requests", "limits"]
     },
     "podAnnotations": {
       "type": "object",
@@ -137,9 +123,7 @@
           "type": "boolean"
         }
       },
-      "required": [
-        "enabled"
-      ]
+      "required": ["enabled"]
     }
   },
   "required": [

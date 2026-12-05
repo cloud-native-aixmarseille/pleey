@@ -1,11 +1,17 @@
 import { act, renderHook } from '@testing-library/react';
+import { createElement, type PropsWithChildren } from 'react';
 import { describe, expect, it } from 'vitest';
+import { runtimeConfigurationFixture } from '../../../test-utils/fixtures/runtime-configuration-fixture';
+import { CapabilitiesProvider } from '../../shared/contexts/capabilities-context';
 import { useCaptcha } from './use-captcha';
+
+const wrapper = ({ children }: PropsWithChildren) =>
+  createElement(CapabilitiesProvider, { value: runtimeConfigurationFixture.capabilities }, children);
 
 describe('useCaptcha', () => {
   it('consumes a token only once even before React rerenders', () => {
     // Arrange
-    const { result } = renderHook(() => useCaptcha());
+    const { result } = renderHook(() => useCaptcha(), { wrapper });
     act(() => result.current.updateToken('single-use-token'));
     const consumed: (string | null)[] = [];
     // Act
@@ -20,7 +26,7 @@ describe('useCaptcha', () => {
 
   it('invalidates an expired or reset token', () => {
     // Arrange
-    const { result } = renderHook(() => useCaptcha());
+    const { result } = renderHook(() => useCaptcha(), { wrapper });
     act(() => result.current.updateToken('expired-token'));
     // Act
     act(() => result.current.updateToken(null));
@@ -30,7 +36,7 @@ describe('useCaptcha', () => {
 
   it('clears a verification failure after a successful retry', () => {
     // Arrange
-    const { result } = renderHook(() => useCaptcha());
+    const { result } = renderHook(() => useCaptcha(), { wrapper });
     act(() => result.current.reportError());
     // Act
     act(() => result.current.updateToken('new-token'));

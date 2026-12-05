@@ -41,5 +41,5 @@ export function useResetPasswordScreenState() {
     },
   });
 
-  return { form, isSubmitted, hasToken: /^[a-f0-9]{64}$/.test(token), errorMessage };
+  return { form, isSubmitted, hasToken: token.length > 0 && token.length <= 512 && !/\s/.test(token), errorMessage };
 }

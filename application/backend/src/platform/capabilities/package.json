@@ -1,0 +1,64 @@
+{
+  "name": "@pleey/backend-capabilities",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Immutable startup capabilities and native OpenFeature configuration for Pleey",
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "files": [
+    "dist/**",
+    "!dist/**/*.spec.*",
+    "!dist/test-utils/**",
+    "!dist/exports/testing.*"
+  ],
+  "exports": {
+    "./testing": {
+      "pleey-source": "./src/exports/testing.ts"
+    },
+    "./contracts": {
+      "pleey-source": "./src/exports/contracts.ts",
+      "types": "./dist/exports/contracts.d.ts",
+      "default": "./dist/exports/contracts.js"
+    },
+    "./infrastructure": {
+      "pleey-source": "./src/exports/infrastructure.ts",
+      "types": "./dist/exports/infrastructure.d.ts",
+      "default": "./dist/exports/infrastructure.js"
+    },
+    "./configuration": {
+      "pleey-source": "./src/exports/configuration.ts",
+      "types": "./dist/exports/configuration.d.ts",
+      "default": "./dist/exports/configuration.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=junit.xml --coverage.enabled --coverage.reporter=lcov --coverage.reporter=text",
+    "test:watch": "vitest --watch",
+    "lint:guards": "node ../../../../../scripts/lint-backend-package.mjs backend-capabilities",
+    "lint:ci": "pnpm lint:guards && pnpm typecheck && biome ci --config-path biome.json --error-on-warnings .",
+    "lint:fix": "biome check --config-path biome.json --write --error-on-warnings .",
+    "format": "biome format --config-path biome.json --write ."
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.5.1",
+    "@openfeature/server-sdk": "1.23.0",
+    "@openfeature/core": "^1.12.0",
+    "@openfeature/env-var-provider": "0.3.1",
+    "@pleey/backend-configuration": "workspace:*",
+    "@pleey/backend-primitives": "workspace:*",
+    "@pleey/domain": "workspace:*",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "@types/node": "^26.6.6",
+    "@vitest/coverage-v8": "^5.1.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.1"
+  }
+}

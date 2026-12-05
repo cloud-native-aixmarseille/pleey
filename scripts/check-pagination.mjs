@@ -10,46 +10,12 @@ import {
 } from "./shared/ts-analysis-harness.mjs";
 
 const metadata = ["totalCount", "overallCount", "page", "pageSize", "totalPages"];
-// ADR 0011: complete internal aggregate reads, never public collection endpoints.
-const completeReads = new Map([
-  [
-    "LegacyQuestionMediaMigrator.onModuleInit",
-    "Converts legacy assets in batches of 10 before accepting traffic; consumed rows leave the work queue.",
-  ],
-  [
-    "MediaAssetCleanupWorker.sweep",
-    "Claims bounded batches of 100 expired/orphan assets for background cleanup; no public list or total count.",
-  ],
-  ["PrismaOrganizationRepository.findByIds", "Hydrates organization IDs from one bounded membership page."],
-  [
-    "PrismaPartyManagementAdapter.findActivePartiesByHostId",
-    "Checks all conflicting active sessions before a host action.",
-  ],
-  [
-    "PrismaQuizQuestionRepository.normalizeQuestionPositions",
-    "Repairs the complete ordered aggregate before a mutation.",
-  ],
-  [
-    "PrismaQuizQuestionRepository.shiftQuestionsForInsert",
-    "Moves every affected position inside a mutation transaction.",
-  ],
-  ["PrismaQuizQuestionRepository.shiftQuestionsDown", "Moves every affected position inside a mutation transaction."],
-  ["PrismaQuizQuestionRepository.shiftQuestionsUp", "Moves every affected position inside a mutation transaction."],
-  ["QuizPartyStageCatalogEntryResolver.listStages", "Builds the complete runtime stage catalog for one game."],
-  ["PredictionPartyStageCatalogEntryResolver.listStages", "Builds the complete runtime stage catalog for one game."],
-  ["PrismaHostPartyRuntimeControlAdapter.resetPlayerProgress", "Resets all players in a party as one runtime command."],
-  [
-    "PrismaPlayerPartyRuntimeAdapter.findPartyPlayer",
-    "Reconciles duplicate identities and computes complete party standings.",
-  ],
-]);
-
-export function checkBackendPagination(projectRoot, exceptions = completeReads) {
+// ADR 0011: transport metadata plus native Drizzle page windows, ordering and transaction ownership.
+export function checkBackendPagination(projectRoot) {
   const ts = loadTypeScriptFromDirectory(projectRoot);
   const program = loadTsConfigProgram(ts, projectRoot);
   const checker = program.getTypeChecker();
   const failures = [];
-  const usedExceptions = new Set();
   const report = (node, message) =>
     failures.push(
       `${path.relative(projectRoot, node.getSourceFile().fileName)}:${node.getSourceFile().getLineAndCharacterOfPosition(node.getStart()).line + 1}: ${message}`,
@@ -86,12 +52,135 @@ export function checkBackendPagination(projectRoot, exceptions = completeReads) 
       }
     }
   };
+  const orderingFunction = (node) => {
+    node = initializer(node);
+    if (!node) return false;
+    if (ts.isConditionalExpression(node)) return orderingFunction(node.whenTrue) && orderingFunction(node.whenFalse);
+    return ["asc", "desc"].includes(symbolName(node));
+  };
   const uniqueOrder = (node) => {
     node = initializer(node);
     if (!node) return false;
+    if (ts.isSpreadElement(node)) return uniqueOrder(node.expression);
     if (ts.isConditionalExpression(node)) return uniqueOrder(node.whenTrue) && uniqueOrder(node.whenFalse);
     if (ts.isArrayLiteralExpression(node)) return uniqueOrder(node.elements.at(-1));
-    return Boolean(property(node, "id"));
+    if (ts.isCallExpression(node) && orderingFunction(node.expression)) return uniqueOrder(node.arguments[0]);
+    return ts.isPropertyAccessExpression(node) && node.name.text === "id";
+  };
+  const isNormalizer = (node) =>
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    ["normalizeQuery", "normalizePage"].includes(node.expression.name.text) &&
+    checker.getTypeAtLocation(node.expression.expression).symbol?.name === "PaginationQueryNormalizer";
+  const walk = (node, visit) => {
+    visit(node);
+    ts.forEachChild(node, (child) => walk(child, visit));
+  };
+  const transactionFor = (node) => {
+    for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) {
+      if (
+        !ts.isCallExpression(ancestor) ||
+        !ts.isPropertyAccessExpression(ancestor.expression) ||
+        ancestor.expression.name.text !== "transaction"
+      )
+        continue;
+      const isolation = property(ancestor.arguments[1], "isolationLevel");
+      const callback = ancestor.arguments[0];
+      if (
+        isolation &&
+        ts.isStringLiteral(isolation) &&
+        isolation.text === "repeatable read" &&
+        callback &&
+        ts.isArrowFunction(callback)
+      )
+        return callback.parameters[0]?.name;
+    }
+  };
+  const checkPageMethod = (method) => {
+    let normalizes = false;
+    walk(method, (node) => {
+      if (isNormalizer(node)) normalizes = true;
+    });
+    if (!normalizes) return;
+    let windows = 0;
+    const resolveArgument = (node, bindings) =>
+      node && ts.isIdentifier(node) && bindings.has(node.text) ? bindings.get(node.text) : initializer(node);
+    const helperFor = (call) =>
+      call.expression.expression.kind === ts.SyntaxKind.ThisKeyword
+        ? method.parent.members.find(
+            (member) => ts.isMethodDeclaration(member) && nameOf(member) === call.expression.name.text,
+          )
+        : undefined;
+    const bindArguments = (helper, call, bindings) =>
+      new Map(
+        helper.parameters.map((parameter, index) => [
+          parameter.name.getText(),
+          resolveArgument(call.arguments[index], bindings),
+        ]),
+      );
+    const queryChain = (expression, bindings, seen = new Set()) => {
+      const chain = new Map();
+      let receiver = expression;
+      while (ts.isCallExpression(receiver) && ts.isPropertyAccessExpression(receiver.expression)) {
+        const helper = helperFor(receiver);
+        if (helper?.body && !seen.has(helper)) {
+          const result = helper.body.statements.find(ts.isReturnStatement)?.expression;
+          if (result) {
+            const base = queryChain(result, bindArguments(helper, receiver, bindings), new Set([...seen, helper]));
+            for (const [name, arguments_] of base.chain) if (!chain.has(name)) chain.set(name, arguments_);
+            return { chain, receiver: base.receiver };
+          }
+        }
+        if (!chain.has(receiver.expression.name.text))
+          chain.set(
+            receiver.expression.name.text,
+            receiver.arguments.map((argument) => resolveArgument(argument, bindings)),
+          );
+        receiver = receiver.expression.expression;
+      }
+      return { chain, receiver: resolveArgument(receiver, bindings) };
+    };
+    const inspect = (body, bindings, inheritedTransaction, seen) => {
+      const resolve = (node) => resolveArgument(node, bindings);
+      walk(body, (node) => {
+        if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return;
+        if (node.expression.name.text === "limit") {
+          // Start at the outermost fluent call so offset can precede or follow limit.
+          let query = node;
+          while (ts.isPropertyAccessExpression(query.parent) && ts.isCallExpression(query.parent.parent))
+            query = query.parent.parent;
+          const { chain, receiver } = queryChain(query, bindings);
+          if (!chain.has("select") || !chain.has("from")) return;
+          windows++;
+          const limit = resolve(chain.get("limit")?.[0]);
+          const offset = resolve(chain.get("offset")?.[0]);
+          const origin = limit && ts.isPropertyAccessExpression(limit) ? initializer(limit.expression) : undefined;
+          if (
+            !limit ||
+            !offset ||
+            !ts.isPropertyAccessExpression(limit) ||
+            !ts.isPropertyAccessExpression(offset) ||
+            limit.name.text !== "pageSize" ||
+            offset.name.text !== "skip" ||
+            limit.expression.getText() !== offset.expression.getText() ||
+            !origin ||
+            !isNormalizer(origin)
+          )
+            report(query, "Use one PaginationQueryNormalizer window for Drizzle offset and limit (ADR 0011).");
+          if (!uniqueOrder(chain.get("orderBy")?.at(-1)))
+            report(query, "Database pages require ordering ending in id (ADR 0011).");
+          const transaction = transactionFor(node) ?? inheritedTransaction;
+          if (!transaction || resolve(receiver)?.getText() !== transaction.getText())
+            report(query, "Read page rows and counts through their repeatable read transaction (ADR 0011).");
+        }
+        const helper = helperFor(node);
+        if (!helper?.body || seen.has(helper)) return;
+        const arguments_ = bindArguments(helper, node, bindings);
+        inspect(helper.body, arguments_, transactionFor(node) ?? inheritedTransaction, new Set([...seen, helper]));
+      });
+    };
+    inspect(method.body, new Map(), undefined, new Set([method]));
+    if (windows === 0) report(method, "A normalized database page requires a bounded Drizzle row query (ADR 0011).");
   };
   const inherits = (type, wanted, seen = new Set()) => {
     type = type && checker.getNonNullableType(type);
@@ -120,6 +209,7 @@ export function checkBackendPagination(projectRoot, exceptions = completeReads) 
       continue;
     const visit = (node) => {
       if (ts.isMethodDeclaration(node)) {
+        if (node.body && source.fileName.includes("/infrastructure/")) checkPageMethod(node);
         const decorators = ts.getDecorators(node) ?? [];
         const query = decorators.find(
           (d) => ts.isCallExpression(d.expression) && symbolName(d.expression.expression) === "Query",
@@ -149,60 +239,10 @@ export function checkBackendPagination(projectRoot, exceptions = completeReads) 
           }
         }
       }
-      if (
-        ts.isCallExpression(node) &&
-        ts.isPropertyAccessExpression(node.expression) &&
-        node.expression.name.text === "findMany"
-      ) {
-        let owner = node.parent;
-        while (owner && !ts.isMethodDeclaration(owner)) owner = owner.parent;
-        const key = owner ? `${owner.parent.name?.text}.${nameOf(owner)}` : "";
-        if (exceptions.has(key)) usedExceptions.add(key);
-        else {
-          const args = node.arguments[0];
-          const take = property(args, "take");
-          const skip = property(args, "skip");
-          const normalizer = take && ts.isPropertyAccessExpression(take) ? initializer(take.expression) : undefined;
-          if (
-            !take ||
-            !skip ||
-            !ts.isPropertyAccessExpression(take) ||
-            !ts.isPropertyAccessExpression(skip) ||
-            take.name.text !== "pageSize" ||
-            skip.name.text !== "skip" ||
-            take.expression.getText() !== skip.expression.getText() ||
-            !normalizer ||
-            !ts.isCallExpression(normalizer) ||
-            !ts.isPropertyAccessExpression(normalizer.expression) ||
-            checker.getTypeAtLocation(normalizer.expression.expression).symbol?.name !== "PaginationQueryNormalizer"
-          )
-            report(node, "Use a window produced by PaginationQueryNormalizer for skip and take (ADR 0011).");
-          if (!property(args, "skip") || !property(args, "take") || !uniqueOrder(property(args, "orderBy")))
-            report(
-              node,
-              "Database lists require skip, take, and ordering ending in id; complete internal reads need an exact documented exception (ADR 0011).",
-            );
-          let transaction = node.parent;
-          while (
-            transaction &&
-            !(
-              ts.isCallExpression(transaction) &&
-              ts.isPropertyAccessExpression(transaction.expression) &&
-              transaction.expression.name.text === "$transaction"
-            )
-          )
-            transaction = transaction.parent;
-          const isolation = transaction && property(transaction.arguments[1], "isolationLevel");
-          if (!isolation || !ts.isStringLiteral(isolation) || isolation.text !== "RepeatableRead")
-            report(node, "Read page rows and counts in a RepeatableRead transaction (ADR 0011).");
-        }
-      }
       ts.forEachChild(node, visit);
     };
     visit(source);
   }
-  for (const key of exceptions.keys())
-    if (!usedExceptions.has(key)) failures.push(`Stale pagination exception: ${key}`);
   return failures;
 }
 
@@ -265,21 +305,7 @@ export function runProject(projectName) {
   const project = resolveAppProject(projectName);
   let failures;
   if (project.kind === "backend") {
-    const owners = {
-      LegacyQuestionMediaMigrator: "media",
-      MediaAssetCleanupWorker: "media",
-      PrismaOrganizationRepository: "workspaces",
-      PrismaPartyManagementAdapter: "parties",
-      PrismaQuizQuestionRepository: "games",
-      QuizPartyStageCatalogEntryResolver: "parties",
-      PredictionPartyStageCatalogEntryResolver: "parties",
-      PrismaHostPartyRuntimeControlAdapter: "parties",
-      PrismaPlayerPartyRuntimeAdapter: "parties",
-    };
-    const exceptions = new Map(
-      [...completeReads].filter(([method]) => `backend-${owners[method.split(".")[0]]}` === projectName),
-    );
-    failures = checkBackendPagination(project.root, exceptions);
+    failures = checkBackendPagination(project.root);
   } else {
     const require = createRequire(path.join(project.root, "package.json"));
     const schemaPath = [

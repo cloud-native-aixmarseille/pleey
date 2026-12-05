@@ -1,64 +1,51 @@
 enabled: true
-nameOverride: ''
+nameOverride: ""
 imagePullSecrets: []
 config:
   environment:
     NODE_ENV: production
-    JWT_ACCESS_EXPIRES_IN_SECONDS: '3600'
-    JWT_REFRESH_EXPIRES_IN_SECONDS: '1209600'
     MEDIA_STORAGE_ENDPOINT: http://pleey-seaweedfs-s3:8333
     MEDIA_STORAGE_REGION: us-east-1
     MEDIA_STORAGE_BUCKET: pleey-media
-    MEDIA_STORAGE_FORCE_PATH_STYLE: 'true'
+    MEDIA_STORAGE_FORCE_PATH_STYLE: "true"
     MEDIA_PUBLIC_BASE_URL: https://pleey.example.com/pleey-media
-    MEDIA_REQUIRE_HTTPS: 'false'
-    MEDIA_ACCESS_TTL_SECONDS: '300'
-    MEDIA_PROCESSING_TIMEOUT_MS: '120000'
-    MEDIA_PROCESSING_CONCURRENCY: '1'
-    MEDIA_PROCESSING_MEMORY_LIMIT_MB: '1024'
+    MEDIA_REQUIRE_HTTPS: "false"
+    MEDIA_ACCESS_TTL_SECONDS: "300"
+    MEDIA_PROCESSING_TIMEOUT_MS: "120000"
+    MEDIA_PROCESSING_CONCURRENCY: "1"
+    MEDIA_PROCESSING_MEMORY_LIMIT_MB: "1024"
     FRONTEND_URL: https://pleey.example.com
-    FRONTEND_REQUIRE_HTTPS: 'true'
+    FRONTEND_REQUIRE_HTTPS: "true"
     SMTP_HOST: smtp.example.com
-    SMTP_PORT: '587'
+    SMTP_PORT: "587"
     SMTP_FROM: Pleey <noreply@pleey.example.com>
-    SMTP_SECURE: 'false'
-    SMTP_REQUIRE_TLS: 'true'
-    PASSWORD_RESET_TOKEN_LIFETIME_MINUTES: '30'
-    CORS_ORIGIN: https://pleey.example.com
-    TRUSTED_PROXY_CIDRS: ''
-    PORT: '3001'
-    PARTY_SESSION_RECOVERY_WINDOW_MS: '300000'
-    PLAYABLE_CONTENT_IMPORT_MAX_FILE_SIZE_BYTES: '5242880'
-    GRAPHQL_GRAPHIQL_ENABLED: 'false'
-    GRAPHQL_INTROSPECTION_ENABLED: 'false'
-    OTEL_CONSOLE_DIAGNOSTICS_ENABLED: 'false'
-    OTEL_CONSOLE_EXPORTERS_ENABLED: 'false'
-    OTEL_CONSOLE_LOGS_ENABLED: 'true'
-    FEEDBACK_URL: ''
-    I18N_WATCH_ENABLED: 'false'
+    SMTP_SECURE: "false"
+    SMTP_REQUIRE_TLS: "true"
+    PASSWORD_RESET_TOKEN_LIFETIME_MINUTES: "30"
+    TRUSTED_PROXY_CIDRS: ""
+    PORT: "3000"
+    PLAYABLE_CONTENT_IMPORT_MAX_FILE_SIZE_BYTES: "5242880"
+    GRAPHQL_GRAPHIQL_ENABLED: "false"
+    GRAPHQL_INTROSPECTION_ENABLED: "false"
+    OTEL_CONSOLE_DIAGNOSTICS_ENABLED: "false"
+    OTEL_CONSOLE_EXPORTERS_ENABLED: "false"
+    OTEL_CONSOLE_LOGS_ENABLED: "true"
+    FEEDBACK_URL: ""
+    I18N_WATCH_ENABLED: "false"
+    REALTIME_PORT: "3001"
+    PLEEY_CAPABILITY_EMAIL: "false"
+    PLEEY_CAPABILITY_MEDIA: "false"
+    PLEEY_CAPABILITY_IMPORTS: "false"
+    PLEEY_CAPABILITY_CAPTCHA: "false"
+    PLEEY_CAPABILITY_DISTRIBUTED_PARTIES: "false"
   secrets:
     DATABASE_URL:
       name: pleey-runtime
       key: DATABASE_URL
-    JWT_SECRET:
+    BETTER_AUTH_SECRET:
       name: pleey-runtime
-      key: JWT_SECRET
-    JWT_REFRESH_SECRET:
-      name: pleey-runtime
-      key: JWT_REFRESH_SECRET
-    CAP_SECRET:
-      name: pleey-runtime
-      key: CAP_SECRET
-    VALKEY_URL:
-      name: pleey-runtime
-      key: VALKEY_URL
-    MEDIA_STORAGE_ACCESS_KEY_ID:
-      name: pleey-runtime
-      key: MEDIA_STORAGE_ACCESS_KEY_ID
-    MEDIA_STORAGE_SECRET_ACCESS_KEY:
-      name: pleey-runtime
-      key: MEDIA_STORAGE_SECRET_ACCESS_KEY
-  secretRevision: ''
+      key: BETTER_AUTH_SECRET
+  secretRevision: ""
   caBundleSecret: null
 roles:
   http:
@@ -66,7 +53,7 @@ roles:
     image:
       repository: ghcr.io/cloud-native-aixmarseille/pleey/backend-http
       tag: 2.0.0
-      digest: ''
+      digest: ""
       pullPolicy: IfNotPresent
     replicas: 1
     resources:
@@ -74,7 +61,7 @@ roles:
         cpu: 100m
         memory: 256Mi
       limits:
-        cpu: '2'
+        cpu: "2"
         memory: 2Gi
     podAnnotations: {}
     nodeSelector: {}
@@ -82,19 +69,20 @@ roles:
     affinity: {}
     topologySpreadConstraints: []
     terminationGracePeriodSeconds: 45
+    databaseMaxConnections: 10
   migrate:
     enabled: true
     image:
       repository: ghcr.io/cloud-native-aixmarseille/pleey/backend-migrate
       tag: 2.0.0
-      digest: ''
+      digest: ""
       pullPolicy: IfNotPresent
     resources:
       requests:
         cpu: 100m
         memory: 128Mi
       limits:
-        cpu: '1'
+        cpu: "1"
         memory: 512Mi
     podAnnotations: {}
     nodeSelector: {}
@@ -102,5 +90,77 @@ roles:
     affinity: {}
     backoffLimit: 2
     activeDeadlineSeconds: 300
+  realtime:
+    enabled: true
+    image:
+      repository: ghcr.io/cloud-native-aixmarseille/pleey/backend-realtime
+      tag: 2.0.0
+      digest: ""
+      pullPolicy: IfNotPresent
+    replicas: 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: "2"
+        memory: 1Gi
+    podAnnotations: {}
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+    topologySpreadConstraints: []
+    terminationGracePeriodSeconds: 45
+    databaseMaxConnections: 10
+  worker:
+    enabled: true
+    image:
+      repository: ghcr.io/cloud-native-aixmarseille/pleey/backend-worker
+      tag: 2.0.0
+      digest: ""
+      pullPolicy: IfNotPresent
+    replicas: 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: "2"
+        memory: 512Mi
+    podAnnotations: {}
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+    topologySpreadConstraints: []
+    terminationGracePeriodSeconds: 45
+    databaseMaxConnections: 5
+  bundle:
+    enabled: false
+    image:
+      repository: ghcr.io/cloud-native-aixmarseille/pleey/backend-bundle
+      tag: 2.0.0
+      digest: ""
+      pullPolicy: IfNotPresent
+    replicas: 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: "2"
+        memory: 2Gi
+    podAnnotations: {}
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+    topologySpreadConstraints: []
+    terminationGracePeriodSeconds: 45
+    databaseMaxConnections: 10
+  admin:
+    image:
+      repository: ghcr.io/cloud-native-aixmarseille/pleey/backend-admin
+      tag: 2.0.0
+      digest: ""
+      pullPolicy: IfNotPresent
 tests:
   enabled: true

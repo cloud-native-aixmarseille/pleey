@@ -7,8 +7,6 @@ import {
   ProjectMigrationTargetRequiredError,
   ProjectNotFoundError,
 } from '../../../domain/projects/errors/index.js';
-import type { ProjectRepository } from '../../../domain/projects/ports/project.repository.js';
-import { ProjectRepositoryProvider } from '../../../domain/projects/ports/project.repository.js';
 import { WorkspaceGameManagementPort } from '../../ports/workspace-game-management.port.js';
 import { ProjectPermissionService } from '../services/project-permission-service.js';
 
@@ -16,54 +14,47 @@ import { ProjectPermissionService } from '../services/project-permission-service
 export class DeleteProjectUseCase {
   constructor(
     private readonly projectPermissions: ProjectPermissionService,
-    @Inject(ProjectRepositoryProvider)
-    private readonly projectRepository: ProjectRepository,
     @Inject(WorkspaceGameManagementPort)
     private readonly workspaceGameManagement: WorkspaceGameManagementPort,
   ) {}
 
   async execute(projectId: ProjectId, requestingUserId: UserId, migrationProjectId?: ProjectId): Promise<void> {
-    const project = await this.projectRepository.findById(projectId);
+    await this.workspaceGameManagement.removeProject(
+      projectId,
+      requestingUserId,
+      migrationProjectId,
+      ({ project, membership, projectCount, gameCount: projectGameCount, target: migrationProject }) => {
+        if (!project || !membership) {
+          throw new ProjectNotFoundError({ projectId });
+        }
 
-    if (!project) {
-      throw new ProjectNotFoundError({ projectId });
-    }
+        const access = this.projectPermissions.projectAccess(project, membership, projectCount);
+        this.projectPermissions.assertAllowed(access.permissions.delete, projectId);
 
-    const membership = await this.projectPermissions.requireMembership(project, requestingUserId);
-    const projectCount = await this.projectRepository.countByOrganization(project.organizationId);
-    const access = this.projectPermissions.projectAccess(project, membership, projectCount);
-    this.projectPermissions.assertAllowed(access.permissions.delete, projectId);
+        if (projectGameCount > 0) {
+          if (migrationProjectId === undefined || migrationProjectId === null) {
+            throw new ProjectMigrationTargetRequiredError({
+              projectGameCount,
+              projectId,
+            });
+          }
 
-    const projectGameCount = await this.workspaceGameManagement.countProjectGames(projectId);
+          if (migrationProjectId === projectId) {
+            throw new ProjectMigrationTargetInvalidError({
+              migrationProjectId,
+              projectId,
+            });
+          }
 
-    if (projectGameCount > 0) {
-      if (migrationProjectId === undefined || migrationProjectId === null) {
-        throw new ProjectMigrationTargetRequiredError({
-          projectGameCount,
-          projectId,
-        });
-      }
-
-      if (migrationProjectId === projectId) {
-        throw new ProjectMigrationTargetInvalidError({
-          migrationProjectId,
-          projectId,
-        });
-      }
-
-      const migrationProject = await this.projectRepository.findById(migrationProjectId);
-
-      if (!migrationProject || migrationProject.organizationId !== project.organizationId) {
-        throw new ProjectMigrationTargetNotFoundError({
-          migrationProjectId,
-          organizationId: project.organizationId,
-          projectId,
-        });
-      }
-
-      await this.workspaceGameManagement.reassignProjectGames(projectId, migrationProjectId);
-    }
-
-    await this.projectRepository.delete(projectId);
+          if (!migrationProject || migrationProject.organizationId !== project.organizationId) {
+            throw new ProjectMigrationTargetNotFoundError({
+              migrationProjectId,
+              organizationId: project.organizationId,
+              projectId,
+            });
+          }
+        }
+      },
+    );
   }
 }

@@ -12,11 +12,7 @@ or {
       r"['\"](?:src/)?(?:composition|configuration)(?:/.*)?['\"]",
       r"['\"].*/(?:composition|configuration)(?:/.*)?['\"]"
     },
-    register_diagnostic(
-      span = $source,
-      message = "Backend application/domain layers must not import infrastructure, presentation, or runtime composition/configuration code. Depend on domain/application contracts and bind adapters at the composition boundary.",
-      severity = "error"
-    )
+    register_diagnostic(span=$source, message="Backend application/domain layers must not import infrastructure, presentation, or runtime composition/configuration code. Depend on domain/application contracts and bind adapters at the composition boundary.", severity="error")
   },
   JsExportFromClause() as $statement where {
     $statement <: contains JsModuleSource() as $source,
@@ -28,10 +24,6 @@ or {
       r"['\"](?:src/)?(?:composition|configuration)(?:/.*)?['\"]",
       r"['\"].*/(?:composition|configuration)(?:/.*)?['\"]"
     },
-    register_diagnostic(
-      span = $source,
-      message = "Backend application/domain layers must not re-export infrastructure, presentation, or runtime composition/configuration code. Depend on domain/application contracts and bind adapters at the composition boundary.",
-      severity = "error"
-    )
+    register_diagnostic(span=$source, message="Backend application/domain layers must not re-export infrastructure, presentation, or runtime composition/configuration code. Depend on domain/application contracts and bind adapters at the composition boundary.", severity="error")
   }
 }

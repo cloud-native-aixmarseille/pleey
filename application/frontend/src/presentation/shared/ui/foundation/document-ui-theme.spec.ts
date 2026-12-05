@@ -5,6 +5,23 @@ import { createUiThemeFromDocument } from './document-ui-theme';
 import { uiThemes } from './ui-theme-definition';
 
 describe('UI themes from documents', () => {
+  it('removes media from rendering when disabled without changing saved references', () => {
+    // Arrange
+    const document = new ThemeFixtureFactory().createDocument({
+      overrides: {
+        assets: {
+          logoAssetId: 'example-asset',
+        },
+      },
+    });
+    // Act
+    const enabled = createUiThemeFromDocument(document);
+    const disabled = createUiThemeFromDocument(document, false);
+    // Assert
+    expect(enabled.seed.assets).toEqual(document.overrides.assets);
+    expect(disabled.seed.assets).toBeUndefined();
+    expect(document.overrides.assets).toEqual({ logoAssetId: 'example-asset' });
+  });
   it.each(['cyber-arcade', 'solar-grid'] as const)(
     'preserves the curated %s tokens with empty overrides',
     (baseThemeId) => {

@@ -1,0 +1,109 @@
+{{- range $name := list "http" "realtime" "worker" "bundle" }}
+{{- $role := index $.Values.roles $name }}
+{{- if $role.enabled }}
+{{- $secrets := include "pleey.backend.roleSecrets" (dict "root" $ "role" $name) | fromYaml }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pleey.backend.name" $ }}-backend-{{ $name }}
+  labels:
+    {{- include "pleey.backend.roleLabels" (dict "root" $ "role" $name) | nindent 4 }}
+spec:
+  replicas: {{ $role.replicas }}
+  # One realtime incarnation; HTTP and ordinary consumers can roll independently.
+  {{- if or (eq $name "realtime") (eq $name "bundle") }}
+  strategy: {type: Recreate}
+  {{- else }}
+  strategy: {type: RollingUpdate, rollingUpdate: {maxSurge: 1, maxUnavailable: 0}}
+  {{- end }}
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      {{- include "pleey.backend.roleSelector" (dict "root" $ "role" $name) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pleey.backend.roleSelector" (dict "root" $ "role" $name) | nindent 8 }}
+        app.kubernetes.io/part-of: pleey
+      annotations:
+        {{- with $role.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        checksum/config: {{ toJson $.Values.config.environment | sha256sum | quote }}
+        checksum/secret-references: {{ toJson (dict "secrets" $.Values.config.secrets "caBundleSecret" $.Values.config.caBundleSecret) | sha256sum | quote }}
+        pleey.io/secret-revision: {{ $.Values.config.secretRevision | quote }}
+    spec:
+      serviceAccountName: {{ include "pleey.backend.name" $ }}-backend
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "pleey.backend.security" . | nindent 8 }}
+      terminationGracePeriodSeconds: {{ $role.terminationGracePeriodSeconds }}
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      nodeSelector: {{ toYaml $role.nodeSelector | nindent 8 }}
+      tolerations: {{ toYaml $role.tolerations | nindent 8 }}
+      affinity: {{ toYaml $role.affinity | nindent 8 }}
+      topologySpreadConstraints: {{ toYaml $role.topologySpreadConstraints | nindent 8 }}
+      containers:
+        - name: backend-{{ $name }}
+          image: {{ include "pleey.backend.image" $role.image | quote }}
+          imagePullPolicy: {{ $role.image.pullPolicy }}
+          securityContext:
+            {{- include "pleey.backend.containerSecurity" . | nindent 12 }}
+          ports:
+            - {name: http, containerPort: 3000}
+            {{- if or (eq $name "realtime") (eq $name "bundle") }}
+            - {name: realtime, containerPort: 3001}
+            {{- end }}
+          env:
+            - name: DATABASE_MAX_CONNECTIONS
+              value: {{ $role.databaseMaxConnections | quote }}
+            {{- if $.Values.config.caBundleSecret }}
+            - name: NODE_EXTRA_CA_CERTS
+              value: /etc/pleey/ca-bundle.pem
+            {{- end }}
+            {{- include "pleey.backend.environment" (dict "root" $ "secrets" $secrets) | nindent 12 }}
+          resources: {{ toYaml $role.resources | nindent 12 }}
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          volumeMounts:
+            - {name: credentials, mountPath: /run/secrets/pleey, readOnly: true}
+            - {name: temporary, mountPath: /tmp}
+            {{- if $.Values.config.caBundleSecret }}
+            - {name: trusted-ca, mountPath: /etc/pleey, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: credentials
+          projected:
+            defaultMode: 0440
+            sources:
+              {{- range $name, $secret := $secrets }}
+              - secret:
+                  name: {{ $secret.name | quote }}
+                  items: [{key: {{ $secret.key | quote }}, path: {{ $name | quote }}}]
+              {{- end }}
+        {{- with $.Values.config.caBundleSecret }}
+        - name: trusted-ca
+          secret:
+            secretName: {{ .name | quote }}
+            items: [{key: {{ .key | quote }}, path: ca-bundle.pem}]
+        {{- end }}
+        - name: temporary
+          emptyDir: {sizeLimit: 256Mi}
+---
+{{- end }}
+{{- end }}

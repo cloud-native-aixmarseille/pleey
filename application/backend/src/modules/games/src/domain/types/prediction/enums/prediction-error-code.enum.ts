@@ -19,9 +19,9 @@ export const PREDICTION_ERROR_DEFINITIONS: Readonly<
     code: PredictionErrorCode.PROMPT_NOT_FOUND,
     messageKey: SHARED_ERROR_TRANSLATION_KEYS[PredictionErrorCode.PROMPT_NOT_FOUND],
   },
-  [PredictionErrorCode.PREDICTION_HAS_ACTIVE_PARTY]: {
-    code: PredictionErrorCode.PREDICTION_HAS_ACTIVE_PARTY,
-    messageKey: SHARED_ERROR_TRANSLATION_KEYS[PredictionErrorCode.PREDICTION_HAS_ACTIVE_PARTY],
+  [PredictionErrorCode.PREDICTION_HAS_PARTIES]: {
+    code: PredictionErrorCode.PREDICTION_HAS_PARTIES,
+    messageKey: SHARED_ERROR_TRANSLATION_KEYS[PredictionErrorCode.PREDICTION_HAS_PARTIES],
   },
   [PredictionErrorCode.INVALID_CORRECT_OPTION]: {
     code: PredictionErrorCode.INVALID_CORRECT_OPTION,

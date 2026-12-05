@@ -2,17 +2,14 @@ import { createUserFixture, createUserRepositoryMock } from '@pleey/backend-iden
 import { backendTestIdentifiers } from '@pleey/backend-primitives/testing';
 import { OrganizationRole } from '@pleey/domain/organization';
 import { OrganizationErrorCode } from '../../../domain/organizations/enums/organization-error-code.enum.js';
-import { OrganizationMembershipPolicy } from '../../../domain/organizations/services/organization-membership-policy.js';
 import { createOrganizationMemberFixture } from '../../../test-utils/fixtures/unit/organization-member.fixture.js';
+import { createWorkspacePermissionServices } from '../../../test-utils/fixtures/workspace-permission-fixture-factory.js';
 import {
   createOrganizationMemberRepositoryMock,
   createOrganizationRepositoryMock,
 } from '../../../test-utils/mock-factories/organization.mock-factory.js';
 import type { AddMemberDto } from '../dto/add-member-dto.js';
-import { OrganizationMembershipAccessService } from '../services/organization-membership-access.service.js';
 import { AddMemberToOrganizationUseCase } from './add-member-to-organization-use-case.js';
-
-const membershipPolicy = new OrganizationMembershipPolicy();
 
 describe('AddMemberToOrganizationUseCase', () => {
   it('throws when organization does not exist', async () => {
@@ -26,15 +23,14 @@ describe('AddMemberToOrganizationUseCase', () => {
         email: 'captain@pleey.io',
       }),
     });
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      organizationRepository as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
+    const organizationMembershipAccess = createWorkspacePermissionServices(
+      memberRepository,
+      organizationRepository,
+    ).membershipAccess;
 
     const useCase = new AddMemberToOrganizationUseCase(
       organizationMembershipAccess,
-      memberRepository as never,
+      memberRepository,
       userRepository as never,
     );
 
@@ -67,15 +63,14 @@ describe('AddMemberToOrganizationUseCase', () => {
     vi.mocked(memberRepository.findByOrganizationAndUser)
       .mockResolvedValueOnce(createOrganizationMemberFixture({ role: OrganizationRole.MEMBER }) as never)
       .mockResolvedValueOnce(null);
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      organizationRepository as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
+    const organizationMembershipAccess = createWorkspacePermissionServices(
+      memberRepository,
+      organizationRepository,
+    ).membershipAccess;
 
     const useCase = new AddMemberToOrganizationUseCase(
       organizationMembershipAccess,
-      memberRepository as never,
+      memberRepository,
       userRepository as never,
     );
 
@@ -101,15 +96,14 @@ describe('AddMemberToOrganizationUseCase', () => {
       findByOrganizationAndUser: createOrganizationMemberFixture({ role: OrganizationRole.MANAGER }) as never,
     });
     const userRepository = createUserRepositoryMock();
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      organizationRepository as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
+    const organizationMembershipAccess = createWorkspacePermissionServices(
+      memberRepository,
+      organizationRepository,
+    ).membershipAccess;
 
     const useCase = new AddMemberToOrganizationUseCase(
       organizationMembershipAccess,
-      memberRepository as never,
+      memberRepository,
       userRepository as never,
     );
 
@@ -146,15 +140,14 @@ describe('AddMemberToOrganizationUseCase', () => {
     vi.mocked(memberRepository.findByOrganizationAndUser)
       .mockResolvedValueOnce(createOrganizationMemberFixture({ role: OrganizationRole.MANAGER }) as never)
       .mockResolvedValueOnce(null);
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      organizationRepository as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
+    const organizationMembershipAccess = createWorkspacePermissionServices(
+      memberRepository,
+      organizationRepository,
+    ).membershipAccess;
 
     const useCase = new AddMemberToOrganizationUseCase(
       organizationMembershipAccess,
-      memberRepository as never,
+      memberRepository,
       userRepository as never,
     );
 
@@ -192,15 +185,14 @@ describe('AddMemberToOrganizationUseCase', () => {
     vi.mocked(memberRepository.findByOrganizationAndUser)
       .mockResolvedValueOnce(createOrganizationMemberFixture({ role: OrganizationRole.MANAGER }) as never)
       .mockResolvedValueOnce(null);
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      organizationRepository as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
+    const organizationMembershipAccess = createWorkspacePermissionServices(
+      memberRepository,
+      organizationRepository,
+    ).membershipAccess;
 
     const useCase = new AddMemberToOrganizationUseCase(
       organizationMembershipAccess,
-      memberRepository as never,
+      memberRepository,
       userRepository as never,
     );
 
@@ -240,15 +232,14 @@ describe('AddMemberToOrganizationUseCase', () => {
     vi.mocked(memberRepository.findByOrganizationAndUser)
       .mockResolvedValueOnce(createOrganizationMemberFixture({ role: OrganizationRole.OWNER }) as never)
       .mockResolvedValueOnce(null);
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      organizationRepository as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
+    const organizationMembershipAccess = createWorkspacePermissionServices(
+      memberRepository,
+      organizationRepository,
+    ).membershipAccess;
 
     const useCase = new AddMemberToOrganizationUseCase(
       organizationMembershipAccess,
-      memberRepository as never,
+      memberRepository,
       userRepository as never,
     );
 
@@ -283,15 +274,14 @@ describe('AddMemberToOrganizationUseCase', () => {
     const userRepository = createUserRepositoryMock({
       findByUsername: null,
     });
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      organizationRepository as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
+    const organizationMembershipAccess = createWorkspacePermissionServices(
+      memberRepository,
+      organizationRepository,
+    ).membershipAccess;
 
     const useCase = new AddMemberToOrganizationUseCase(
       organizationMembershipAccess,
-      memberRepository as never,
+      memberRepository,
       userRepository as never,
     );
 

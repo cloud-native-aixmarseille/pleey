@@ -1,7 +1,7 @@
 import type { ThemeDocument } from '@pleey/domain/theme';
 import type { UiThemeSeed } from './ui-theme-contract';
 import { createUiThemeDefinition, findUiTheme } from './ui-theme-definition';
-export function createUiThemeFromDocument(document: ThemeDocument) {
+export function createUiThemeFromDocument(document: ThemeDocument, mediaEnabled = true) {
   const base = findUiTheme(document.baseThemeId).seed;
   const overrides = document.overrides;
   const semantic = (scheme: 'light' | 'dark') => {
@@ -23,7 +23,7 @@ export function createUiThemeFromDocument(document: ThemeDocument) {
     ...base,
     id: document.baseThemeId,
     name: document.name,
-    assets: overrides.assets,
+    assets: mediaEnabled ? overrides.assets : undefined,
     colorScales: { ...base.colorScales, ...overrides.colorScales },
     radius: { ...base.radius, ...overrides.radius },
     spacing: { ...base.spacing, ...overrides.spacing },

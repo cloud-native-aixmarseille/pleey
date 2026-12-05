@@ -1,8 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { S3Client } from '@aws-sdk/client-s3';
-import { type PrismaService } from '@pleey/backend-database/runtime';
-import { type Mocked, type MockInstance, vi } from 'vitest';
-import type { MediaObjectStorage } from '../../../domain/ports/media-object-storage.port.js';
+import { type MockInstance, vi } from 'vitest';
 import type { ProcessedMedia } from '../../../domain/ports/media-processor.port.js';
 import type { MediaStorageConfig } from '../../../infrastructure/media-config.token.js';
 import { S3MediaObjectStorage } from '../../../infrastructure/s3-media-object-storage.js';
@@ -37,24 +35,4 @@ export class MediaStorageFixture {
     this.storage.onModuleDestroy();
     this.send.mockRestore();
   }
-}
-
-export class MediaAccessIssuerFixture {
-  readonly asset = {
-    id: '41bcbca0-6c23-467f-926b-0365fd618229',
-    objectKey: 'quiz/41bcbca0-6c23-467f-926b-0365fd618229.webp',
-    mimeType: 'image/webp',
-  };
-  readonly grant = {
-    uri: 'https://delivery.example.test/quiz/asset.webp?X-Amz-Signature=signature',
-    expiresAt: '2026-09-28T00:05:00.000Z',
-  };
-  readonly findFirst = vi.fn().mockResolvedValue(this.asset);
-  readonly prisma = { mediaAsset: { findFirst: this.findFirst } } as unknown as PrismaService;
-  readonly storage: Mocked<MediaObjectStorage> = {
-    put: vi.fn(),
-    delete: vi.fn(),
-    objectUri: vi.fn(),
-    signReadUrl: vi.fn().mockResolvedValue(this.grant),
-  };
 }

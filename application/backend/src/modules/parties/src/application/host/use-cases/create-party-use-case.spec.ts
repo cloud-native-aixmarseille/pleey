@@ -1,11 +1,14 @@
 import { ThemeFixtureFactory, ThemeSelectionServiceMockFactory } from '@pleey/backend-themes/testing';
-import { createWorkspacePermissionServices } from '@pleey/backend-workspaces/testing';
+import {
+  createOrganizationMemberRepositoryMock,
+  createWorkspacePermissionServices,
+} from '@pleey/backend-workspaces/testing';
 import 'reflect-metadata';
 import { createPasswordServiceMock } from '@pleey/backend-identity/testing';
 import { backendTestIdentifiers } from '@pleey/backend-primitives/testing';
-import { createOrganizationMemberRepositoryMock } from '@pleey/backend-workspaces/testing';
+
 import { GameErrorCode } from '@pleey/domain/errors';
-import { DEFAULT_PARTY_SETTINGS } from '@pleey/domain/party';
+import { DEFAULT_PARTY_SETTINGS, PartyRole, PartyStatus } from '@pleey/domain/party';
 import { describe, expect, it, vi } from 'vitest';
 import { PinAlreadyInUseError } from '../../../domain/errors/pin-already-in-use.error.js';
 import { PartySettingsResolver } from '../../../domain/shared/services/party-settings-resolver.js';
@@ -15,15 +18,13 @@ import { CreatePartyUseCase } from './create-party-use-case.js';
 
 const partyPinIdentifier = new PartyPinIdentifier();
 const defaultCommand = {
+  sessionId: 'native-session-id',
   gameId: backendTestIdentifiers.game(17),
   hostUserId: backendTestIdentifiers.user(42),
 };
 
 describe('CreatePartyUseCase', () => {
   function arrangeCreatePartyUseCase() {
-    const broadcastPartyObservationUseCase = {
-      broadcastIfPresent: vi.fn().mockResolvedValue(undefined),
-    };
     const partyManagement = {
       findManagedGame: vi.fn().mockResolvedValue({
         gameId: backendTestIdentifiers.game(17),
@@ -37,8 +38,8 @@ describe('CreatePartyUseCase', () => {
         partyId: backendTestIdentifiers.party(21),
         gameId: backendTestIdentifiers.game(17),
         pin: '123456',
-        status: 'WAITING',
-        role: 'HOST',
+        status: PartyStatus.WAITING,
+        role: PartyRole.HOST,
         createdAt: new Date('2026-04-13T12:00:00.000Z'),
       }),
     };
@@ -59,7 +60,6 @@ describe('CreatePartyUseCase', () => {
       partyManagement as never,
       createWorkspacePermissionServices(memberRepository).organizationAuthorization,
       gamePermissionResolver as unknown as GamePermissionResolver,
-      broadcastPartyObservationUseCase as never,
       partySettingsResolver,
       partyPinIdentifier,
       passwordService,
@@ -73,7 +73,6 @@ describe('CreatePartyUseCase', () => {
       memberRepository,
       passwordService,
       gamePermissionResolver,
-      broadcastPartyObservationUseCase,
     };
   }
 
@@ -117,8 +116,7 @@ describe('CreatePartyUseCase', () => {
 
   it('creates a host-owned party for an authorized member', async () => {
     // Arrange
-    const { useCase, memberRepository, partyManagement, gamePermissionResolver, broadcastPartyObservationUseCase } =
-      arrangeCreatePartyUseCase();
+    const { useCase, memberRepository, partyManagement, gamePermissionResolver } = arrangeCreatePartyUseCase();
 
     // Act
     const result = await useCase.execute(defaultCommand);
@@ -139,15 +137,12 @@ describe('CreatePartyUseCase', () => {
         settings: DEFAULT_PARTY_SETTINGS,
       }),
     );
-    expect(broadcastPartyObservationUseCase.broadcastIfPresent).toHaveBeenCalledWith({
-      partyId: backendTestIdentifiers.party(21),
-    });
     expect(result).toEqual({
       partyId: backendTestIdentifiers.party(21),
       gameId: backendTestIdentifiers.game(17),
       pin: '123456',
-      status: 'WAITING',
-      role: 'HOST',
+      status: PartyStatus.WAITING,
+      role: PartyRole.HOST,
       createdAt: new Date('2026-04-13T12:00:00.000Z'),
     });
   });
@@ -224,8 +219,8 @@ describe('CreatePartyUseCase', () => {
       partyId: backendTestIdentifiers.party(88),
       gameId: backendTestIdentifiers.game(17),
       pin: '654321',
-      status: 'WAITING',
-      role: 'HOST',
+      status: PartyStatus.WAITING,
+      role: PartyRole.HOST,
       createdAt: new Date('2026-04-13T12:30:00.000Z'),
     });
 

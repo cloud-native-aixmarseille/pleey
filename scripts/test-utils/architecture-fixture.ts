@@ -62,6 +62,17 @@ export function createArchitectureFixture() {
   return {
     write,
     close: () => rmSync(root, { recursive: true, force: true }),
+    checkExports: () =>
+      spawnSync(process.execPath, [join(repository, "scripts/find-unused-exports.mjs"), join(root, "exports-check")], {
+        encoding: "utf8",
+        timeout: 10_000,
+      }),
+    checkTestOnlyExports: () =>
+      spawnSync(
+        process.execPath,
+        [join(repository, "scripts/check-test-only-exports.mjs"), join(root, "exports-check")],
+        { encoding: "utf8", timeout: 10_000 },
+      ),
     lintCore: () =>
       spawnSync(
         process.execPath,

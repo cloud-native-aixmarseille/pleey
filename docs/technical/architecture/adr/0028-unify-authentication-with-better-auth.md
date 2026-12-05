@@ -94,3 +94,38 @@ Qualify the actual wrapper and HTTP integration. Resolve the previously observed
 - [Better Auth email/password and recovery](https://better-auth.com/docs/authentication/email-password)
 - [Better Auth Admin plugin](https://better-auth.com/docs/plugins/admin) and [official CLI](https://better-auth.com/docs/concepts/cli#create-admin)
 - [Community Nest integration](https://github.com/ThallesP/nestjs-better-auth)
+
+## Shared-network authentication protection (validated 2026-12-03)
+
+The implementation audit confirmed that Better Auth's native special rule applies three sign-in attempts per ten seconds per IP, including anonymous sign-in. Its default would reject legitimate shared-network bursts well below Pleey's 200-player party requirement. See the [native rate-limit guidance](https://better-auth.com/docs/concepts/rate-limit) and the qualified package's `api/rate-limiter` implementation.
+
+The owner approved keeping Better Auth's native database IP limiter and supplementing it with account-specific `rate-limiter-flexible` protection through a narrow authentication hook. This refines the previously validated tooling split; Better Auth still owns sessions, credentials, native endpoint validation and native IP limiting. Reuse the existing Drizzle-backed counter adapter. Do not invent SQL counter mutation logic or run a second authentication engine.
+
+Qualify larger shared-IP allowances alongside tight account-specific limits, including guest creation and registered-player sign-in bursts, targeted guessing, database outage and trusted-proxy spoofing. Limit failures return stable translated errors and retry guidance; credentials and account identifiers are not written into counter keys or logs. Live gameplay continues to use native local Colyseus message limits without a database counter on every answer.
+
+This approval does not establish passing load targets or final production thresholds. PostgreSQL is the production counter store under [ADR 0043](./0043-require-postgresql-for-production-persistence.md); in-memory PGlite fixtures remain test-only.
+
+### Implementation evidence, 2026-12-03
+
+The NodeAdapter/native-auth integration check admitted concurrent bursts of 200
+guest creations and 200 registered-account sign-ins from one IP on the isolated
+PostgreSQL test service. Targeted account exhaustion, native network exhaustion
+and independent-account access passed. The full affected HTTP test files took
+19.83 seconds in the recorded local run after native configuration consolidation.
+This is functional shared-network qualification, not the gameplay latency gate.
+The native database counter test also covered competing adapter instances, expiry
+and closed-store failure on PostgreSQL and in-memory PGlite fixtures.
+
+Native Colyseus integration confirmed that exhausting new-connection budgets
+rejects further reservations while existing answer and host commands continue.
+These checks do not replace the required shared-resource gameplay load test.
+
+The compiled administration entrypoint was exercised with a fresh isolated
+database: bundled official CLI bootstrap, authenticated account listing, native
+session cleanup, repeated unauthenticated bootstrap refusal and private recovery
+file output passed. Native API integration covered last-admin protection,
+unauthorized callers, required ownership confirmation, one-time reset, session
+revocation and suspension preservation. No SMTP, HTTP listener or job consumer
+was started by the administration process. Image and deployment qualification
+remain pending. Current commands are documented in the
+[administration guide](../../development/backend/administration.md).

@@ -1,9 +1,9 @@
 {{- if .Values.routing.enabled }}
-{{- if and .Values.backend.enabled .Values.backend.roles.http.enabled }}
+{{- if and .Values.backend.enabled (or .Values.backend.roles.http.enabled .Values.backend.roles.bundle.enabled) }}
 {{- $environment := .Values.backend.config.environment }}
 {{- $origin := printf "https://%s" .Values.routing.hostname }}
-{{- if or (ne $origin $environment.FRONTEND_URL) (ne $origin $environment.CORS_ORIGIN) }}
-{{- fail "routing.hostname, backend.config.environment.FRONTEND_URL and CORS_ORIGIN must describe the same HTTPS origin" }}
+{{- if ne $origin $environment.FRONTEND_URL }}
+{{- fail "routing.hostname and backend.config.environment.FRONTEND_URL must describe the same HTTPS origin" }}
 {{- end }}
 {{- end }}
 apiVersion: gateway.networking.k8s.io/v1
@@ -18,13 +18,23 @@ spec:
     - {{ toYaml .Values.routing.parentRef | nindent 6 | trim }}
   hostnames: [{{ .Values.routing.hostname | quote }}]
   rules:
-    {{- if and .Values.backend.enabled .Values.backend.roles.http.enabled }}
+    {{- if and .Values.backend.enabled (or .Values.backend.roles.http.enabled .Values.backend.roles.bundle.enabled) }}
     - matches:
         - path: {type: PathPrefix, value: /api}
         - path: {type: PathPrefix, value: /graphql}
-        - path: {type: PathPrefix, value: /socket.io}
       backendRefs:
         - name: {{ include "pleey.backend.name" .Subcharts.backend }}-backend-http
+          port: 3000
+    {{- end }}
+    {{- if and .Values.backend.enabled (or .Values.backend.roles.realtime.enabled .Values.backend.roles.bundle.enabled) }}
+    - matches:
+        - path: {type: PathPrefix, value: /realtime}
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path: {type: ReplacePrefixMatch, replacePrefixMatch: /}
+      backendRefs:
+        - name: {{ include "pleey.backend.name" .Subcharts.backend }}-backend-realtime
           port: 3001
     {{- end }}
     {{- if .Values.routing.media.enabled }}

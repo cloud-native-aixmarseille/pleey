@@ -1,3 +1,4 @@
+import { PartyRoundState } from '@pleey/domain/party';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { PartyStageFixtureFactory } from '../../../../../../../test-utils/fixtures/party-stage-fixture-factory';
@@ -37,7 +38,10 @@ describe('PlayableChoicePlayerStageSurface', () => {
         addListener: vi.fn(),
         removeListener: vi.fn(),
       }));
-      const party = fixtures.createObservation({ stagePosition: position, totalStages: 10 });
+      const party = fixtures.createObservation(
+        { stagePosition: position, totalStages: 10 },
+        { roundState: reading ? PartyRoundState.READING : PartyRoundState.OPEN },
+      );
 
       try {
         // Act
@@ -111,7 +115,7 @@ describe('PlayableChoicePlayerStageSurface', () => {
     },
   );
 
-  it.each([false, true])('shows every answer and enables submission when reading ends (untimed: %s)', (untimed) => {
+  it.each([false, true])('waits for the server to open voting (untimed: %s)', (untimed) => {
     // Arrange
     vi.useFakeTimers();
     vi.setSystemTime(100_000);
@@ -119,25 +123,28 @@ describe('PlayableChoicePlayerStageSurface', () => {
     const party = fixtures.createObservation(
       untimed ? { stageEndsAtEpochMs: null, stageTimeLimitSeconds: 0, stageRemainingDurationMs: null } : {},
     );
-    renderWithUiProvider(
+    const surface = (roundState: string) => (
       <KeyboardShortcutsProvider>
         <PlayableChoicePlayerStageSurface
           copy={quizRuntimeCopy}
           testIdPrefix="quiz"
-          party={party}
+          party={{ ...party, roundState }}
           onLeaveParty={vi.fn()}
           onSubmitAction={onSubmitAction}
           pendingActionId={null}
           playerActionErrorMessage={null}
         />
-      </KeyboardShortcutsProvider>,
+      </KeyboardShortcutsProvider>
     );
-    // Act + Assert
+    const { rerender } = renderWithUiProvider(surface(PartyRoundState.READING));
     try {
-      // Act
-      act(() => vi.advanceTimersByTime(3_000));
+      // Act + Assert: a delayed patch cannot authorize answers from the browser clock.
+      act(() => vi.advanceTimersByTime(4_000));
+      expect(screen.queryByRole('button', { name: 'First answer' })).not.toBeInTheDocument();
+      fireEvent.keyDown(document, { key: '1' });
+      expect(onSubmitAction).not.toHaveBeenCalled();
+      rerender(surface(PartyRoundState.OPEN));
       fireEvent.click(screen.getByRole('button', { name: 'First answer' }));
-      // Assert
       expect(screen.getByRole('button', { name: 'Second answer' })).toBeEnabled();
       expect(onSubmitAction).toHaveBeenCalledTimes(1);
     } finally {
@@ -157,7 +164,7 @@ describe('PlayableChoicePlayerStageSurface', () => {
           <PlayableChoicePlayerStageSurface
             copy={quizRuntimeCopy}
             testIdPrefix="quiz"
-            party={fixtures.createObservation()}
+            party={fixtures.createObservation({}, { roundState: PartyRoundState.OPEN })}
             onLeaveParty={vi.fn()}
             onSubmitAction={vi.fn()}
             pendingActionId={null}
@@ -173,11 +180,11 @@ describe('PlayableChoicePlayerStageSurface', () => {
     }
   });
 
-  it('keeps an answer change selected and does not show transient submitting copy', () => {
+  it('shows an answer change as selected and awaiting confirmation', () => {
     // Arrange
     vi.useFakeTimers();
     vi.setSystemTime(105_000);
-    const baseParty = fixtures.createObservation();
+    const baseParty = fixtures.createObservation({}, { roundState: PartyRoundState.OPEN });
     const secondActionId = baseParty.context!.stage!.current!.actions[1].id;
     const party = {
       ...baseParty,
@@ -199,6 +206,8 @@ describe('PlayableChoicePlayerStageSurface', () => {
     );
     // Assert
     expect(screen.getByRole('button', { name: 'Second answer' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Second answer' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent('game.party.player.route.answerSending');
+    expect(screen.getByRole('button', { name: 'First answer' })).not.toHaveAttribute('aria-busy');
   });
 });

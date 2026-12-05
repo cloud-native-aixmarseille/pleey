@@ -1,3 +1,4 @@
+import { runtimeConfigurationFixture } from '../../test-utils/fixtures/runtime-configuration-fixture';
 import 'reflect-metadata';
 import { GameType } from '@pleey/domain/game';
 import { Container } from 'inversify';
@@ -7,7 +8,6 @@ import {
   type GameTypeCatalogGateway,
 } from '../../application/game/types/shared/gateways/game-type-catalog.gateway';
 import { ROUTE_REGISTRY, RouteRegistry } from '../routing/route-registry';
-import { AppProviderFactoryToken, createAppProviderFactories } from './app-provider-factory';
 import { createAppContainer } from './create-app-container';
 import { AppPartyGameTypeRuntimeRegistry } from './modules/party/services/app-party-game-type-runtime-registry';
 
@@ -15,7 +15,7 @@ describe('createAppContainer', () => {
   describe('create()', () => {
     it('returns an Inversify Container', () => {
       // Arrange + Act
-      const container = createAppContainer({ appVersion: 'test', feedbackUrl: '' });
+      const container = createAppContainer(runtimeConfigurationFixture);
 
       // Assert
       expect(container).toBeInstanceOf(Container);
@@ -23,7 +23,7 @@ describe('createAppContainer', () => {
 
     it('resolves the routeRegistry token to a RouteRegistry instance', () => {
       // Arrange + Act
-      const container = createAppContainer({ appVersion: 'test', feedbackUrl: '' });
+      const container = createAppContainer(runtimeConfigurationFixture);
 
       // Assert
       expect(container.get<RouteRegistry>(ROUTE_REGISTRY)).toBeInstanceOf(RouteRegistry);
@@ -31,7 +31,7 @@ describe('createAppContainer', () => {
 
     it('resolves the gameTypeCatalogGateway token to a gateway with listCatalog', () => {
       // Arrange
-      const container = createAppContainer({ appVersion: 'test', feedbackUrl: '' });
+      const container = createAppContainer(runtimeConfigurationFixture);
 
       // Act
       const gateway = container.get<GameTypeCatalogGateway>(GAME_TYPE_CATALOG_GATEWAY);
@@ -41,7 +41,7 @@ describe('createAppContainer', () => {
 
     it.each(Object.values(GameType))('registers a party runtime view for %s', (gameType) => {
       // Arrange
-      const container = createAppContainer({ appVersion: 'test', feedbackUrl: '' });
+      const container = createAppContainer(runtimeConfigurationFixture);
       const registry = container.get(AppPartyGameTypeRuntimeRegistry);
 
       // Act
@@ -53,7 +53,7 @@ describe('createAppContainer', () => {
 
     it('returns the same RouteRegistry singleton on repeated resolution', () => {
       // Arrange
-      const container = createAppContainer({ appVersion: 'test', feedbackUrl: '' });
+      const container = createAppContainer(runtimeConfigurationFixture);
 
       const first = container.get<RouteRegistry>(ROUTE_REGISTRY);
       // Act
@@ -61,18 +61,6 @@ describe('createAppContainer', () => {
 
       // Assert
       expect(first).toBe(second);
-    });
-
-    it('resolves the normalized app provider factories from bootstrap modules', () => {
-      // Arrange
-      const container = createAppContainer({ appVersion: 'test', feedbackUrl: '' });
-
-      // Act
-      const providerFactories = createAppProviderFactories(container);
-
-      // Assert
-      expect(container.isBound(AppProviderFactoryToken)).toBe(true);
-      expect(providerFactories).toHaveLength(12);
     });
   });
 });

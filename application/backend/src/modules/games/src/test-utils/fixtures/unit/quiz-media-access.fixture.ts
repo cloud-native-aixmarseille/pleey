@@ -1,12 +1,11 @@
+import { createStartupCapabilitiesFixture } from '@pleey/backend-capabilities/testing';
 import { backendTestIdentifiers } from '@pleey/backend-primitives/testing';
-import { ProjectAccessService } from '@pleey/backend-workspaces/application';
 import {
-  OrganizationMember,
-  type OrganizationMemberRepository,
-  Project,
-  type ProjectRepository,
-} from '@pleey/backend-workspaces/domain';
-import { createWorkspacePermissionServices } from '@pleey/backend-workspaces/testing';
+  createOrganizationMemberFixture,
+  createProjectAccessFixture,
+  createProjectFixture,
+} from '@pleey/backend-workspaces/testing';
+import { Capability } from '@pleey/domain/capabilities';
 import { QuizQuestionKind as QuizQuestionType } from '@pleey/domain/game';
 import { OrganizationRole } from '@pleey/domain/organization';
 import { vi } from 'vitest';
@@ -22,13 +21,7 @@ export class QuizMediaAccessFixture {
   readonly userId = backendTestIdentifiers.user(1);
   readonly assetId = backendTestIdentifiers.media(20);
   readonly quizId = new GameTypeIdentifier().parse(backendTestIdentifiers.game(5));
-  readonly project = new Project(
-    backendTestIdentifiers.project(1),
-    'Project',
-    null,
-    backendTestIdentifiers.organization(1),
-    new Date('2026-09-28T00:00:00Z'),
-  );
+  readonly project = createProjectFixture({ createdAt: new Date('2026-09-28T00:00:00Z') });
   readonly quiz = new Quiz(
     this.quizId,
     backendTestIdentifiers.game(6),
@@ -49,14 +42,13 @@ export class QuizMediaAccessFixture {
     [],
     { id: this.assetId, mimeType: 'image/webp', uri: 'https://delivery.example.test/quiz/asset.webp' },
   );
-  readonly member = new OrganizationMember(
-    backendTestIdentifiers.organizationMember(1),
-    this.project.organizationId,
-    this.userId,
-    'Editor',
-    OrganizationRole.MEMBER,
-    new Date('2026-09-28T00:00:00Z'),
-  );
+  readonly member = createOrganizationMemberFixture({
+    organizationId: this.project.organizationId,
+    userId: this.userId,
+    username: 'Editor',
+    role: OrganizationRole.MEMBER,
+    joinedAt: new Date('2026-09-28T00:00:00Z'),
+  });
   readonly grant = {
     id: this.assetId,
     mimeType: 'image/webp',
@@ -65,18 +57,15 @@ export class QuizMediaAccessFixture {
   };
   readonly findQuestion = vi.fn().mockResolvedValue(this.question);
   readonly findQuiz = vi.fn().mockResolvedValue(this.quiz);
-  readonly findProject = vi.fn().mockResolvedValue(this.project);
-  readonly findMember = vi.fn().mockResolvedValue(this.member);
+  readonly access = createProjectAccessFixture({ project: this.project, member: this.member });
+  readonly findProject = this.access.projectRepository.findById;
+  readonly findMember = this.access.memberRepository.findByOrganizationAndUser;
   readonly issuer = { issue: vi.fn().mockResolvedValue(this.grant) };
   readonly useCase = new GetQuizQuestionMediaAccessUseCase(
     { findById: this.findQuiz } as unknown as QuizManagementRepository,
     { findByMediaAssetId: this.findQuestion } as unknown as QuizQuestionRepository,
-    new ProjectAccessService(
-      { findById: this.findProject } as unknown as ProjectRepository,
-      createWorkspacePermissionServices({
-        findByOrganizationAndUser: this.findMember,
-      } as unknown as OrganizationMemberRepository).membershipAccess,
-    ),
+    this.access.service,
     this.issuer,
+    createStartupCapabilitiesFixture({ [Capability.MEDIA]: true, [Capability.IMPORTS]: true }),
   );
 }

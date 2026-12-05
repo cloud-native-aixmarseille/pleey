@@ -1,45 +1,28 @@
 import type { GameId } from '@pleey/domain/game';
 import { GameType } from '@pleey/domain/game';
-import type { GuestId } from '@pleey/domain/identity';
 import type { PartyId, PartyPin } from '@pleey/domain/party';
-import { DEFAULT_PARTY_SETTINGS, PartyPlayerKind, PartyRole, PartyStatus } from '@pleey/domain/party';
+import { DEFAULT_PARTY_SETTINGS, PartyRole, PartyStatus } from '@pleey/domain/party';
 import { PartyIdentifier } from '../../application/game/party/shared/services/identifiers/party-identifier';
 import { PartyPinIdentifier } from '../../application/game/party/shared/services/identifiers/party-pin-identifier';
 import { GameIdentifier } from '../../application/game/shared/services/identifiers/game-identifier';
-import { GuestIdentifier } from '../../application/identity/shared/services/identifiers/guest-identifier';
-import { UserIdentifier } from '../../application/identity/shared/services/identifiers/user-identifier';
 import type { HostPartyPermissions } from '../../domains/game/party/host/value-objects/host-party-permissions';
 import { HostPartyDisabledReason } from '../../domains/game/party/host/value-objects/host-party-permissions';
 import type { Party } from '../../domains/game/party/shared/entities/party';
 import type { PartyHost } from '../../domains/game/party/shared/entities/party-host';
 import type { PartyObservation } from '../../domains/game/party/shared/entities/party-observation';
 import type { PartyObservationPlayer } from '../../domains/game/party/shared/entities/party-observation-player';
-import type { PartyPlayerIdentity } from '../../domains/game/party/shared/entities/party-player-identity';
-import type { UserId } from '../../domains/identity/entities/user';
 import { ThemeFixtureFactory } from './theme-fixture-factory';
 import { coerceUuidV7TestValue } from './uuid-v7-test-value';
 
 const gameIdentifier = new GameIdentifier();
 const partyIdentifier = new PartyIdentifier();
 const partyPinIdentifier = new PartyPinIdentifier();
-const guestIdentifier = new GuestIdentifier();
-const userIdentifier = new UserIdentifier();
 
 interface PartyOverrides extends Omit<Partial<Party>, 'partyId' | 'gameId' | 'pin'> {
   readonly partyId?: number | PartyId;
   readonly gameId?: number | GameId;
   readonly pin?: string | PartyPin;
 }
-
-type IdentityOverride =
-  | {
-      readonly kind: PartyPlayerKind.USER;
-      readonly userId: number | UserId;
-    }
-  | {
-      readonly kind: PartyPlayerKind.GUEST;
-      readonly guestId: string | GuestId;
-    };
 
 type PartyHostOverrides = {
   readonly avatarUri?: string | null;
@@ -56,7 +39,9 @@ interface PartyObservationOverrides extends Omit<Partial<PartyObservation>, 'par
 type PartyObservationPlayerOverrides = {
   readonly avatarUri?: string | null;
   readonly correctStages?: number;
-  readonly identity?: IdentityOverride;
+  readonly participantId?: number | string;
+  readonly previousTotalScore?: number;
+  readonly previousCorrectStages?: number;
   readonly isCurrentPlayer?: boolean;
   readonly isLive?: boolean;
   readonly totalScore?: number;
@@ -96,17 +81,12 @@ export class PartyFixtureFactory {
   }
 
   createObservationPlayer(overrides: PartyObservationPlayerOverrides = {}): PartyObservationPlayer {
-    const normalizedIdentity = this.normalizeIdentity(
-      overrides.identity ?? {
-        kind: PartyPlayerKind.USER,
-        userId: userIdentifier.parse(coerceUuidV7TestValue(11)),
-      },
-    );
-
     return {
       avatarUri: overrides.avatarUri ?? '/avatars/player.png',
       correctStages: overrides.correctStages ?? 0,
-      identity: normalizedIdentity,
+      participantId: coerceUuidV7TestValue(overrides.participantId ?? 11),
+      previousTotalScore: overrides.previousTotalScore ?? 0,
+      previousCorrectStages: overrides.previousCorrectStages ?? 0,
       isCurrentPlayer: overrides.isCurrentPlayer ?? false,
       isLive: overrides.isLive ?? true,
       totalScore: overrides.totalScore ?? 0,
@@ -160,14 +140,17 @@ export class PartyFixtureFactory {
       themeDocument: new ThemeFixtureFactory().createDocument(),
       context: null,
       isObserverHost: false,
+      roundExecutionId: null,
+      roundState: '',
+      canControl: true,
+      scoringExcluded: false,
+      passwordResetRequired: false,
+      mediaUnavailable: false,
       permissions: this.createHostPermissions(),
       host: host ?? this.createHost(),
       players: players ?? [
         this.createObservationPlayer({
-          identity: {
-            kind: PartyPlayerKind.USER,
-            userId: userIdentifier.parse(coerceUuidV7TestValue(11)),
-          },
+          participantId: 11,
           isCurrentPlayer: true,
           isLive: true,
           username: 'Neo',
@@ -175,20 +158,5 @@ export class PartyFixtureFactory {
       ],
       ...restOverrides,
     };
-  }
-
-  private normalizeIdentity(identity: IdentityOverride): PartyPlayerIdentity {
-    return identity.kind === PartyPlayerKind.USER
-      ? {
-          kind: PartyPlayerKind.USER,
-          userId:
-            typeof identity.userId === 'number'
-              ? userIdentifier.parse(coerceUuidV7TestValue(identity.userId))
-              : identity.userId,
-        }
-      : {
-          kind: PartyPlayerKind.GUEST,
-          guestId: guestIdentifier.parse(coerceUuidV7TestValue(identity.guestId)),
-        };
   }
 }

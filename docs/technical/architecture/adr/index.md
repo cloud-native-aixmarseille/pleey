@@ -77,8 +77,9 @@ ADR 0041 records the subsequently requested Helm chart rebuild and its verified 
 - 0035: [Operate game workers with safe drain and recovery](./0035-operate-game-workers-with-safe-drain-and-recovery.md) - Proposed - 2026-11-23 - Owner-validated
 - 0036: [Keep online gameplay lightweight and installation optional](./0036-add-an-installable-pwa-with-conservative-updates.md) - Proposed - 2026-11-23 - Owner-validated
 - 0037: [Configure optional product capabilities without deployment profiles](./0037-separate-product-capabilities-from-deployment-profiles.md) - Proposed - 2026-11-25 - Owner-validated
-- 0038: [Support PostgreSQL and PGlite with Drizzle and pg-boss](./0038-assess-embedded-and-server-database-backends.md) - Proposed - 2026-11-26 - Owner-validated
+- 0038: [Support PostgreSQL and PGlite with Drizzle and pg-boss](./0038-assess-embedded-and-server-database-backends.md) - Proposed - 2026-11-26 - Owner-validated; persistent PGlite production choice superseded by ADR 0043
 - 0039: [Use one backend codebase with independently deployable entrypoints](./0039-separate-management-and-game-runtimes-in-one-workspace.md) - Proposed - 2026-11-23 - Owner-validated
 - 0040: [Sequence complete modernization cutovers](./0040-sequence-complete-modernization-cutovers.md) - Proposed - 2026-11-30 - Phase boundaries and all detailed phase selections owner-validated
 - 0041: [Rebuild Helm delivery with explicit ownership and tested contracts](./0041-rebuild-helm-delivery-with-explicit-ownership.md) - Proposed - 2026-12-01 - Owner-validated; implementation in PR #616, awaiting merge
 - 0042: [Review backend feature and runtime boundaries](./0042-review-backend-feature-and-runtime-boundaries.md) - Proposed - 2026-12-02 - All B01-B17 owner validated, including Nest injection decorators and backend primitives; Phase 01 structure implemented in PR #616, qualification/adoption tracked there
+- 0043: [Require PostgreSQL for production persistence](./0043-require-postgresql-for-production-persistence.md) - Proposed - 2026-12-03 - Owner-validated; Phase 02 implementation in progress

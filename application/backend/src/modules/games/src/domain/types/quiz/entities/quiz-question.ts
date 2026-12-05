@@ -11,7 +11,7 @@ export type QuizSelectableOptionId = SharedQuizSelectableOptionId;
 export const QuizQuestionType = QuizQuestionKind;
 export type QuizQuestionType = (typeof QuizQuestionKind)[keyof typeof QuizQuestionKind];
 
-export interface QuizQuestionMedia {
+interface QuizQuestionMedia {
   readonly id: string;
   readonly mimeType: string;
   readonly uri: string;

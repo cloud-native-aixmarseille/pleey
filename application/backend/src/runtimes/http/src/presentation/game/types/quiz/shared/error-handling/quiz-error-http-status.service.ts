@@ -7,7 +7,7 @@ const QUIZ_ERROR_CODES = Object.values(QuizErrorCode) as QuizErrorCode[];
 const QUIZ_ERROR_HTTP_STATUSES: Record<QuizErrorCode, number> = {
   [QuizErrorCode.QUIZ_NOT_FOUND]: 404,
   [QuizErrorCode.QUESTION_NOT_FOUND]: 404,
-  [QuizErrorCode.QUIZ_HAS_ACTIVE_PARTY]: 409,
+  [QuizErrorCode.QUIZ_HAS_PARTIES]: 409,
   [QuizErrorCode.INVALID_CORRECT_ANSWER]: 400,
   [QuizErrorCode.CORRECT_ANSWER_OPTION_EMPTY]: 400,
   [QuizErrorCode.INVALID_QUESTION_MEDIA]: 400,

@@ -1,16 +1,11 @@
 import { backendTestIdentifiers } from '@pleey/backend-primitives/testing';
 import { OrganizationRole } from '@pleey/domain/organization';
 import { OrganizationErrorCode } from '../../../domain/organizations/enums/organization-error-code.enum.js';
-import { OrganizationMembershipPolicy } from '../../../domain/organizations/services/organization-membership-policy.js';
 import { createOrganizationMemberFixture } from '../../../test-utils/fixtures/unit/organization-member.fixture.js';
-import {
-  createOrganizationMemberRepositoryMock,
-  createOrganizationRepositoryMock,
-} from '../../../test-utils/mock-factories/organization.mock-factory.js';
-import { OrganizationMembershipAccessService } from '../services/organization-membership-access.service.js';
+import { createWorkspacePermissionServices } from '../../../test-utils/fixtures/workspace-permission-fixture-factory.js';
+import { createOrganizationMemberRepositoryMock } from '../../../test-utils/mock-factories/organization.mock-factory.js';
 import { UpdateOrganizationMemberRoleUseCase } from './update-organization-member-role-use-case.js';
 
-const membershipPolicy = new OrganizationMembershipPolicy();
 const organizationId = backendTestIdentifiers.organization(1);
 const memberId = backendTestIdentifiers.organizationMember(1);
 const requesterUserId = backendTestIdentifiers.user(10);
@@ -19,12 +14,8 @@ describe('UpdateOrganizationMemberRoleUseCase', () => {
   it('throws MEMBER_NOT_FOUND when member does not exist', async () => {
     // Arrange
     const memberRepository = createOrganizationMemberRepositoryMock({ findById: null });
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      createOrganizationRepositoryMock() as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
-    const useCase = new UpdateOrganizationMemberRoleUseCase(organizationMembershipAccess, memberRepository as never);
+    const organizationMembershipAccess = createWorkspacePermissionServices(memberRepository).membershipAccess;
+    const useCase = new UpdateOrganizationMemberRoleUseCase(organizationMembershipAccess, memberRepository);
 
     // Act + Assert
     await expect(useCase.execute(memberId, OrganizationRole.MANAGER, requesterUserId)).rejects.toThrow(
@@ -42,12 +33,8 @@ describe('UpdateOrganizationMemberRoleUseCase', () => {
       }) as never,
       findByOrganizationAndUser: createOrganizationMemberFixture({ role: OrganizationRole.MEMBER }) as never,
     });
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      createOrganizationRepositoryMock() as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
-    const useCase = new UpdateOrganizationMemberRoleUseCase(organizationMembershipAccess, memberRepository as never);
+    const organizationMembershipAccess = createWorkspacePermissionServices(memberRepository).membershipAccess;
+    const useCase = new UpdateOrganizationMemberRoleUseCase(organizationMembershipAccess, memberRepository);
 
     // Act + Assert
     await expect(useCase.execute(memberId, OrganizationRole.MANAGER, requesterUserId)).rejects.toThrow(
@@ -63,12 +50,8 @@ describe('UpdateOrganizationMemberRoleUseCase', () => {
       findByOrganizationAndUser: createOrganizationMemberFixture({ role: OrganizationRole.OWNER }) as never,
       countOwnersByOrganization: 1,
     });
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      createOrganizationRepositoryMock() as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
-    const useCase = new UpdateOrganizationMemberRoleUseCase(organizationMembershipAccess, memberRepository as never);
+    const organizationMembershipAccess = createWorkspacePermissionServices(memberRepository).membershipAccess;
+    const useCase = new UpdateOrganizationMemberRoleUseCase(organizationMembershipAccess, memberRepository);
 
     // Act + Assert
     await expect(useCase.execute(memberId, OrganizationRole.MANAGER, requesterUserId)).rejects.toThrow(
@@ -86,12 +69,8 @@ describe('UpdateOrganizationMemberRoleUseCase', () => {
       }) as never,
       findByOrganizationAndUser: createOrganizationMemberFixture({ role: OrganizationRole.MANAGER }) as never,
     });
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      createOrganizationRepositoryMock() as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
-    const useCase = new UpdateOrganizationMemberRoleUseCase(organizationMembershipAccess, memberRepository as never);
+    const organizationMembershipAccess = createWorkspacePermissionServices(memberRepository).membershipAccess;
+    const useCase = new UpdateOrganizationMemberRoleUseCase(organizationMembershipAccess, memberRepository);
 
     // Act + Assert
     await expect(useCase.execute(memberId, OrganizationRole.OWNER, requesterUserId)).rejects.toThrow(
@@ -109,12 +88,8 @@ describe('UpdateOrganizationMemberRoleUseCase', () => {
       }) as never,
       findByOrganizationAndUser: createOrganizationMemberFixture({ role: OrganizationRole.MANAGER }) as never,
     });
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      createOrganizationRepositoryMock() as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
-    const useCase = new UpdateOrganizationMemberRoleUseCase(organizationMembershipAccess, memberRepository as never);
+    const organizationMembershipAccess = createWorkspacePermissionServices(memberRepository).membershipAccess;
+    const useCase = new UpdateOrganizationMemberRoleUseCase(organizationMembershipAccess, memberRepository);
 
     // Act + Assert
     await expect(useCase.execute(memberId, OrganizationRole.MANAGER, requesterUserId)).rejects.toThrow(
@@ -134,12 +109,8 @@ describe('UpdateOrganizationMemberRoleUseCase', () => {
       findById: member as never,
       findByOrganizationAndUser: createOrganizationMemberFixture({ role: OrganizationRole.OWNER }) as never,
     });
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      createOrganizationRepositoryMock() as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
-    const useCase = new UpdateOrganizationMemberRoleUseCase(organizationMembershipAccess, memberRepository as never);
+    const organizationMembershipAccess = createWorkspacePermissionServices(memberRepository).membershipAccess;
+    const useCase = new UpdateOrganizationMemberRoleUseCase(organizationMembershipAccess, memberRepository);
 
     // Act + Assert
     await expect(useCase.execute(memberId, OrganizationRole.MANAGER, requesterUserId)).resolves.toBe(member);
@@ -161,12 +132,8 @@ describe('UpdateOrganizationMemberRoleUseCase', () => {
         role: OrganizationRole.MANAGER,
       }),
     });
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      createOrganizationRepositoryMock() as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
-    const useCase = new UpdateOrganizationMemberRoleUseCase(organizationMembershipAccess, memberRepository as never);
+    const organizationMembershipAccess = createWorkspacePermissionServices(memberRepository).membershipAccess;
+    const useCase = new UpdateOrganizationMemberRoleUseCase(organizationMembershipAccess, memberRepository);
 
     // Act
     await useCase.execute(memberId, OrganizationRole.MANAGER, requesterUserId);

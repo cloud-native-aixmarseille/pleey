@@ -2,44 +2,11 @@ import { backendTestIdentifiers } from '@pleey/backend-primitives/testing';
 import { GameErrorCode } from '@pleey/domain/errors';
 import { HostPartyDisabledReason, PartyStatus } from '@pleey/domain/party';
 import { describe, expect, it, vi } from 'vitest';
-import { type PartyRuntimeContext, PartyRuntimePhase } from '../../shared/entities/party-runtime-context.js';
+import { PartyLifecycleFixture } from '../../../test-utils/fixtures/party-lifecycle.fixture.js';
+import { PartyRuntimePhase } from '../../shared/entities/party-runtime-context.js';
 import { HostPartyLifecyclePolicy } from './host-party-lifecycle-policy.js';
 
-function createRuntimeContext(
-  overrides: Partial<Extract<PartyRuntimeContext, { lifecycle: { phase: PartyRuntimePhase.STAGE } }>['lifecycle']> = {},
-): Extract<PartyRuntimeContext, { lifecycle: { phase: PartyRuntimePhase.STAGE } }> {
-  return {
-    lifecycle: {
-      phase: PartyRuntimePhase.STAGE,
-      stageEndsAtEpochMs: 120_000,
-      stageRemainingDurationMs: 20_000,
-      stageId: backendTestIdentifiers.partyStage(101),
-      stagePosition: 0,
-      stageTimeLimitSeconds: 20,
-      totalStages: 3,
-      ...overrides,
-    },
-  };
-}
-
-function createResultRuntimeContext(
-  overrides: Partial<
-    Extract<PartyRuntimeContext, { lifecycle: { phase: PartyRuntimePhase.RESULT } }>['lifecycle']
-  > = {},
-): Extract<PartyRuntimeContext, { lifecycle: { phase: PartyRuntimePhase.RESULT } }> {
-  return {
-    lifecycle: {
-      phase: PartyRuntimePhase.RESULT,
-      stageEndsAtEpochMs: 120_000,
-      stageRemainingDurationMs: 20_000,
-      stageId: backendTestIdentifiers.partyStage(101),
-      stagePosition: 0,
-      stageTimeLimitSeconds: 20,
-      totalStages: 3,
-      ...overrides,
-    },
-  };
-}
+const fixture = new PartyLifecycleFixture();
 
 describe('HostPartyLifecyclePolicy', () => {
   const policy = new HostPartyLifecyclePolicy();
@@ -130,7 +97,7 @@ describe('HostPartyLifecyclePolicy', () => {
     const result = policy.revealStageResult({
       playerCount: 1,
       status: PartyStatus.ACTIVE,
-      runtime: createRuntimeContext(),
+      runtime: fixture.stageRuntime(),
     });
 
     // Assert
@@ -149,7 +116,7 @@ describe('HostPartyLifecyclePolicy', () => {
         {
           playerCount: 1,
           status: PartyStatus.ACTIVE,
-          runtime: createResultRuntimeContext({
+          runtime: fixture.resultRuntime({
             stageId: backendTestIdentifiers.partyStage(102),
             stagePosition: 1,
           }),
@@ -190,7 +157,7 @@ describe('HostPartyLifecyclePolicy', () => {
         status: PartyStatus.ACTIVE,
         playerCount: 1,
         runtime: {
-          ...createResultRuntimeContext({
+          ...fixture.resultRuntime({
             stageId: backendTestIdentifiers.partyStage(103),
             stagePosition: 2,
           }),
@@ -255,7 +222,7 @@ describe('HostPartyLifecyclePolicy', () => {
     const result = policy.rewindParty({
       playerCount: 1,
       status: PartyStatus.ACTIVE,
-      runtime: createRuntimeContext({
+      runtime: fixture.stageRuntime({
         stageId: backendTestIdentifiers.partyStage(102),
         stagePosition: 1,
       }),
@@ -287,7 +254,7 @@ describe('HostPartyLifecyclePolicy', () => {
       const paused = policy.pause({
         status: PartyStatus.ACTIVE,
         playerCount: 1,
-        runtime: createRuntimeContext({
+        runtime: fixture.stageRuntime({
           phase: PartyRuntimePhase.STAGE,
           stageEndsAtEpochMs: 120_000,
           stageRemainingDurationMs: 20_000,
@@ -315,7 +282,7 @@ describe('HostPartyLifecyclePolicy', () => {
         {
           playerCount: 1,
           status: PartyStatus.ACTIVE,
-          runtime: createRuntimeContext({
+          runtime: fixture.stageRuntime({
             stageId: backendTestIdentifiers.partyStage(101),
             stagePosition: 0,
           }),
@@ -377,7 +344,7 @@ describe('Question reading lifecycle', () => {
       // Arrange
       const policy = new HostPartyLifecyclePolicy();
       const clock = vi.spyOn(Date, 'now').mockReturnValue(pauseAt);
-      const runtime = createRuntimeContext({
+      const runtime = fixture.stageRuntime({
         reading: { endsAtEpochMs: 103_000, remainingDurationMs: 3_000 },
         stageEndsAtEpochMs: timeLimit === 0 ? null : 123_000,
         stageTimeLimitSeconds: timeLimit,
@@ -413,7 +380,7 @@ describe('Question reading lifecycle', () => {
         playerCount: 1,
         status: PartyStatus.PAUSED,
         questionReadingTimeSeconds: 5,
-        runtime: createResultRuntimeContext({ stagePosition: 1 }),
+        runtime: fixture.resultRuntime({ stagePosition: 1 }),
       };
       const stage = { id: backendTestIdentifiers.partyStage(101), stagePosition: 0, timeLimitSeconds: 20 };
       // Act

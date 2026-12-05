@@ -6,7 +6,10 @@ package exports, enforce dependency-cruiser and Biome boundaries, and run the
 existing Vitest suites. Native AMD64 and ARM64 runners qualify the production
 images, including Sharp, FFmpeg, FFprobe, resource limits and migration closure.
 Copied native dependencies retain Debian package metadata and copyright notices.
-The build preserves libraries already supplied by the hardened base. Image scans
+The build preserves libraries already supplied by the hardened base, except
+explicit security package updates in the image recipe. Those updates copy full
+package contents and replace both native package inventories; they add no runtime
+shell or package manager. Image scans
 on both architectures must discover FFmpeg and its codec libraries; scanning only
 the base image's package inventory is insufficient.
 The public frontend image also runs Compose's media proxy with its separate
@@ -39,17 +42,25 @@ this namespace.
 ```sh
 PLEEY_BACKEND_HTTP_IMAGE=... \
 PLEEY_BACKEND_MIGRATE_IMAGE=... \
+PLEEY_BACKEND_REALTIME_IMAGE=... \
+PLEEY_BACKEND_WORKER_IMAGE=... \
+PLEEY_BACKEND_BUNDLE_IMAGE=... \
+PLEEY_BACKEND_ADMIN_IMAGE=... \
 PLEEY_FRONTEND_WEB_IMAGE=... \
 PLEEY_E2E_IMAGE=... \
   scripts/test-chart.sh CHART_ARCHIVE SHA256
 ```
 
 The Kubernetes harness exercises browser traffic, SMTP, allowed and denied
-connections, simultaneous migration attempts, an interrupted native migration,
+connections, simultaneous migration attempts, deliberate migration-ledger corruption,
 schema rejection, explicit retry, logical backup/restore and retained-data
 uninstall/reinstall. Browser fixtures resolve the current Google Fonts hosts
 explicitly because the frontend currently loads their style sheets. This test
 egress is separate from application policy.
+
+Browser tests select source exports through their test runner. Native Node
+qualification commands use built package exports instead. Failed chart runs
+retain the per-job logs alongside cluster diagnostics in the CI artifact.
 
 The reviewed custom-resource schemas in [`charts/schemas`](../../../charts/schemas)
 come from the pinned CloudNativePG and Gateway API CRDs, converted with

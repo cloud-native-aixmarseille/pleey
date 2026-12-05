@@ -1,5 +1,4 @@
 import type { PartyId, PartyPin, PartyStageId } from '@pleey/domain/party';
-import type { PartyIdParser, PartyPinParser, PartyStageIdParser } from '../contexts/party-identifier-parsers';
 
 export enum PartyLobbyRouteKind {
   PARTY_ID = 'partyId',
@@ -11,10 +10,6 @@ export enum PartyScreenSection {
   LOBBY = 'lobby',
   RESULT = 'result',
   STAGE = 'stage',
-}
-
-export function defaultNormalizePin(pin: string | undefined, partyPinIdentifier: PartyPinParser): PartyPin | null {
-  return partyPinIdentifier.parseOrNull(pin);
 }
 
 export function resolveDefaultPartyAbsoluteUrl(pin: PartyPin): string {
@@ -43,21 +38,6 @@ export function defaultResolveHomeRoute(): string {
 
 export function defaultResolveDashboardRoute(): string {
   return '/workspace/dashboard';
-}
-
-export function defaultResolveJoinPartyRoute(pin: PartyPin): string {
-  return `/join/${encodeURIComponent(pin)}`;
-}
-
-export function defaultNormalizePartyId(partyId: string | undefined, partyIdentifier: PartyIdParser): PartyId | null {
-  return partyIdentifier.parseOrNull(partyId);
-}
-
-export function defaultNormalizePartyStageId(
-  stageId: string | undefined,
-  stageIdentifier: PartyStageIdParser,
-): PartyStageId | null {
-  return stageIdentifier.parseOrNull(stageId);
 }
 
 export function resolveStageSegmentFromPathname(pathname: string, routeKind: PartyLobbyRouteKind): string | undefined {

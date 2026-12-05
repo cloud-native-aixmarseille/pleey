@@ -1,3 +1,5 @@
+import { createStartupCapabilitiesFixture } from '@pleey/backend-capabilities/testing';
+import { Capability } from '@pleey/domain/capabilities';
 import { describe, expect, it, vi } from 'vitest';
 import { MediaLifecycleFixture } from '../../test-utils/fixtures/unit/media-lifecycle.fixture.js';
 import { MediaMutationService } from './media-mutation.service.js';
@@ -7,7 +9,10 @@ describe('MediaMutationService', () => {
     // Arrange
     const fixture = new MediaLifecycleFixture();
     const save = vi.fn().mockResolvedValue('saved-question');
-    const service = new MediaMutationService(fixture.publisher);
+    const service = new MediaMutationService(
+      fixture.publisher,
+      createStartupCapabilitiesFixture({ [Capability.MEDIA]: true, [Capability.IMPORTS]: true }),
+    );
 
     // Act
     const result = await service.persist(fixture.media, save);
@@ -24,7 +29,10 @@ describe('MediaMutationService', () => {
     const fixture = new MediaLifecycleFixture();
     const failure = new Error('database write failed');
     const save = vi.fn().mockRejectedValue(failure);
-    const service = new MediaMutationService(fixture.publisher);
+    const service = new MediaMutationService(
+      fixture.publisher,
+      createStartupCapabilitiesFixture({ [Capability.MEDIA]: true, [Capability.IMPORTS]: true }),
+    );
 
     // Act
     const result = service.persist(fixture.media, save);
@@ -39,7 +47,10 @@ describe('MediaMutationService', () => {
     const fixture = new MediaLifecycleFixture();
     fixture.publisher.publish.mockRejectedValue(new Error('storage unavailable'));
     const save = vi.fn();
-    const service = new MediaMutationService(fixture.publisher);
+    const service = new MediaMutationService(
+      fixture.publisher,
+      createStartupCapabilitiesFixture({ [Capability.MEDIA]: true, [Capability.IMPORTS]: true }),
+    );
 
     // Act
     const result = service.persist(fixture.media, save);
@@ -54,7 +65,10 @@ describe('MediaMutationService', () => {
     // Arrange
     const fixture = new MediaLifecycleFixture();
     const save = vi.fn().mockResolvedValue('saved-question');
-    const service = new MediaMutationService(fixture.publisher);
+    const service = new MediaMutationService(
+      fixture.publisher,
+      createStartupCapabilitiesFixture({ [Capability.MEDIA]: true, [Capability.IMPORTS]: true }),
+    );
 
     // Act
     await service.persist(media, save);

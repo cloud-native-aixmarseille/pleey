@@ -43,6 +43,11 @@
       "pleey-source": "./src/exports/api.ts",
       "types": "./dist/exports/api.d.ts",
       "default": "./dist/exports/api.js"
+    },
+    "./migration": {
+      "pleey-source": "./src/exports/migration.ts",
+      "types": "./dist/exports/migration.d.ts",
+      "default": "./dist/exports/migration.js"
     }
   },
   "scripts": {
@@ -60,19 +65,22 @@
     "@dicebear/core": "^10.7.0",
     "@dicebear/styles": "^10.6.0",
     "@nestjs/common": "^12.5.1",
-    "@nestjs/jwt": "^12.0.5",
     "@pleey/backend-configuration": "workspace:*",
     "@pleey/backend-database": "workspace:*",
     "@pleey/backend-media": "workspace:*",
     "@pleey/backend-primitives": "workspace:*",
     "@pleey/domain": "workspace:*",
-    "bcryptjs": "^3.0.3",
+    "better-auth": "^1.7.29",
     "capjs-core": "0.1.18",
-    "nestjs-i18n": "^10.8.5",
-    "nodemailer": "^10.6.0",
+    "drizzle-orm": "^0.45.4",
     "redis": "^6.3.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "uuid": "^14.0.3",
+    "@pleey/backend-jobs": "workspace:*",
+    "@better-auth/core": "1.7.29",
+    "zod": "^4.6.7",
+    "p-queue": "^10.0.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",

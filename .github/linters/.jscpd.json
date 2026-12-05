@@ -15,6 +15,7 @@
     "**/test-results/**",
     "**/package-lock.json",
     "**/charts/schemas/**",
+    "application/backend/src/platform/database/drizzle/meta/**",
     "**/*.spec.ts",
     "**/*.spec.tsx",
     "**/charts/application/charts/**"

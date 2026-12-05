@@ -16,18 +16,24 @@ application/backend/src/
   platform/
     bootstrap/      # Serving-process startup, schema readiness and shutdown
     configuration/  # Raw environment and secret-file reading, common validation
-    database/       # Prisma client, connection lifecycle and migration history
+    database/       # Native Drizzle schema, PostgreSQL pools and migration history
+    capabilities/   # Startup OpenFeature evaluation and immutable capability contracts
+    jobs/           # Native pg-boss provider, transactions and queue lifecycle
     primitives/     # Backend errors, identifier adapters and pagination helpers
     telemetry/      # OpenTelemetry SDK lifecycle and Nest logger integration
   runtimes/
-    http/           # HTTP, GraphQL and current Socket.IO adapters and composition
-    migrate/        # Native Prisma migration command and development seed
+    http/           # NodeAdapter, GraphQL, native auth endpoints and management APIs
+    realtime/       # Colyseus rooms, native state views and lifecycle adapters
+    worker/         # Ordinary pg-boss consumers and native SMTP delivery
+    migrate/        # Dedicated schema/data migration task and development seed
+    admin/          # Authenticated account commands and trusted recovery entrypoints
 ```
 
 Package names follow `@pleey/backend-<leaf>`. Browser-safe business contracts
-remain in `@pleey/domain`, with source under `application/domain/src/`. Prisma, Passport/JWT,
-Socket.IO and synchronous media processing remain the current implementation;
-the coordinated replacements belong to the subsequent implementation phases.
+remain in `@pleey/domain`, with source under `application/domain/src/`. Better Auth
+owns accounts and sessions; Colyseus owns live connections and state delivery.
+PostgreSQL is the production persistence provider. PGlite is used only for
+in-memory test fixtures. Media processing remains synchronous until Phase 03.
 See [ADR 0042](./adr/0042-review-backend-feature-and-runtime-boundaries.md) for
 the accepted ownership decisions.
 
@@ -51,6 +57,14 @@ permit bypassing business authorization or scattering a command across unrelated
 commits. The dedicated dashboard reader is a read model, separate from workspace
 game-reassignment commands.
 
+Persistence adapters read fresh facts under their transaction locks, invoke domain
+policies, then commit the decided effects and receipts together. Host round
+replacement/scoring, timer completion, crash recovery, identity-transfer consent
+and guest-retirement eligibility belong to these policies. SQL may narrow cleanup
+candidates, but the policy authorizes retirement again under the identity lock.
+The projection-refresh use case uses the same completion policy as persistence;
+Colyseus handles clocks and publication after the transaction commits.
+
 ## Use cases and dependency injection
 
 Use a single-responsibility class with one `execute()` entrypoint. Domain and
@@ -65,8 +79,11 @@ consumers import that module instead of constructing a second client.
 
 GraphQL operations delegate behavior to use-case `execute()` methods. See the
 [resolver rules](../development/backend/application-patterns.md#writing-resolvers).
-Domain errors retain their code and context; presentation maps them to HTTP or
-GraphQL responses and translated messages.
+Domain errors represent confirmed business rejection; presentation maps their
+codes to translated responses. Infrastructure uses `OperationalError` for a
+technical failure whose outcome may be unsettled. Never classify a database or
+connection failure as proof that a command did not commit. The client reconciles
+uncertain commands through the same durable command identifier.
 
 ## Configuration and translation assets
 
@@ -83,21 +100,31 @@ assets into `dist/i18n/`, rejects namespace collisions and supplies one native
 
 ## Process composition and images
 
-`docker/images/backend-http/` is the private image entrypoint package. It validates
-HTTP configuration and passes a literal lazy runtime factory to
-`@pleey/backend-bootstrap`. Bootstrap initializes telemetry, verifies the
-committed database schema, loads the HTTP runtime, creates one native Nest
-application and opens its listener. The HTTP image currently supports the `http`
-role only; `PLEEY_RUNTIME_ROLES`, when supplied, must select that role.
+Private entrypoint packages under `docker/images/backend-<role>/` supply literal
+lazy runtime factories to `@pleey/backend-bootstrap`. HTTP, realtime and worker
+images select one role each. `backend-bundle` reuses all three factories in one
+Nest application with one shared database pool. `PLEEY_RUNTIME_ROLES`, when set,
+may select only roles packaged in that image. Application packages never select
+a deployment profile or import image entrypoints.
 
-Bootstrap owns termination signals and the shutdown budget. It closes the
-application before flushing telemetry, including after failed startup. Resource
-acquisition belongs in native lifecycle hooks, not constructors. Telemetry has
-no independent signal handler or process-exit policy.
+Bootstrap validates settings before I/O, initializes telemetry, verifies the
+committed schema and starts enabled resources through native lifecycle hooks.
+It owns termination signals, partial-startup cleanup and the shutdown budget.
+It stops the application and its consumers before flushing telemetry. Constructors
+and module registration perform no I/O. Telemetry has no separate exit policy.
 
-`docker/images/backend-migrate/` runs the separate native migration command. It
-loads database/configuration dependencies without starting HTTP, business
-modules or telemetry. Development seed code stays with this runtime.
+The migration image runs schema deployment, account conversion and native queue
+initialization before setting the installation's data-ready marker. It starts
+no HTTP listeners or ordinary consumers. The admin image starts only its bounded
+authentication/database context. Development seed code is excluded from deployed
+production packages.
+
+Exactly one realtime process owns many parties in this phase. Its canonical
+PostgreSQL ownership record fences writes, while per-party bounded command lanes
+order effects and receipts. Accepted answers may share one bounded transaction;
+publication follows commit. A restart reconstructs committed parties, excludes
+an interrupted open round from scoring and waits for the host to continue.
+Distributed ownership and automatic handover belong to Phase 04.
 
 The shared Dockerfile and frontend web-server configuration live under
 `docker/images/`. Compose descriptors and mounted service configuration live

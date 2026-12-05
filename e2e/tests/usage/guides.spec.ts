@@ -9,7 +9,7 @@ import {
   cyberArcadeThemeSeed,
   solarGridThemeSeed,
 } from "@pleey/frontend-web/testing/theme";
-import { loginViaApi, resolveGraphqlUrl } from "../helpers/auth";
+import { loginViaApi, publicOrigin, resolveGraphqlUrl } from "../helpers/auth";
 
 const root = fs.existsSync("/repository/scripts") ? "/repository" : path.resolve(__dirname, "../../..");
 // The generator and browser checks discover the same co-located manifests.
@@ -18,12 +18,11 @@ const assets = path.join(root, "docs/usage/assets");
 const capture = process.env.USAGE_CAPTURE === "1";
 const fixedCaptureTimestamp = Date.parse("2026-11-18T11:39:00.000Z");
 const fixedCaptureTime = new Date(fixedCaptureTimestamp);
-const fixedGuestAvatarSeed = "01974c4e-3e24-7c39-ae9f-5e0b8f7b2c31";
 const fixedMathRandomSeed = 0x6d2b79f5;
 
 async function stabilizeCaptureContext(context: BrowserContext) {
   await context.addInitScript(
-    ({ fixedSeed, fixedNow, randomSeed }) => {
+    ({ fixedNow, randomSeed }) => {
       function defineStableGlobalValue(target: object, key: string, value: unknown) {
         const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
         if (!descriptor || descriptor.configurable) {
@@ -45,22 +44,17 @@ async function stabilizeCaptureContext(context: BrowserContext) {
       defineStableGlobalValue(Math, "random", () => nextDeterministicRandom());
       defineStableGlobalValue(Date, "now", () => fixedNow);
 
-      Object.defineProperty(globalThis.crypto, "randomUUID", {
-        configurable: true,
-        value: () => fixedSeed,
-      });
     },
     {
-      fixedSeed: fixedGuestAvatarSeed,
       fixedNow: fixedCaptureTimestamp,
       randomSeed: fixedMathRandomSeed,
     },
   );
 }
 
-async function graphql(page: Page, token: string, query: string, variables = {}) {
+async function graphql(page: Page, query: string, variables = {}) {
   const response = await page.request.post(resolveGraphqlUrl(), {
-    headers: { authorization: `Bearer ${token}`, "apollo-require-preflight": "true" },
+    headers: { origin: publicOrigin(), "apollo-require-preflight": "true" },
     data: { query, variables },
   });
   const payload = await response.json();
@@ -93,27 +87,25 @@ test("all user guides resolve real routes, localized copy and targets, with acce
     const page = await context.newPage();
     await page.clock.setFixedTime(fixedCaptureTime);
     await page.addStyleTag({ content: "textarea, input { caret-color: transparent !important; }" });
-    const { accessToken } = await loginViaApi(page, {
+    await loginViaApi(page, {
       email: process.env.E2E_ADMIN_EMAIL ?? "admin@pleey.com",
       password: process.env.E2E_ADMIN_PASSWORD ?? "admin123",
     });
-    const { myOrganizations } = await graphql(page, accessToken, "query { myOrganizations { items { id name } } }");
+    const { myOrganizations } = await graphql(page, "query { myOrganizations { items { id name } } }");
     const organizationId = myOrganizations.items.find((item: { name: string }) => item.name === "Arcade Labs")?.id;
     if (!organizationId) throw new Error("Documentation checks require the isolated seeded stack.");
     const { organizationProjects } = await graphql(
       page,
-      accessToken,
       "query($id: ID!) { organizationProjects(input: { organizationId: $id }) { items { id } } }",
       { id: organizationId },
     );
     const projectId = organizationProjects.items[0].id;
     const { projectGames } = await graphql(
       page,
-      accessToken,
       "query($id: ID!) { projectGames(input: { projectId: $id }) { items { gameId type gameTypeId } } }",
       { id: projectId },
     );
-    const { listParties } = await graphql(page, accessToken, "query { listParties { items { partyId pin } } }");
+    const { listParties } = await graphql(page, "query { listParties { items { partyId pin } } }");
     const party = listParties.items.find((item: { pin: string }) => item.pin === "123456");
     const parameters: Record<string, string> = {
       organizationId,
@@ -239,10 +231,10 @@ test("all user guides resolve real routes, localized copy and targets, with acce
           await test.step(`${theme}, ${scheme}, ${scheme === "light" ? "phone" : "desktop"}`, async () => {
             const viewport = { width: scheme === "light" ? 320 : 1280, height: scheme === "light" ? 740 : 900 };
             await page.setViewportSize(viewport);
-            const variables = createUiThemeCssVariables(createUiThemeTokens(seed, scheme), true);
-            seed.colorScales.accent.forEach((color: string, index: number) => {
-              variables[`--mantine-color-brand-${index}`] = color;
-            });
+            const variables = {
+              ...createUiThemeCssVariables(createUiThemeTokens(seed, scheme), true),
+              ...Object.fromEntries(seed.colorScales.accent.map((color, index) => [`--mantine-color-brand-${index}`, color])),
+            };
             await page.evaluate(
               ({ variables, scheme }) => {
                 for (const element of [

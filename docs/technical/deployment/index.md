@@ -13,12 +13,16 @@ Published Pleey images are public. Installers do not need a Docker Hardened
 Images account. Maintainers building the images need a free Docker account
 with access to `dhi.io`; CI uses a scoped token.
 
-The current release requires PostgreSQL, Valkey, private S3-compatible storage
-and SMTP delivery. The current backend is one HTTP/realtime process. Its chart
-requires one replica; this release does not provide distributed parties or
-worker autoscaling. Do not configure multiple HTTP replicas to work around that
-constraint. Later capability and runtime decisions are implementation plans,
-not settings available in this release.
+PostgreSQL is required. HTTP, realtime and ordinary jobs have separate runtime
+images; the bundle image can assemble those roles in one process. Exactly one
+realtime instance owns parties in this release. Distributed parties and worker
+autoscaling are not available yet.
+
+Email, media, imports and CAPTCHA are optional startup capabilities. Disabled
+email needs no SMTP service, disabled media needs no object storage, and disabled
+CAPTCHA needs no Valkey. Installers choose the capabilities and configure their
+providers without changing application code. The minimal Compose installation
+uses only PostgreSQL as its application data service.
 
 Keep database and object-storage backups together with their release manifest,
 deployment configuration and recoverable secrets. Secrets are provisioned

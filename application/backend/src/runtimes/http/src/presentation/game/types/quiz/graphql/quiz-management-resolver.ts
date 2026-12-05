@@ -1,5 +1,6 @@
-import { ParseUUIDPipe, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { Inject, ParseUUIDPipe, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { Args, Context, ID, Mutation, Query, Resolver } from '@nestjs/graphql';
+import { type Capabilities, CapabilitiesProvider } from '@pleey/backend-capabilities/contracts';
 import {
   CreateQuizFromImportUseCase,
   CreateQuizQuestionUseCase,
@@ -18,10 +19,11 @@ import {
 import { QUIZ_ERROR_DEFINITIONS, type Quiz, type QuizQuestion } from '@pleey/backend-games/domain';
 import { createDomainError } from '@pleey/backend-primitives/errors';
 import { ProjectIdentifier } from '@pleey/backend-workspaces/application';
+import { Capability } from '@pleey/domain/capabilities';
 import { IdentityErrorCode, QuizErrorCode } from '@pleey/domain/errors';
 import { GameType } from '@pleey/domain/game';
 import { type UserId } from '@pleey/domain/identity';
-import { GqlJwtAuthGuard } from '../../../../identity/shared/guards/gql-jwt-auth-guard.js';
+import { RegisteredAccountGuard } from '../../../../identity/shared/guards/registered-account-guard.js';
 import { PaginationInput } from '../../../../shared/graphql/types/pagination-input.js';
 import { PlayableContentUploadReader } from '../../shared/graphql/playable-content-upload-reader.js';
 import { SelectableOptionInputMapper } from '../../shared/graphql/selectable-option-input-mapper.js';
@@ -61,10 +63,11 @@ export class QuizManagementResolver {
     private readonly selectableOptionInputMapper: SelectableOptionInputMapper,
     private readonly projectIdentifier: ProjectIdentifier,
     private readonly mediaAccess: GetQuizQuestionMediaAccessUseCase,
+    @Inject(CapabilitiesProvider) private readonly capabilities: Capabilities,
   ) {}
 
   @Query(() => QuizType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async quiz(
     @Args('quizId', { type: () => ID }) quizId: string,
     @Context() context: GraphqlAuthContext,
@@ -75,7 +78,7 @@ export class QuizManagementResolver {
   }
 
   @Mutation(() => QuizType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async createQuiz(@Args('input') input: CreateQuizInput, @Context() context: GraphqlAuthContext): Promise<QuizType> {
     const quiz = await this.createQuizUseCase.execute(
       {
@@ -90,7 +93,7 @@ export class QuizManagementResolver {
   }
 
   @Mutation(() => QuizType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async createQuizFromImport(
     @Args('input') input: CreateQuizFromImportInput,
     @Context() context: GraphqlAuthContext,
@@ -110,7 +113,7 @@ export class QuizManagementResolver {
   }
 
   @Mutation(() => QuizType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async updateQuiz(
     @Args('quizId', { type: () => ID }) quizId: string,
     @Args('input') input: UpdateQuizInput,
@@ -129,7 +132,7 @@ export class QuizManagementResolver {
   }
 
   @Mutation(() => Boolean)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async deleteQuiz(
     @Args('quizId', { type: () => ID }) quizId: string,
     @Context() context: GraphqlAuthContext,
@@ -138,7 +141,7 @@ export class QuizManagementResolver {
   }
 
   @Query(() => QuizQuestionListType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async quizQuestions(
     @Args('quizId', { type: () => ID }) quizId: string,
     @Context() context: GraphqlAuthContext,
@@ -154,7 +157,7 @@ export class QuizManagementResolver {
   }
 
   @Mutation(() => QuizQuestionTypeObject)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async createQuizQuestion(
     @Args('input') input: CreateQuizQuestionInput,
     @Context() context: GraphqlAuthContext,
@@ -178,7 +181,7 @@ export class QuizManagementResolver {
   }
 
   @Mutation(() => QuizQuestionTypeObject)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async updateQuizQuestion(
     @Args('questionId', { type: () => ID }) questionId: string,
     @Args('input') input: UpdateQuizQuestionInput,
@@ -203,7 +206,7 @@ export class QuizManagementResolver {
   }
 
   @Mutation(() => Boolean)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async deleteQuizQuestion(
     @Args('questionId', { type: () => ID }) questionId: string,
     @Context() context: GraphqlAuthContext,
@@ -215,7 +218,7 @@ export class QuizManagementResolver {
   }
 
   @Query(() => QuizQuestionMediaType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async quizQuestionMediaAccess(
     @Args('assetId', { type: () => ID }, new ParseUUIDPipe()) assetId: string,
     @Context() context: GraphqlAuthContext,
@@ -237,7 +240,10 @@ export class QuizManagementResolver {
   }
 
   private async mapQuestion(question: QuizQuestion, userId: UserId): Promise<QuizQuestionTypeObject> {
-    const media = question.media ? await this.mediaAccess.execute(question.media.id, userId) : null;
+    const media =
+      question.media && this.capabilities.isEnabled(Capability.MEDIA)
+        ? await this.mediaAccess.execute(question.media.id, userId)
+        : null;
     return {
       id: question.id,
       quizId: question.quizId,

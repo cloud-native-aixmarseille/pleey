@@ -40,7 +40,8 @@ const DEFAULT_APP_PROJECT_DEFINITIONS = {
         rootCandidates: [path.join(workspaceRoot, directory)],
         sourceRootRelativePath: "src",
         label: name,
-        shouldCheckFile: (relativePath) => defaultShouldCheckAppFile(relativePath, ["src/composition/", "src/configuration/"]),
+        shouldCheckFile: (relativePath) =>
+          defaultShouldCheckAppFile(relativePath, ["src/composition/", "src/configuration/"]),
       },
     ]),
   ),

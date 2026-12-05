@@ -2,6 +2,9 @@
   "errors": {
     "identifier": {
       "invalidValue": "Invalid value."
-    }
+    },
+    "capabilityDisabled": "This feature is disabled on this installation.",
+    "rateLimited": "Too many requests. Wait a moment and try again.",
+    "requestLimitUnavailable": "Request protection is temporarily unavailable. Try again shortly."
   }
 }

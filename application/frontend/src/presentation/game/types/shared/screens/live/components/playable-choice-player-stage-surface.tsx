@@ -1,5 +1,4 @@
-import type { PartyActionId } from '@pleey/domain/party';
-import { PartyStatus } from '@pleey/domain/party';
+import { type PartyActionId, PartyRoundState, PartyStatus } from '@pleey/domain/party';
 import { usePresentationTranslation } from '../../../../../../shared/i18n/use-presentation-translation';
 import { useKeyboardShortcut, useShortcutScope } from '../../../../../../shared/keyboard';
 import { ResponsiveGrid } from '../../../../../../shared/ui/layout/containers';
@@ -66,9 +65,15 @@ export function PlayableChoicePlayerStageSurface({
   const selectedActionId = pendingActionId ?? currentPlayerAction?.selectedActionId;
   const isSubmitting = pendingActionId !== null;
   const canChangeAnswer = party.settings.allowOptionChangeAfterVoting && !isStageTimerExpired;
-  const isLocked = currentPlayerAction !== null && !canChangeAnswer;
+  const isLocked = !isSubmitting && currentPlayerAction !== null && !canChangeAnswer;
   const areActionsDisabled =
-    party.status !== PartyStatus.ACTIVE || isSubmitting || isLocked || isStageTimerExpired || isReading;
+    !party.canControl ||
+    party.roundState !== PartyRoundState.OPEN ||
+    party.status !== PartyStatus.ACTIVE ||
+    isSubmitting ||
+    isLocked ||
+    isStageTimerExpired ||
+    isReading;
   const shortcutScope = `${testIdPrefix}-player-stage-shortcuts`;
 
   useShortcutScope(shortcutScope, { active: true, priority: 100 });
@@ -98,6 +103,7 @@ export function PlayableChoicePlayerStageSurface({
       isCorrect={false}
       ariaKeyShortcuts={item.shortcutNumber ? String(item.shortcutNumber) : undefined}
       isSelected={item.isSelected}
+      isPending={isSubmitting && item.isSelected}
       onClick={() => onSubmitAction(item.actionId)}
       slotCount={currentStage.actions.length}
       testId={item.testId}

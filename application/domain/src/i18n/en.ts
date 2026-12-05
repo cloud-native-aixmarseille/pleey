@@ -3,7 +3,7 @@ export const en = {
     errors: {
       quizNotFound: "Quiz not found",
       questionNotFound: "Question not found",
-      quizHasActiveParty: "You can't delete this quiz while a party is active",
+      quizHasParties: "You can't delete this quiz because it has party history",
       invalidCorrectAnswer: "Invalid correct answer value",
       correctAnswerOptionEmpty: "The selected correct answer option cannot be empty",
       invalidQuestionMedia: "This question media file is invalid",
@@ -16,7 +16,7 @@ export const en = {
     errors: {
       predictionNotFound: "Prediction not found",
       promptNotFound: "Prediction prompt not found",
-      predictionHasActiveParty: "You can't delete this prediction while a party is active",
+      predictionHasParties: "You can't delete this prediction because it has party history",
       invalidCorrectOption: "Invalid correct option value",
       optionTextEmpty: "Option text is required",
       importInvalidFile: "This prediction import file could not be parsed",

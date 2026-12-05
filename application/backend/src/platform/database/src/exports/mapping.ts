@@ -1,1 +1,1 @@
-export { PrismaPartySettingsMapper } from '../mappers/prisma-party-settings.mapper.js';
+export { DatabasePartySettingsMapper } from '../mappers/database-party-settings.mapper.js';

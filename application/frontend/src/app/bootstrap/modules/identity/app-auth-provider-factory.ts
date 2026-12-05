@@ -1,242 +1,245 @@
+import { IdentityTransferState } from '@pleey/domain/identity';
+import { useActorRef, useSelector } from '@xstate/react';
 import { inject, injectable } from 'inversify';
-import { createElement, type PropsWithChildren, type ReactNode, useEffect, useRef, useState } from 'react';
-import { GetCurrentUserUseCase } from '../../../../application/identity/use-cases/get-current-user-use-case';
-import {
-  type LoginUserCommand,
-  LoginUserUseCase,
-} from '../../../../application/identity/use-cases/login-user-use-case';
-import { LogoutUserUseCase } from '../../../../application/identity/use-cases/logout-user-use-case';
-import { RegenerateAvatarUseCase } from '../../../../application/identity/use-cases/regenerate-avatar-use-case';
-import {
-  type RegisterUserCommand,
-  RegisterUserUseCase,
-} from '../../../../application/identity/use-cases/register-user-use-case';
-import { RequestPasswordResetUseCase } from '../../../../application/identity/use-cases/request-password-reset-use-case';
-import { ResetPasswordUseCase } from '../../../../application/identity/use-cases/reset-password-use-case';
-import { UpdateProfileUseCase } from '../../../../application/identity/use-cases/update-profile-use-case';
+import { createElement, type PropsWithChildren, type ReactNode, useEffect, useRef } from 'react';
+import { waitFor } from 'xstate';
 import {
   WORKSPACE_SELECTION_PORT,
   type WorkspaceSelectionPort,
 } from '../../../../application/workspace/ports/workspace-selection.port';
-import type { User } from '../../../../domains/identity/entities/user';
-import type { UpdateProfileInput } from '../../../../domains/identity/ports/auth-repository';
-import { isSameAccessTokenSession } from '../../../../infrastructure/identity/access-token-claims';
-import { PersistedAuthSessionAdapter } from '../../../../infrastructure/identity/persisted-auth-session.adapter';
+import { IdentitySessionStatus } from '../../../../domains/identity/entities/identity-session-status';
+import { AuthError } from '../../../../domains/identity/errors/auth-error';
+import { AuthErrorCode } from '../../../../domains/identity/errors/auth-error-code';
+import { type StoragePort, StoragePortToken } from '../../../../domains/shared/ports/storage.port';
+import { StorageKey } from '../../../../domains/shared/value-objects/storage-key';
+import { IdentityLinkingHint } from '../../../../infrastructure/identity/identity-linking-hint';
+import { type IdentityWorkflowResult, identityWorkflow } from '../../../../infrastructure/identity/identity-workflow';
+import { NativeAuthRepository } from '../../../../infrastructure/identity/native-auth.repository';
+import { NativeAuthenticationClient } from '../../../../infrastructure/identity/native-authentication-client';
 import { type AuthContextValue, AuthProvider } from '../../../../presentation/identity/contexts/auth-context';
 import { AppProviderOrder, BaseAppProviderFactory } from '../../app-provider-factory';
 
 interface AppAuthProviderDependencies {
-  readonly getCurrentUser: GetCurrentUserUseCase;
-  readonly requestPasswordReset: RequestPasswordResetUseCase;
-  readonly resetPassword: ResetPasswordUseCase;
-  readonly authSessionService: PersistedAuthSessionAdapter;
-  readonly loginUseCase: LoginUserUseCase;
-  readonly registerUseCase: RegisterUserUseCase;
-  readonly logoutUseCase: LogoutUserUseCase;
-  readonly updateProfileUseCase: UpdateProfileUseCase;
-  readonly regenerateAvatarUseCase: RegenerateAvatarUseCase;
-  readonly workspaceSelectionService: WorkspaceSelectionPort;
+  readonly authentication: NativeAuthenticationClient;
+  readonly repository: NativeAuthRepository;
+  readonly linkingHint: IdentityLinkingHint;
+  readonly workspaceSelection: WorkspaceSelectionPort;
+  readonly storage: StoragePort;
 }
 
-interface AppAuthProviderProps extends PropsWithChildren {
-  readonly dependencies: AppAuthProviderDependencies;
-}
+function AppAuthProvider({
+  children,
+  dependencies,
+}: PropsWithChildren<{ readonly dependencies: AppAuthProviderDependencies }>) {
+  const { authentication, repository } = dependencies;
+  const native = authentication.client.useSession();
+  const restoredSession = useRef(false);
+  if (!native.isPending && !native.error) restoredSession.current = true;
+  const actor = useActorRef(identityWorkflow);
+  const workflow = useSelector(actor, (snapshot) => snapshot);
+  const previousSession = useRef<string | null>(null);
+  const previousIdentity = useRef<string | null | undefined>(undefined);
+  const sessionId = native.data?.session.id ?? null;
+  useEffect(() => {
+    if (native.isPending || native.error) return;
+    const userId = native.data?.user.id ?? null;
+    if (userId === null || (previousIdentity.current !== undefined && previousIdentity.current !== userId)) {
+      try {
+        dependencies.storage.removeItem(StorageKey.THEME_DRAFTS);
+      } catch {
+        /* Optional local drafts cannot block identity recovery. */
+      }
+    }
+    previousIdentity.current = userId;
+    if (previousSession.current !== sessionId) dependencies.workspaceSelection.clear();
+    previousSession.current = sessionId;
+  }, [
+    sessionId,
+    native.data?.user.id,
+    native.isPending,
+    native.error,
+    dependencies.workspaceSelection,
+    dependencies.storage,
+  ]);
 
-function AppAuthProvider({ children, dependencies }: AppAuthProviderProps) {
-  const [user, setUser] = useState<User | null>(null);
-  const [hasRestoredSession, setHasRestoredSession] = useState(false);
+  async function run(execute: () => Promise<IdentityWorkflowResult>): Promise<void> {
+    const operation = { id: crypto.randomUUID(), execute };
+    if (!actor.getSnapshot().can({ type: 'RUN', operation }))
+      throw new AuthError(AuthErrorCode.SESSION_UNAVAILABLE, { operation: 'identityBusy' });
+    actor.send({ type: 'RUN', operation });
+    const completed = await waitFor(actor, (snapshot) => snapshot.context.completed?.id === operation.id);
+    if (completed.context.completed?.error) {
+      throw completed.context.completed.error;
+    }
+  }
 
-  const revision = useRef(0);
-  const signingOut = useRef<{ readonly accessToken: string | null } | null>(null);
-  const validatedAccessToken = useRef<string | null>(null);
+  async function linkIntent(linkGuest: boolean | undefined): Promise<string | undefined> {
+    const current = await authentication.check();
+    if (!current?.user.isAnonymous) return undefined;
+    const context = actor.getSnapshot().context;
+    const sameSession = context.linkSessionId === current.session.id;
+    const existing = sameSession ? context.linking : null;
+    const terminal =
+      existing &&
+      [
+        IdentityTransferState.CANCELLED,
+        IdentityTransferState.CANCELLED_PARTIAL,
+        IdentityTransferState.EXPIRED,
+        IdentityTransferState.EXPIRED_PARTIAL,
+        IdentityTransferState.RESTORE_INVALIDATED,
+        IdentityTransferState.RESTORE_INVALIDATED_PARTIAL,
+      ].includes(existing.state);
+    const recoveryId = !terminal
+      ? ((sameSession ? context.intentId : null) ?? dependencies.linkingHint.read(current.session.id))
+      : null;
+    if (recoveryId) {
+      actor.send({ type: 'PREPARE_LINK', id: recoveryId, sessionId: current.session.id });
+      return recoveryId;
+    }
+    if (linkGuest === undefined) throw new AuthError(AuthErrorCode.LINK_CHOICE_REQUIRED, { operation: 'signIn' });
+    if (!linkGuest) {
+      await repository.logout();
+      dependencies.linkingHint.clear();
+      return undefined;
+    }
+    const id = terminal
+      ? crypto.randomUUID()
+      : ((sameSession ? context.intentId : null) ??
+        dependencies.linkingHint.read(current.session.id) ??
+        crypto.randomUUID());
+    dependencies.linkingHint.write(current.session.id, id);
+    actor.send({ type: 'PREPARE_LINK', id, sessionId: current.session.id });
+    return id;
+  }
 
   useEffect(() => {
-    let active = true;
-    dependencies.authSessionService.registerHandlers({
-      onSessionRefreshed: (session) => {
-        if (active && !signingOut.current) {
-          validatedAccessToken.current = session.accessToken;
-          setUser(session.user);
-        }
-      },
-      onSessionInvalidated: () => {
-        revision.current++;
-        validatedAccessToken.current = null;
-        setHasRestoredSession(true);
-        setUser(null);
-        dependencies.workspaceSelectionService.clear();
-      },
-    });
-
-    async function restore() {
-      let restorationRevision = revision.current;
-      let preservesSession = false;
-      try {
-        const restored = dependencies.authSessionService.restore();
-        if (
-          signingOut.current &&
-          (!restored || isSameAccessTokenSession(signingOut.current.accessToken, restored.accessToken))
-        )
-          return;
-        signingOut.current = null;
-        restorationRevision = ++revision.current;
-        preservesSession = isSameAccessTokenSession(validatedAccessToken.current, restored?.accessToken ?? null);
-        if (!preservesSession) {
-          if (!restored || validatedAccessToken.current) dependencies.workspaceSelectionService.clear();
-          validatedAccessToken.current = null;
-          setHasRestoredSession(false);
-          setUser(null);
-        }
-        if (restored) {
-          const validatedUser = await dependencies.getCurrentUser.execute();
-          if (active && restorationRevision === revision.current) {
-            validatedAccessToken.current = restored.accessToken;
-            dependencies.authSessionService.updateUser(validatedUser);
-            setUser(validatedUser);
-          }
-        }
-      } catch {
-        if (active && restorationRevision === revision.current && !preservesSession && !signingOut.current) {
-          // Transport authentication failures clear credentials through the invalidation handler.
-          // Keep persisted credentials for a later retry, while guest requests remain unauthenticated.
-          dependencies.authSessionService.suspend();
-          validatedAccessToken.current = null;
-          setUser(null);
-        }
-      } finally {
-        if (active && restorationRevision === revision.current) setHasRestoredSession(true);
-      }
+    if (!native.data?.user.isAnonymous) return;
+    const id = dependencies.linkingHint.read(native.data.session.id);
+    if (id && actor.getSnapshot().context.linkSessionId !== native.data.session.id) {
+      actor.send({ type: 'PREPARE_LINK', id, sessionId: native.data.session.id });
+      void run(async () => ({ kind: 'link-state', transfer: await repository.readLink(id) })).catch(() => {});
     }
-    void restore();
-    const unwatch = dependencies.authSessionService.watch(() => {
-      void restore();
-    });
-    return () => {
-      unwatch();
-      active = false;
-      dependencies.authSessionService.registerHandlers({});
-    };
-  }, [dependencies]);
+  }, [native.data?.session.id, native.data?.user.isAnonymous, dependencies.linkingHint, actor, repository]);
 
-  async function signIn(input: LoginUserCommand): Promise<void> {
-    const loginRevision = ++revision.current;
-    signingOut.current = null;
-    validatedAccessToken.current = null;
-    dependencies.authSessionService.suspend();
-    setHasRestoredSession(true);
-    setUser(null);
-    const session = await dependencies.loginUseCase.execute(input);
-    if (loginRevision !== revision.current) return;
-    dependencies.workspaceSelectionService.clear();
-    dependencies.authSessionService.commit(session);
-    validatedAccessToken.current = session.accessToken;
-    setUser(session.user);
-  }
-
-  async function register(input: RegisterUserCommand): Promise<void> {
-    await dependencies.registerUseCase.execute(input);
-  }
-
-  async function signOut(): Promise<void> {
-    const logoutRevision = ++revision.current;
-    const logout = { accessToken: validatedAccessToken.current };
-    signingOut.current = logout;
-    validatedAccessToken.current = null;
-    setHasRestoredSession(true);
-    setUser(null);
-    try {
-      await dependencies.logoutUseCase.execute();
-    } finally {
-      if (logoutRevision === revision.current) {
-        dependencies.authSessionService.clear();
-        dependencies.workspaceSelectionService.clear();
-        setUser(null);
-      }
-      if (signingOut.current === logout) signingOut.current = null;
-    }
-  }
-
-  async function updateProfile(input: UpdateProfileInput): Promise<void> {
-    const updateRevision = revision.current;
-    const updatedUser = await dependencies.updateProfileUseCase.execute(input);
-    if (updateRevision !== revision.current) return;
-    dependencies.authSessionService.updateUser(updatedUser);
-    setUser(updatedUser);
-  }
-
-  async function regenerateAvatar(): Promise<void> {
-    const updateRevision = revision.current;
-    const updatedUser = await dependencies.regenerateAvatarUseCase.execute();
-    if (updateRevision !== revision.current) return;
-    dependencies.authSessionService.updateUser(updatedUser);
-    setUser(updatedUser);
-  }
-
+  const available = !native.error && !native.isPending;
+  const hasCurrentLinkIntent = Boolean(
+    native.data?.user.isAnonymous && workflow.context.intentId && workflow.context.linkSessionId === sessionId,
+  );
   const value: AuthContextValue = {
-    requestPasswordReset: (email, locale, captchaToken) =>
-      dependencies.requestPasswordReset.execute(email, locale, captchaToken),
-    resetPassword: async (token, password) => {
-      await dependencies.resetPassword.execute(token, password);
-      // Any account session may have been revoked; validate on the next sign-in.
-      revision.current++;
-      validatedAccessToken.current = null;
-      setHasRestoredSession(true);
-      dependencies.authSessionService.clear();
-      dependencies.workspaceSelectionService.clear();
-      setUser(null);
+    user: native.data ? repository.user(native.data) : null,
+    identity:
+      available && native.data
+        ? {
+            userId: native.data.user.id,
+            sessionId: native.data.session.id,
+            anonymous: Boolean(native.data.user.isAnonymous),
+          }
+        : null,
+    sessionStatus: native.error
+      ? IdentitySessionStatus.UNAVAILABLE
+      : native.isPending
+        ? IdentitySessionStatus.CHECKING
+        : native.data
+          ? IdentitySessionStatus.AVAILABLE
+          : IdentitySessionStatus.ABSENT,
+    hasRestoredSession: restoredSession.current || Boolean(native.data),
+    linking: hasCurrentLinkIntent ? workflow.context.linking : null,
+    hasLinkIntent: hasCurrentLinkIntent,
+    identityBusy: workflow.matches('executing'),
+    checkSession: async () => {
+      await authentication.check();
     },
-    user,
-    hasRestoredSession,
-    signIn,
-    register,
-    signOut,
-    updateProfile,
-    regenerateAvatar,
+    ensureGuest: async (signal) => {
+      await authentication.ensureGuest(signal);
+    },
+    signIn: (input) =>
+      run(async () => repository.login(input.email, input.password, await linkIntent(input.linkGuest))),
+    register: (input) =>
+      run(async () =>
+        repository.register(
+          input.username,
+          input.email,
+          input.password,
+          input.captchaToken,
+          await linkIntent(input.linkGuest),
+        ),
+      ),
+    signOut: () =>
+      run(async () => {
+        const current = await authentication.check();
+        const context = actor.getSnapshot().context;
+        if (
+          current?.user.isAnonymous &&
+          context.linkSessionId === current.session.id &&
+          context.intentId &&
+          (!context.linking ||
+            [
+              IdentityTransferState.PREPARED,
+              IdentityTransferState.VERIFIED,
+              IdentityTransferState.APPLYING,
+              IdentityTransferState.NEEDS_DECISION,
+            ].includes(context.linking.state))
+        ) {
+          throw new AuthError(AuthErrorCode.LINK_PENDING, { operation: 'cancelLinkBeforeSignOut' });
+        }
+        await repository.logout();
+        dependencies.linkingHint.clear();
+        return { kind: 'signed-out' };
+      }),
+    refreshLink: () =>
+      run(async () => {
+        const intentId = actor.getSnapshot().context.intentId;
+        if (actor.getSnapshot().context.linkSessionId !== authentication.sessionKey)
+          throw new AuthError(AuthErrorCode.SESSION_CHANGED, { operation: 'refreshLink' });
+        if (!intentId) throw new AuthError(AuthErrorCode.LINK_PENDING, { operation: 'missingLink' });
+        return { kind: 'link-state', transfer: await repository.readLink(intentId) };
+      }),
+    decideLink: (choice) =>
+      run(async () => {
+        const transfer = actor.getSnapshot().context.linking;
+        if (actor.getSnapshot().context.linkSessionId !== authentication.sessionKey)
+          throw new AuthError(AuthErrorCode.SESSION_CHANGED, { operation: 'decideLink' });
+        if (!transfer) throw new AuthError(AuthErrorCode.LINK_PENDING, { operation: 'missingLink' });
+        return { kind: 'link-state', transfer: await repository.decideLink(transfer.id, transfer.generation, choice) };
+      }),
+    requestPasswordReset: (email, locale, captchaToken) => repository.requestPasswordReset(email, locale, captchaToken),
+    resetPassword: (token, password) => repository.resetPassword(token, password),
+    updateProfile: async (input) => {
+      await repository.updateProfile(input);
+    },
+    regenerateAvatar: async () => {
+      await repository.regenerateAvatar();
+    },
   };
-
   return createElement(AuthProvider, { value }, children);
 }
 
 @injectable()
 export class AppAuthProviderFactory extends BaseAppProviderFactory {
   readonly order = AppProviderOrder.AUTH;
-
   constructor(
-    @inject(GetCurrentUserUseCase) private readonly getCurrentUser: GetCurrentUserUseCase,
-    @inject(RequestPasswordResetUseCase) private readonly requestPasswordReset: RequestPasswordResetUseCase,
-    @inject(ResetPasswordUseCase) private readonly resetPassword: ResetPasswordUseCase,
-    @inject(PersistedAuthSessionAdapter)
-    private readonly authSessionService: PersistedAuthSessionAdapter,
-    @inject(LoginUserUseCase)
-    private readonly loginUseCase: LoginUserUseCase,
-    @inject(RegisterUserUseCase)
-    private readonly registerUseCase: RegisterUserUseCase,
-    @inject(LogoutUserUseCase)
-    private readonly logoutUseCase: LogoutUserUseCase,
-    @inject(UpdateProfileUseCase)
-    private readonly updateProfileUseCase: UpdateProfileUseCase,
-    @inject(RegenerateAvatarUseCase)
-    private readonly regenerateAvatarUseCase: RegenerateAvatarUseCase,
-    @inject(WORKSPACE_SELECTION_PORT)
-    private readonly workspaceSelectionService: WorkspaceSelectionPort,
+    @inject(NativeAuthenticationClient) private readonly authentication: NativeAuthenticationClient,
+    @inject(NativeAuthRepository) private readonly repository: NativeAuthRepository,
+    @inject(IdentityLinkingHint) private readonly linkingHint: IdentityLinkingHint,
+    @inject(WORKSPACE_SELECTION_PORT) private readonly workspaceSelection: WorkspaceSelectionPort,
+    @inject(StoragePortToken) private readonly storage: StoragePort,
   ) {
     super();
   }
 
   protected create(children: ReactNode): ReactNode {
-    const dependencies: AppAuthProviderDependencies = {
-      getCurrentUser: this.getCurrentUser,
-      requestPasswordReset: this.requestPasswordReset,
-      resetPassword: this.resetPassword,
-      authSessionService: this.authSessionService,
-      loginUseCase: this.loginUseCase,
-      registerUseCase: this.registerUseCase,
-      logoutUseCase: this.logoutUseCase,
-      updateProfileUseCase: this.updateProfileUseCase,
-      regenerateAvatarUseCase: this.regenerateAvatarUseCase,
-      workspaceSelectionService: this.workspaceSelectionService,
-    };
-
-    return createElement(AppAuthProvider, { dependencies }, children);
+    return createElement(
+      AppAuthProvider,
+      {
+        dependencies: {
+          authentication: this.authentication,
+          repository: this.repository,
+          linkingHint: this.linkingHint,
+          workspaceSelection: this.workspaceSelection,
+          storage: this.storage,
+        },
+      },
+      children,
+    );
   }
 }

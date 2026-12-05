@@ -1,1 +1,2 @@
-export { PrismaIntegrationTestHarness } from '../test-utils/prisma-integration-test-harness.js';
+export { NativeDatabaseFixture } from '../test-utils/native-database.fixture.js';
+export type { EmbeddedDatabase, TestDatabase } from '../test-utils/test-database.js';

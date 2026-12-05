@@ -1,6 +1,8 @@
+import { createStartupCapabilitiesFixture } from '@pleey/backend-capabilities/testing';
 import { MediaMutationService } from '@pleey/backend-media/application';
 import { backendTestIdentifiers } from '@pleey/backend-primitives/testing';
 import { type ProjectAccessService } from '@pleey/backend-workspaces/application';
+import { Capability } from '@pleey/domain/capabilities';
 import { QuizQuestionKind as QuizQuestionType } from '@pleey/domain/game';
 import { vi } from 'vitest';
 import { QuizQuestionIdentifier } from '../../../application/types/quiz/services/quiz-question-identifier.js';
@@ -59,7 +61,10 @@ export function createQuizMediaMutationFixture() {
       update: save,
     } as unknown as QuizQuestionRepository,
     guard: { assertCanManageProject } as unknown as ProjectAccessService,
-    mutation: new MediaMutationService(publisher),
+    mutation: new MediaMutationService(
+      publisher,
+      createStartupCapabilitiesFixture({ [Capability.MEDIA]: true, [Capability.IMPORTS]: true }),
+    ),
     preparation: new QuizQuestionMediaPreparationService(new QuizQuestionMediaPolicy()),
     publisher,
     save,

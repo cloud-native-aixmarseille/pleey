@@ -20,9 +20,11 @@ guarantees. Cluster-scoped prerequisites require cluster administrator access.
 Enable Traefik's Kubernetes Gateway provider, disable its Ingress provider when
 it is unused, and provide a GatewayClass and HTTPS Gateway with your existing
 TLS Secret. Permit HTTPRoutes from the application's namespace. Configure
-`routing.parentRef`, `routing.hostname`, `backend.config.environment.FRONTEND_URL`
-and `CORS_ORIGIN` for that same HTTPS origin. The application chart owns the
-HTTPRoute, including GraphQL, Socket.IO and signed media paths. If the Gateway
+`routing.parentRef`, `routing.hostname` and `backend.config.environment.FRONTEND_URL`
+for that same HTTPS origin. The application chart owns the HTTPRoute for
+GraphQL/native auth, `/realtime` and optional signed media. The controller must
+support the extended `HTTPRoutePathRewrite` feature from Gateway API: `/realtime` is
+stripped before the request reaches Colyseus. If the Gateway
 controller's namespace or pod labels differ from the defaults, update both
 `networkPolicy.gatewayPeers` and the controller peer in
 `seaweedfs.networkPolicy.extraIngress`. Keep backend access to S3 enabled.
@@ -34,8 +36,10 @@ follow the component scopes:
 
 - `backend.config`: shared typed runtime settings, Secret references, optional
   CA bundle and `secretRevision`.
-- `backend.roles.http` and `backend.roles.migrate`: role images, resources and
-  placement. The current HTTP/realtime runtime permits one replica.
+- `backend.roles`: HTTP, realtime, ordinary worker, bundle, migration and admin
+  image settings. HTTP and ordinary workers may use multiple replicas. Realtime
+  permits exactly one replica. Enable `bundle` and disable HTTP/realtime/worker
+  to colocate those roles in one process. Both arrangements use PostgreSQL.
 - `frontend-web`: immutable browser delivery, its image and workload settings.
 - `postgresql`, `valkey`, `seaweedfs`: native upstream chart settings.
 - `routing` and `networkPolicy`: public exposure and explicitly allowed peers.
@@ -51,12 +55,19 @@ disable the corresponding product behavior.
 
 Before installation, provision the Secrets named by those values. Defaults use:
 
-| Secret                       | Required keys                                                                                                                                    |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pleey-postgresql-bootstrap` | `username=pleey`, `password`, type `kubernetes.io/basic-auth`                                                                                    |
-| `pleey-runtime`              | `DATABASE_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `CAP_SECRET`, `VALKEY_URL`, `MEDIA_STORAGE_ACCESS_KEY_ID`, `MEDIA_STORAGE_SECRET_ACCESS_KEY` |
-| `pleey-valkey`               | `password`, matching the default user's password in `VALKEY_URL`                                                                                 |
-| `pleey-storage`              | `seaweedfs_s3_config`, native SeaweedFS identities JSON                                                                                          |
+| Secret                         | Required keys                                                    |
+| ------------------------------ | ---------------------------------------------------------------- |
+| `pleey-postgresql-bootstrap`   | `username=pleey`, `password`, type `kubernetes.io/basic-auth`    |
+| `pleey-runtime`                | `DATABASE_URL`, `BETTER_AUTH_SECRET`                             |
+| `pleey-valkey` (when enabled)  | `password`, matching the default user's password in `VALKEY_URL` |
+| `pleey-storage` (when enabled) | `seaweedfs_s3_config`, native SeaweedFS identities JSON          |
+
+The minimal chart disables email, media, imports and CAPTCHA. Enable each through
+`backend.config.environment.PLEEY_CAPABILITY_<NAME>` and configure its provider.
+CAPTCHA needs `CAP_SECRET` and `VALKEY_URL`; media needs both storage credential
+references. Enable the corresponding upstream chart only when using its bundled
+service. An external provider uses the same application settings. Disabled
+capabilities do not require unused Secrets or services.
 
 Add paired SMTP credential references under `backend.config.secrets` when your
 provider requires authentication. Configure its host, port, sender and TLS mode
@@ -86,14 +97,14 @@ helm test pleey --namespace pleey \
 ```
 
 The release-owned migration Job starts after its database and Secret are
-available. HTTP startup waits for a compatible committed schema. These are
+available. All serving roles wait for a compatible committed schema and data-ready marker. These are
 normal resources, without install/upgrade hook ordering. GitOps reconciliation
 must preserve that readiness behavior and report failed Jobs.
 
 ConfigMap changes roll the HTTP workload. After changing Secret contents,
 advance `backend.config.secretRevision` and upgrade with the complete values
 and release image settings. This recreates the migration identity and rolls
-HTTP so it reads the new values. The public runtime endpoint serves only its
+all enabled serving roles so they read the new values. The public runtime endpoint serves only its
 allowlisted settings with `no-store`; the same frontend image works across
 installations. Browser tabs read changed settings on their next normal reload.
 

@@ -4,7 +4,7 @@
 - Proposed date: 2026-11-26
 - Accepted date: N/A
 - Owner validation: Validated, completed on 2026-11-30.
-- Implementation: Planned from Phase 02, extended by later consumers; production qualification and formal adoption remain pending.
+- Implementation: Persistent PGlite production support and its default are superseded by [ADR 0043](./0043-require-postgresql-for-production-persistence.md). The original decision below is retained as history.
 
 ## Context
 
@@ -72,3 +72,14 @@ Exact package/engine versions, extension availability, transaction adapters and 
 - [Drizzle PGlite integration](https://orm.drizzle.team/docs/connect-pglite)
 - [pg-boss adapters](https://pgboss.io/api/adapters)
 - [PostgreSQL backup](https://www.postgresql.org/docs/current/backup-dump.html)
+
+## Persistent PGlite qualification gap (2026-12-03)
+
+The Phase 02 implementation audit of `@electric-sql/pglite` 0.6.1 found two gaps against this ADR's production contract:
+
+- Native `NodeFS` opens the directory without exclusive process ownership. The upstream [directory-locking proposal](https://github.com/electric-sql/pglite/pull/892) remains open. A PID file with timeout-based reclamation is not an adequate replacement across containers or suspended processes.
+- Native startup includes `-F` (`fsync=off`). In an isolated Node 26.14.0 disk-backed probe, a committed insert followed by `CHECKPOINT` called none of Node's `fsync`, `fdatasync`, `fsyncSync` or `fdatasyncSync` functions. Repeating with explicit `fsync=on`, `synchronous_commit=on` and `wal_sync_method=fsync` produced the same result. The shipped Emscripten `NODEFS.stream_ops` has no `fsync` implementation, and `NodeFS` inherits an empty `syncToFs` method. `relaxedDurability: false` therefore does not establish host-crash durability on this filesystem. This probe establishes the missing synchronization path, not an observed power-loss incident.
+
+These findings are based on the installed package and the [upstream PGlite startup implementation](https://github.com/electric-sql/pglite/blob/main/packages/pglite/src/pglite.ts), [filesystem implementation](https://github.com/electric-sql/pglite/blob/main/packages/pglite/src/fs/nodefs.ts) and [filesystem documentation](https://pglite.dev/docs/filesystems). In-memory adapter tests remain useful evidence for SQL compatibility, not production persistence.
+
+The owner approved PostgreSQL for production and deferring persistent PGlite on 2026-12-03. [ADR 0043](./0043-require-postgresql-for-production-persistence.md) records the superseding decision and its implementation scope. These findings do not establish completed PostgreSQL release qualification.

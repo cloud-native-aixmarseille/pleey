@@ -10,6 +10,10 @@ export { ListUserOrganizationsUseCase } from '../application/organizations/use-c
 export { RemoveMemberFromOrganizationUseCase } from '../application/organizations/use-cases/remove-member-from-organization-use-case.js';
 export { UpdateOrganizationMemberRoleUseCase } from '../application/organizations/use-cases/update-organization-member-role-use-case.js';
 export { UpdateOrganizationUseCase } from '../application/organizations/use-cases/update-organization-use-case.js';
+export {
+  type DefaultWorkspacePersistence,
+  DefaultWorkspacePersistenceProvider,
+} from '../application/ports/default-workspace-persistence.js';
 export { WorkspaceGameManagementPort } from '../application/ports/workspace-game-management.port.js';
 export { ProjectAccessService } from '../application/projects/services/project-access-service.js';
 export { ProjectPermissionService } from '../application/projects/services/project-permission-service.js';

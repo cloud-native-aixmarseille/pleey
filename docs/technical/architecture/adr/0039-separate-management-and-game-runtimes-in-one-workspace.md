@@ -215,6 +215,37 @@ Stable npm packages inspected on 2026-11-30 include `@nestjs/drizzle` 0.0.2, `@n
 
 An isolated disposable probe used Node 26.13.1, Nest common/core 12.6.3, `@nestjs/drizzle` 0.0.2, Drizzle 0.45.4 and PGlite 0.6.1. Registration opened no client; three role consumers in one context received the same database and executed a query; context shutdown closed the owned client once; an explicitly borrowed client remained usable after its context closed. The probe passed and its temporary files were removed. It did not exercise the full Pleey application, PostgreSQL concurrency, pg-boss shutdown ordering, startup failure or production load. Those remain Phase 02 gates. Drizzle documentation examples using a release candidate do not override the approved latest-stable policy.
 
+### Phase 02 dependency qualification, 2026-12-03
+
+The installed Drizzle Kit 0.31.11 still resolves an older esbuild through
+`@esbuild-kit/core-utils`. The scoped workspace override selects esbuild 0.28.2
+for that path to remove [GHSA-67mh-4wv8-2f99](https://github.com/advisories/GHSA-67mh-4wv8-2f99).
+The unchanged TypeScript schema loaded through native `drizzle-kit generate`
+without producing a migration, and the repository lockfile vulnerability check
+passed. This override affects migration tooling, not the production query adapter.
+
+Registry-image scans subsequently found that Drizzle Kit's own esbuild dependency
+still selected 0.25.12, whose bundled Go standard library triggered the image gate
+on both architectures. Better Auth's resolved dependency graph includes this
+tooling in production images. Add the separate scoped `drizzle-kit>esbuild`
+override to 0.28.2, the stable version confirmed in the package registry and
+[upstream release](https://github.com/evanw/esbuild/releases/tag/v0.28.2).
+The complete dependency graph then resolved one esbuild version, and native
+Drizzle generation loaded all 31 tables without a schema change. Keep image
+scanning mandatory; a successful JavaScript lockfile scan alone cannot qualify
+the Go code embedded in a native executable.
+
+Frontend test fixtures use Nano Stores' documented `cleanStores` helper to close
+Better Auth's native session stores before jsdom teardown. Declare the existing
+transitive Nano Stores dependency directly as a development dependency for that
+API. This addresses an observed delayed-cleanup failure in CI; it adds no
+application state owner or production cleanup override.
+
+The production HTTP, realtime, worker, bundle, migration and administration images
+passed the native dependency check on AMD64. This includes the media executables,
+image processing, Colyseus codec, packaged migration assets and official auth CLI
+resolution. ARM64 and final registry-image scanning remain release CI checks.
+
 ## References
 
 - [Nest HTTP performance](https://docs.nestjs.com/http/performance#node-adapter)

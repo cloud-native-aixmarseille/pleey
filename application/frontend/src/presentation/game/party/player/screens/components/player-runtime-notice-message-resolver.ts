@@ -1,9 +1,12 @@
+import {
+  PARTY_RUNTIME_NOTICE_KINDS as PartyRuntimeNoticeKind,
+  type PartyRuntimeNoticeKind as RuntimeNoticeKind,
+} from '@pleey/domain/party';
 import { injectable } from 'inversify';
-import { PartyRuntimeNoticeKind } from '../../../../../../domains/game/party/shared/ports/party-observation.port';
 
 @injectable()
 export class PlayerRuntimeNoticeMessageResolver {
-  resolve(kind: PartyRuntimeNoticeKind): string {
+  resolve(kind: RuntimeNoticeKind): string {
     switch (kind) {
       case PartyRuntimeNoticeKind.RestartStage:
         return 'game.party.player.route.runtimeRestartStageToast';

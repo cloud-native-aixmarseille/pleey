@@ -1,3 +1,4 @@
+import { NodeAdapter } from '@nestjs/platform-node';
 import 'reflect-metadata';
 import { type INestApplication, Module } from '@nestjs/common';
 import { TerminusModule } from '@nestjs/terminus';
@@ -5,7 +6,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ApplicationHealthIndicator } from '../../../infrastructure/health/application-health-indicator.js';
-import { PrismaHealthIndicator } from '../../../infrastructure/health/prisma-health-indicator.js';
+import { DatabaseHealthIndicator } from '../../../infrastructure/health/database-health-indicator.js';
 import { APP_VERSION } from './app-version.token.js';
 import { HealthController } from './health-controller.js';
 
@@ -14,7 +15,7 @@ const applicationHealthIndicator = {
   isReady: vi.fn(),
 };
 
-const prismaHealthIndicator = {
+const databaseHealthIndicator = {
   isHealthy: vi.fn(),
 };
 
@@ -29,8 +30,8 @@ const applicationVersion = '1.2.3';
       useValue: applicationHealthIndicator,
     },
     {
-      provide: PrismaHealthIndicator,
-      useValue: prismaHealthIndicator,
+      provide: DatabaseHealthIndicator,
+      useValue: databaseHealthIndicator,
     },
     {
       provide: APP_VERSION,
@@ -56,7 +57,7 @@ describe('HealthController', () => {
         status: 'up',
       },
     });
-    prismaHealthIndicator.isHealthy.mockResolvedValue({
+    databaseHealthIndicator.isHealthy.mockResolvedValue({
       database: {
         status: 'up',
       },
@@ -68,7 +69,7 @@ describe('HealthController', () => {
       imports: [TestHealthHttpModule],
     }).compile();
 
-    app = moduleRef.createNestApplication();
+    app = moduleRef.createNestApplication(new NodeAdapter());
     await app.init();
   });
 
@@ -92,7 +93,7 @@ describe('HealthController', () => {
     // Arrange
     arrangeHealthyIndicators();
 
-    prismaHealthIndicator.isHealthy.mockResolvedValue({
+    databaseHealthIndicator.isHealthy.mockResolvedValue({
       database: {
         status: 'down',
       },
@@ -114,14 +115,14 @@ describe('HealthController', () => {
       },
     });
     expect(applicationHealthIndicator.isLive).toHaveBeenCalledWith('application');
-    expect(prismaHealthIndicator.isHealthy).not.toHaveBeenCalled();
+    expect(databaseHealthIndicator.isHealthy).not.toHaveBeenCalled();
   });
 
   it('returns service unavailable for readiness when the database check fails', async () => {
     // Arrange
     arrangeHealthyIndicators();
 
-    prismaHealthIndicator.isHealthy.mockResolvedValue({
+    databaseHealthIndicator.isHealthy.mockResolvedValue({
       database: {
         status: 'down',
       },
@@ -146,6 +147,6 @@ describe('HealthController', () => {
       },
     });
     expect(applicationHealthIndicator.isReady).toHaveBeenCalledWith('application');
-    expect(prismaHealthIndicator.isHealthy).toHaveBeenCalledWith('database');
+    expect(databaseHealthIndicator.isHealthy).toHaveBeenCalledWith('database');
   });
 });

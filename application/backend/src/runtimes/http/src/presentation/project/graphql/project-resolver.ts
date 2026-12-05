@@ -11,7 +11,7 @@ import {
 import { IdentityErrorCode } from '@pleey/domain/errors';
 import { type UserId } from '@pleey/domain/identity';
 import { DEFAULT_PARTY_SETTINGS, type PartySettings } from '@pleey/domain/party';
-import { GqlJwtAuthGuard } from '../../identity/shared/guards/gql-jwt-auth-guard.js';
+import { RegisteredAccountGuard } from '../../identity/shared/guards/registered-account-guard.js';
 import { CreateProjectInput } from './types/create-project-input.js';
 import { ListOrganizationProjectsInput } from './types/list-organization-projects-input.js';
 import { ProjectListType } from './types/project-list-type.js';
@@ -41,7 +41,7 @@ export class ProjectResolver {
   ) {}
 
   @Query(() => ProjectListType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async organizationProjects(
     @Args('input') input: ListOrganizationProjectsInput,
     @Context() context: GraphqlAuthContext,
@@ -58,7 +58,7 @@ export class ProjectResolver {
   }
 
   @Mutation(() => ProjectType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async createProject(
     @Args('organizationId', { type: () => ID }) organizationId: string,
     @Args('input') input: CreateProjectInput,
@@ -76,7 +76,7 @@ export class ProjectResolver {
   }
 
   @Mutation(() => ProjectType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async updateProject(
     @Args('projectId', { type: () => ID }) projectId: string,
     @Args('input') input: UpdateProjectInput,
@@ -94,7 +94,7 @@ export class ProjectResolver {
   }
 
   @Mutation(() => Boolean)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async deleteProject(
     @Args('projectId', { type: () => ID }) projectId: string,
     @Context() context: GraphqlAuthContext,

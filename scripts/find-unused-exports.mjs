@@ -1,3 +1,4 @@
+import { localDynamicMemberImports, localNamespaceImports } from "./shared/local-namespace-imports.mjs";
 /**
  * Scans a directory for exported symbols (classes, functions, constants, types, interfaces, enums, React components)
  * and reports any that are never imported by another file.
@@ -153,6 +154,21 @@ for (const [file, content] of contentCache) {
   while ((m = defaultImportRe.exec(content)) !== null) {
     const name = m[1];
     if (name === "type") continue;
+    importedNames.add(name);
+    if (!importedByFile.has(name)) importedByFile.set(name, new Set());
+    importedByFile.get(name).add(file);
+  }
+
+  // A namespace can be passed or spread as a whole (for example Drizzle relations).
+  // Resolve its local module instead of mistaking its public members for dead exports.
+  for (const source of localNamespaceImports(file, content, exportsByFile)) {
+    for (const { name } of exportsByFile.get(source) ?? []) {
+      importedNames.add(name);
+      if (!importedByFile.has(name)) importedByFile.set(name, new Set());
+      importedByFile.get(name).add(file);
+    }
+  }
+  for (const name of localDynamicMemberImports(file, content, exportsByFile)) {
     importedNames.add(name);
     if (!importedByFile.has(name)) importedByFile.set(name, new Set());
     importedByFile.get(name).add(file);

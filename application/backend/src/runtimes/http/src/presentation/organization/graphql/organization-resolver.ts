@@ -16,7 +16,7 @@ import { IdentityErrorCode } from '@pleey/domain/errors';
 import { type UserId } from '@pleey/domain/identity';
 import { OrganizationRole } from '@pleey/domain/organization';
 import { DEFAULT_PARTY_SETTINGS, type PartySettings } from '@pleey/domain/party';
-import { GqlJwtAuthGuard } from '../../identity/shared/guards/gql-jwt-auth-guard.js';
+import { RegisteredAccountGuard } from '../../identity/shared/guards/registered-account-guard.js';
 import { AddOrganizationMemberInput } from './types/add-organization-member-input.js';
 import { CreateOrganizationInput } from './types/create-organization-input.js';
 import { ListOrganizationsInput } from './types/list-organizations-input.js';
@@ -56,7 +56,7 @@ export class OrganizationResolver {
   ) {}
 
   @Mutation(() => OrganizationType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async createOrganization(
     @Args('input') input: CreateOrganizationInput,
     @Context() context: GraphqlAuthContext,
@@ -73,7 +73,7 @@ export class OrganizationResolver {
   }
 
   @Mutation(() => OrganizationType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async updateOrganization(
     @Args('organizationId', { type: () => ID }) organizationId: string,
     @Args('input') input: UpdateOrganizationInput,
@@ -92,7 +92,7 @@ export class OrganizationResolver {
   }
 
   @Query(() => OrganizationListType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async myOrganizations(
     @Args('input', { nullable: true, type: () => ListOrganizationsInput })
     input: ListOrganizationsInput | undefined,
@@ -104,7 +104,7 @@ export class OrganizationResolver {
   }
 
   @Query(() => OrganizationDashboardType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async organizationDashboard(
     @Args('organizationId', { type: () => ID }) organizationId: string,
     @Context() context: GraphqlAuthContext,
@@ -114,7 +114,7 @@ export class OrganizationResolver {
   }
 
   @Query(() => OrganizationMemberListType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async organizationMembers(
     @Args('input') input: OrganizationMembersInput,
     @Context() context: GraphqlAuthContext,
@@ -131,7 +131,7 @@ export class OrganizationResolver {
   }
 
   @Mutation(() => OrganizationMemberType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async addOrganizationMember(
     @Args('organizationId', { type: () => ID }) organizationId: string,
     @Args('input') input: AddOrganizationMemberInput,
@@ -146,7 +146,7 @@ export class OrganizationResolver {
   }
 
   @Mutation(() => Boolean)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async removeOrganizationMember(
     @Args('memberId', { type: () => ID }) memberId: string,
     @Context() context: GraphqlAuthContext,
@@ -157,7 +157,7 @@ export class OrganizationResolver {
   }
 
   @Mutation(() => OrganizationMemberType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async updateOrganizationMemberRole(
     @Args('memberId', { type: () => ID }) memberId: string,
     @Args('input') input: UpdateOrganizationMemberRoleInput,

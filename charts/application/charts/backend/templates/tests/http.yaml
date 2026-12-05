@@ -1,4 +1,4 @@
-{{- if and .Values.tests.enabled .Values.roles.http.enabled }}
+{{- if and .Values.tests.enabled (or .Values.roles.http.enabled .Values.roles.bundle.enabled) }}
 apiVersion: v1
 kind: Pod
 metadata:
@@ -21,12 +21,12 @@ spec:
         - node
         - -e
         - >-
-          fetch('http://{{ include "pleey.backend.name" . }}-backend-http:3001/api/runtime-config',
+          fetch('http://{{ include "pleey.backend.name" . }}-backend-http:3000/api/runtime-config',
           {signal:AbortSignal.timeout(10000)}).then(async r=>{
           if(!r.ok||r.headers.get('cache-control')!=='no-store')throw Error('response');
           const b=await r.json();if(b.contractVersion!==1||typeof b.appVersion!=='string'||
-          Object.keys(b).sort().join(',')!=='appVersion,contractVersion,feedbackUrl')throw Error('contract');
-          }).catch(()=>process.exit(1))
+          Object.keys(b).sort().join(',')!=='appVersion,capabilities,contractVersion,feedbackUrl')throw Error('contract');
+          }).catch(error=>{console.error(error.message);process.exit(1)})
       securityContext:
         {{- include "pleey.backend.containerSecurity" . | nindent 8 }}
       resources:

@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "customConditions": [],
+    "allowJs": true,
+    "declaration": true,
+    "outDir": "./dist"
+  },
+  "include": ["src/**/*.ts", "src/**/*.cjs", "src/**/*.mts"],
+  "exclude": ["**/*.spec.ts", "src/test-utils/**", "src/exports/testing.ts"]
+}

@@ -34,17 +34,18 @@ export abstract class GameCatalogPort { abstract listGames(...): Promise<...>; }
 Bind in `runtimes/http/src/composition/modules/`:
 
 ```typescript
-{ provide: UserRepositoryProvider, useExisting: PrismaUserRepository }
+{ provide: UserRepositoryProvider, useExisting: DrizzleUserRepository }
 ```
 
 ## Writing Resolvers
 
-GraphQL code-first. Auth via guard:
+GraphQL code-first. Native authentication runs globally; management operations
+add the registered-account guard:
 
 ```typescript
 @Resolver()
 export class GameManagementResolver {
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   @Query(() => GameListType)
   async listGames(@Context() ctx): Promise<...> { ... }
 }
@@ -85,7 +86,8 @@ Use-cases and runtime services throw domain errors, and `I18nHttpExceptionFilter
 
 - Prefer dedicated domain error classes such as `new PredictionNotFoundError({ predictionId })`.
 - Use `createDomainError(definition, context)` only when a dedicated class would add no value.
-- Always include a non-empty context payload with the best local identifiers or validation facts available.
+- Always include a non-empty context payload with safe local identifiers or validation facts.
+- Infrastructure failures with uncertain effects use `OperationalError` from backend primitives. They must not be reported as confirmed business rejection. Preserve the cause internally without exposing SQL, credentials or private payloads.
 - Domain error classes and error modules must live under `src/domain/**`, not under application, infrastructure, or presentation folders.
 - Do not throw bare `Error` from backend runtime layers under `src/application/`, `src/domain/`, `src/infrastructure/`, or `src/presentation/`.
 

@@ -19,25 +19,23 @@
  * in ALLOWED_UNUSED with a justification.
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { buildSchema, Kind, parse } from 'graphql';
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildSchema, Kind, parse } from "graphql";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-const frontendRoot = path.resolve(scriptDir, '..');
-const operationsRoot = path.join(frontendRoot, 'src', 'infrastructure');
+const frontendRoot = path.resolve(scriptDir, "..");
+const operationsRoot = path.join(frontendRoot, "src", "infrastructure");
 
 const schemaPathCandidates = [
   process.env.CODEGEN_SCHEMA,
-  '../backend/src/runtimes/http/src/schema.gql',
-  '../../application/backend/src/runtimes/http/src/schema.gql',
-  '/usr/src/backend/src/schema.gql',
+  "../backend/src/runtimes/http/src/schema.gql",
+  "../../application/backend/src/runtimes/http/src/schema.gql",
+  "/usr/src/backend/src/schema.gql",
 ]
-  .filter((candidate) => typeof candidate === 'string' && candidate.length > 0)
-  .map((candidate) =>
-    path.isAbsolute(candidate) ? candidate : path.resolve(frontendRoot, candidate),
-  );
+  .filter((candidate) => typeof candidate === "string" && candidate.length > 0)
+  .map((candidate) => (path.isAbsolute(candidate) ? candidate : path.resolve(frontendRoot, candidate)));
 
 const schemaPath = schemaPathCandidates.find((candidate) => fs.existsSync(candidate));
 
@@ -55,17 +53,15 @@ function fail(message) {
 }
 
 if (!schemaPath) {
-  fail(
-    `✗ GraphQL schema not found. Tried:\n${schemaPathCandidates.map((candidate) => `  - ${candidate}`).join('\n')}`,
-  );
+  fail(`✗ GraphQL schema not found. Tried:\n${schemaPathCandidates.map((candidate) => `  - ${candidate}`).join("\n")}`);
 }
 
 function collectExposedRootFields() {
-  const schema = buildSchema(fs.readFileSync(schemaPath, 'utf8'));
+  const schema = buildSchema(fs.readFileSync(schemaPath, "utf8"));
   const roots = [
-    ['Query', schema.getQueryType()],
-    ['Mutation', schema.getMutationType()],
-    ['Subscription', schema.getSubscriptionType()],
+    ["Query", schema.getQueryType()],
+    ["Mutation", schema.getMutationType()],
+    ["Subscription", schema.getSubscriptionType()],
   ];
 
   const exposed = new Map();
@@ -89,7 +85,7 @@ function walkGraphqlFiles(dir) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       results.push(...walkGraphqlFiles(full));
-    } else if (entry.name.endsWith('.graphql')) {
+    } else if (entry.name.endsWith(".graphql")) {
       results.push(full);
     }
   }
@@ -97,9 +93,9 @@ function walkGraphqlFiles(dir) {
 }
 
 const OPERATION_BY_KIND = {
-  query: 'Query',
-  mutation: 'Mutation',
-  subscription: 'Subscription',
+  query: "Query",
+  mutation: "Mutation",
+  subscription: "Subscription",
 };
 
 function collectConsumedRootFields(files) {
@@ -107,7 +103,7 @@ function collectConsumedRootFields(files) {
   for (const file of files) {
     let document;
     try {
-      document = parse(fs.readFileSync(file, 'utf8'));
+      document = parse(fs.readFileSync(file, "utf8"));
     } catch (error) {
       fail(`✗ Failed to parse ${path.relative(frontendRoot, file)}: ${error.message}`);
     }
@@ -143,10 +139,10 @@ if (operationFiles.length === 0) {
 }
 
 if (violations.length > 0) {
-  console.error('✗ Dead backend GraphQL surface: root fields with no frontend consumer.\n');
-  console.error('  These fields are unreachable from any end user. Remove the resolver and');
-  console.error('  its now-orphaned use-cases / repository methods, or add a justified entry');
-  console.error('  to ALLOWED_UNUSED in scripts/check-graphql-usage.mjs.\n');
+  console.error("✗ Dead backend GraphQL surface: root fields with no frontend consumer.\n");
+  console.error("  These fields are unreachable from any end user. Remove the resolver and");
+  console.error("  its now-orphaned use-cases / repository methods, or add a justified entry");
+  console.error("  to ALLOWED_UNUSED in scripts/check-graphql-usage.mjs.\n");
   for (const { operation, fieldName } of violations.sort((a, b) => a.key.localeCompare(b.key))) {
     console.error(`  - ${operation}.${fieldName}`);
   }
@@ -154,6 +150,4 @@ if (violations.length > 0) {
   process.exit(1);
 }
 
-console.log(
-  `✓ GraphQL surface clean: all ${exposed.size} backend root field(s) are consumed by the frontend.`,
-);
+console.log(`✓ GraphQL surface clean: all ${exposed.size} backend root field(s) are consumed by the frontend.`);

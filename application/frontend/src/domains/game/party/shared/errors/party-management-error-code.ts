@@ -1,4 +1,4 @@
-import { DomainError, type DomainErrorDefinition } from '../../../../shared/errors/domain-error';
+import { type DomainErrorDefinition } from '../../../../shared/errors/domain-error';
 
 export enum PartyManagementErrorCode {
   PLAYER_ALREADY_IN_ACTIVE_PARTY = 'game.party.errors.playerAlreadyInActiveParty',
@@ -13,6 +13,8 @@ export enum PartyManagementErrorCode {
   PARTY_COMMAND_NOT_AVAILABLE = 'game.party.errors.partyCommandNotAvailable',
   PARTY_NOT_FOUND = 'game.party.errors.partyNotFound',
   PARTY_STAGES_NOT_AVAILABLE = 'game.party.errors.partyStagesNotAvailable',
+  PARTY_PASSWORD_REQUIRED = 'game.party.errors.partyPasswordRequired',
+  PARTY_PASSWORD_INVALID = 'game.party.errors.partyPasswordInvalid',
   VALIDATION_FAILED = 'game.party.errors.validationFailed',
 }
 
@@ -79,15 +81,19 @@ export const PARTY_MANAGEMENT_ERROR_DEFINITIONS: Readonly<
     message: 'game.party.errors.partyStagesNotAvailable',
     messageKey: 'game.party.errors.partyStagesNotAvailable',
   },
+  [PartyManagementErrorCode.PARTY_PASSWORD_REQUIRED]: {
+    code: PartyManagementErrorCode.PARTY_PASSWORD_REQUIRED,
+    message: 'game.party.errors.partyPasswordRequired',
+    messageKey: 'game.party.errors.partyPasswordRequired',
+  },
+  [PartyManagementErrorCode.PARTY_PASSWORD_INVALID]: {
+    code: PartyManagementErrorCode.PARTY_PASSWORD_INVALID,
+    message: 'game.party.errors.partyPasswordInvalid',
+    messageKey: 'game.party.errors.partyPasswordInvalid',
+  },
   [PartyManagementErrorCode.VALIDATION_FAILED]: {
     code: PartyManagementErrorCode.VALIDATION_FAILED,
     message: 'game.party.errors.validationFailed',
     messageKey: 'game.party.errors.validationFailed',
   },
 };
-
-export class PartyObservationFailedError extends DomainError<PartyManagementErrorCode> {
-  constructor(context?: Record<string, unknown>) {
-    super(PARTY_MANAGEMENT_ERROR_DEFINITIONS[PartyManagementErrorCode.OBSERVE_FAILED], context);
-  }
-}

@@ -1,166 +1,141 @@
 # Frontend Reference
 
-`application/frontend/` — React 19, Vite 7, Inversify DI, Mantine 8, Apollo Client.
+`application/frontend/` contains the browser application. Its supported library
+versions live in [the package manifest](../../../application/frontend/package.json).
+Browser-safe shared contracts come from `@pleey/domain`.
 
 ## Directory Structure
 
 ```text
 src/
-  domains/          → entities, ports (interfaces), services, errors, value objects
-  application/      → use-cases, facades, gateways, ports, services
-  infrastructure/   → adapters (GraphQL, routing, storage, i18n, UI, forms)
-  presentation/     → screens, hooks, routes, shared UI library
-  app/              → DI container, providers, routing, bootstrap
-  i18n/             → i18n config
-  test-utils/       → render-with-providers, factories
+  domains/          # Entities, business rules, errors and value objects
+  application/      # Use cases, facades and consumer-owned ports
+  infrastructure/   # Native auth, Colyseus, GraphQL, routing and UI adapters
+  presentation/     # Screens, hooks, routes, translations and shared UI
+  app/              # Bootstrap, dependency injection, providers and routing
+  test-utils/       # Scoped fixtures, adapter doubles and render helpers
 ```
 
 ## DI System (Inversify)
 
-Central to the architecture. Replaces prop-drilling and ad-hoc singletons.
-
 ### Service Identifiers
 
-Application service identifiers live with the owning application port in `application/*/ports/`. Module-local contributor tokens stay next to the owning bootstrap module concept.
-
-Example:
-
-```ts
-export const AUTH_SERVICE_ID = {
-  authRepository: Symbol.for("AuthRepository"),
-  loginUseCase: Symbol.for("LoginUserUseCase"),
-};
-```
+An application port owns its injection token. Business code imports that port,
+not its concrete SDK adapter or the container. Feature bootstrap modules under
+`app/bootstrap/modules/` bind providers and assemble feature dependencies.
 
 ### Container Modules
 
-Located in `app/composition/container-modules/`. Each module binds ports → adapters and registers use-cases:
-
-```ts
-bind<AuthRepository>(AUTH_SERVICE_ID.authRepository).to(GraphqlAuthRepository);
-bind<LoginUserUseCase>(AUTH_SERVICE_ID.loginUseCase).to(LoginUserUseCase);
-```
+`createAppContainer` builds the installation's container after loading and
+validating `/api/runtime-config`. The backend owns capability booleans. The
+frontend uses them to hide unavailable entrypoints and avoid loading optional
+clients; it never grants permissions or enables a backend capability itself.
 
 ### React Bridge
 
-`RuntimeDependencyProvider` wraps the Inversify container in React context. Presentation code accesses services via:
-
-```ts
-const loginUseCase = useRuntimeDependency<LoginUserUseCase>(
-  AUTH_SERVICE_ID.loginUseCase,
-);
-```
+App provider factories supply typed feature contexts above route content.
+Presentation reads those contexts and application-facing hooks. It never obtains
+the container or constructs a second authentication or realtime SDK client.
+Provider ordering is declared by the bootstrap factories.
 
 ## Use-Case Pattern
 
-`@injectable()` class with single `execute()` method. Ports injected via `@inject(SYMBOL)`:
-
-```ts
-@injectable()
-export class LoginUserUseCase {
-  constructor(@inject(AUTH_SERVICE_ID.authRepository) private readonly authRepository: AuthRepository) {}
-  execute(command: LoginUserCommand): Promise<AuthSession> { ... }
-}
-```
+Keep business operations in small classes with one `execute()` entrypoint and
+constructor-injected ports. Adapters map SDK values to application inputs/results.
+Inversify metadata is allowed; native networking, browser storage and SDK control
+remain in infrastructure or composition.
 
 ## Facade Pattern
 
-Facades in `application/*/facades/` aggregate multiple use-cases for coarse-grained operations (e.g., `DashboardWorkspaceFacade` combines ~7 use-cases). Exposed via a gateway interface contract.
+Feature facades combine related use cases for screens, for example workspace
+selection and authorized content lists. They do not duplicate native session,
+reconnection, retry or room-state ownership.
 
 ## Framework Abstractions
 
-All third-party UI/routing/form/i18n frameworks are hidden behind port interfaces in `application/frontend/src/application/shared/ports/`:
+Shared ports isolate third-party UI, forms, routing and translation frameworks.
+Reuse the native adapter implementations and the design system.
 
-| Port              | Adapter                          | Library              |
-| ----------------- | -------------------------------- | -------------------- |
-| `RoutingPort`     | `ReactRouterRoutingAdapter`      | react-router-dom     |
-| `UiPort`          | `MantineUiAdapter`               | @mantine/\*          |
-| `FormPort`        | `TanstackFormAdapter`            | @tanstack/react-form |
-| `TranslationPort` | `ReactI18nextTranslationAdapter` | react-i18next        |
-
-Presentation components never import framework libraries directly.
+| Port              | Adapter                          | Library       |
+| ----------------- | -------------------------------- | ------------- |
+| `RoutingPort`     | `ReactRouterRoutingAdapter`      | React Router  |
+| `UiPort`          | `MantineUiAdapter`               | Mantine       |
+| `FormPort`        | `TanstackFormAdapter`            | TanStack Form |
+| `TranslationPort` | `ReactI18nextTranslationAdapter` | react-i18next |
 
 ## Presentation Layer
 
 ### Screens
 
-Plain React function components. Use presentation hooks only:
-
-- `usePresentationTranslation()` — i18n
-- `usePresentationForm()` — forms
-- `usePresentationNavigate()` — navigation
-- `useAuth()` — auth context
-- Components from `presentation/shared/ui/*` — never direct Mantine
+Use presentation hooks such as `useAuth`, `useParty`, `usePresentationTranslation`
+and `usePresentationNavigate`. User-facing text uses feature translations; shared
+application recovery copy belongs in the shared namespace. Domain error codes map
+to messages at the boundary. Never show raw SDK errors, SQL or credentials.
 
 ### UI Component Library
 
-Full design system in `presentation/shared/ui/` organized by category:
-
-```text
-ui/
-  actions/    → buttons, action icons
-  branding/   → logos, brand elements
-  data/       → tables, lists, cards
-  feedback/   → alerts, notifications, loaders
-  forms/      → inputs, selects, checkboxes
-  foundation/ → text, title, container
-  icons/      → icon wrappers
-  layout/     → grid, stack, flex
-  navigation/ → links, breadcrumbs, tabs
-  overlay/    → modals, drawers
-  patience/   → skeletons, spinners
-```
+Compose controls from `presentation/shared/ui/`. Its action, form, feedback,
+layout, navigation and overlay components own the library-specific rendering.
+Player screens preserve mobile density, keyboard access and explicit feedback
+for pending or uncertain commands.
 
 ### Routing
 
-Decentralized `RouteFactory` pattern:
-
-1. Each feature defines a `RouteFactory` class returning `PresentationRouteObject[]`
-2. Factories bound in DI modules via `bind<RouteFactory>(ROUTE_FACTORY).to(...)`
-3. `RouteRegistry` collects all via `@multiInject(ROUTE_FACTORY)` and merges into route tree
-4. `AppRouter` calls `RouteRegistry.getRoutes()` to build `BrowserRouter`
+Each feature supplies a `RouteFactory`. `RouteRegistry` collects routes beneath
+the persistent providers. Player routes load eagerly; management, identity and
+editor screens use lazy boundaries. A route failure renders the shared recovery
+screen without unmounting the native session and room owners.
 
 ### i18n
 
-Per-feature translation namespaces in `presentation/<feature>/i18n/`. Feature-specific keys stay in feature scope — no cross-feature key reads.
+Each feature owns its translations under `presentation/<feature>/i18n/`. Update
+English, French and affected usage guides together. See [guide authoring](../development/frontend/user-guides.md).
 
 ## Bootstrap
 
-`main.tsx` → `AppRenderer.render()` → `<AppProviders><AppRouter /></AppProviders>`
+The immutable frontend image first loads the public backend configuration with
+`no-store`. Invalid or unavailable configuration displays explicit retry guidance.
+A confirmed unsupported configuration contract displays update guidance. The
+configuration contains no secrets; the same image serves every installation.
 
-Provider stack (outermost first):
+Better Auth owns cookie sessions. Guest creation happens only on explicit play,
+after confirmed session absence, under native Web Locks. Unavailable checks keep
+the existing identity. Unsupported secure-context/lock conditions display guidance.
+The browser does not persist authentication tokens or guest credentials.
 
-1. `StrictMode`
-2. `Suspense`
-3. `PresentationUiProvider` (Mantine)
-4. `PresentationTranslationProvider` (i18next)
-5. `PresentationRoutingProvider` (react-router)
-6. `RuntimeDependencyProvider` (Inversify container)
-7. `PresentationFormProvider` (TanStack Form)
-8. `AppAuthProvider`
+XState coordinates product-level identity linking, party attachment and uncertain
+command status. `@colyseus/react` owns one native room connection above party routes,
+and the SDK owns reconnect attempts. Native read-only snapshots remain the game
+state source. A transport drop, route change or component cleanup never executes
+business Leave. Leave and controller takeover are explicit authorized commands.
+
+A confirmed party protocol mismatch is distinct from a network or asset failure.
+Reload is always user-triggered and blocked during timed play or an unresolved
+command. The last known timed-play constraint survives connection loss. There is
+no version polling or automatic page reload during play. Incompatible deployments
+require declared maintenance; compatible clients keep playing.
 
 ## GraphQL
 
 ### Codegen
 
-Schema source: `../backend/src/schema.gql`. Operations defined as `.graphql` files in `infrastructure/**/graphql/operations/`. Output: `infrastructure/graphql/generated/graphql.ts` (typed document nodes).
+The schema is generated by `@pleey/backend-http` into
+`application/backend/src/runtimes/http/src/schema.gql`. Operations and generated
+typed documents live in frontend infrastructure. Regenerate schema and client
+contracts together after an API change.
 
 ### Client
 
-`GraphqlClient` wrapper around Apollo Client in `infrastructure/graphql/client/`. Used by infrastructure adapters, never by application or presentation.
+`GraphqlClient` wraps Apollo for management reads and mutations. Native cookies
+authenticate requests; no bearer-token or refresh-token middleware remains.
+No-cache and explicit-refresh policies preserve current authorization. Identity
+changes invalidate private pending responses. Mutation retries must not invent
+new acceptance after an uncertain outcome.
 
 ## Key Biome Boundaries
 
-Biome enforcement is split between built-in `noRestrictedImports` rules and app-local GritQL plugins under `application/frontend/biome/plugins/` for relative-path architecture checks.
-
-| Scope                          | Restriction                                                                                            |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `domains/**`, `application/**` | No `infrastructure`, `presentation` imports                                                            |
-| `presentation/**`              | No `infrastructure`, `app`, no direct `react-router-dom`, `@mantine/*`, `@tanstack/*`, `react-i18next` |
-| `presentation/**/routes/**`    | Exempted: can wire application services                                                                |
-| `game domain`                  | Cannot import quiz/prediction-specific modules                                                         |
-| Host/player slices             | Cannot cross-import                                                                                    |
-
-## Testing
-
-Vitest + Testing Library. Colocateed specs (`*.spec.ts`/`*.spec.tsx`). Screens wrapped in `MantineProvider` + relevant context providers. Route specs mock exact import paths of contexts.
+Biome and architecture guards prevent inward layers from importing infrastructure
+or presentation. Screens cannot import SDKs or their adapters directly. Feature
+composition stays under `app/`; browser-shared contracts stay independent of
+frontend frameworks. Run the package lint and workspace architecture checks before
+merging, and use existing behavior tests for the changed boundary.

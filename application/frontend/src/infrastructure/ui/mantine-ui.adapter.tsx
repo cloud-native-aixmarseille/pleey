@@ -27,6 +27,7 @@ import {
 } from '../../presentation/shared/ui/foundation/ui-theme';
 
 interface MantineUiAdapterOptions {
+  readonly mediaEnabled?: boolean;
   readonly defaultColorScheme?: UiColorScheme;
   readonly initialThemeId?: UiThemeId;
   readonly themes?: readonly UiThemeDefinition[];
@@ -35,6 +36,8 @@ interface MantineUiAdapterOptions {
 const MantineThemeStateContext = createContext<PresentationUiThemeState | null>(null);
 
 export class MantineUiAdapter {
+  private readonly mediaEnabled: boolean;
+
   private readonly defaultColorScheme: UiColorScheme;
 
   private readonly initialThemeId: UiThemeId;
@@ -42,16 +45,19 @@ export class MantineUiAdapter {
   private readonly themes: readonly UiThemeDefinition[];
 
   constructor({
+    mediaEnabled = true,
     defaultColorScheme = DEFAULT_UI_COLOR_SCHEME,
     initialThemeId = DEFAULT_UI_THEME_ID,
     themes = uiThemes,
   }: MantineUiAdapterOptions = {}) {
+    this.mediaEnabled = mediaEnabled;
     this.defaultColorScheme = defaultColorScheme;
     this.initialThemeId = initialThemeId;
     this.themes = themes;
   }
 
   createPort(): UiPort {
+    const mediaEnabled = this.mediaEnabled;
     const defaultColorScheme = this.defaultColorScheme;
     const initialThemeId = this.initialThemeId;
     const themes = this.themes;
@@ -91,7 +97,7 @@ export class MantineUiAdapter {
       }, []);
       const themeDocument = scopedThemes.at(-1)?.document ?? null;
       const activeTheme = themeDocument
-        ? createUiThemeFromDocument(themeDocument)
+        ? createUiThemeFromDocument(themeDocument, mediaEnabled)
         : (themes.find((theme) => theme.id === activeThemeId) ?? findUiTheme(initialThemeId));
       const activeMantineTheme = activeTheme.mantineThemes[activeColorScheme];
       const activeThemeTokens = activeTheme.tokensByColorScheme[activeColorScheme];
@@ -136,7 +142,7 @@ export class MantineUiAdapter {
       const reducedMotion = useReducedMotion();
       const parentState = useThemeState();
       const previewId = useId().replace(/:/g, '');
-      const theme = createUiThemeFromDocument(document);
+      const theme = createUiThemeFromDocument(document, mediaEnabled);
       return (
         <MantineProvider
           forceColorScheme={colorScheme}

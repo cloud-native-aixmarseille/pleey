@@ -1,18 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { GamePermissions } from '@pleey/backend-games/contracts';
-import { CreatePartyDisabledReason } from '@pleey/backend-games/contracts';
-import { type DomainError } from '@pleey/backend-primitives/errors';
 import type { GameId } from '@pleey/domain/game';
 import { type UserId } from '@pleey/domain/identity';
-import {
-  ActivePartyExistsError,
-  GameAlreadyHasActivePartyError,
-  GameValidationFailedError,
-  HostAlreadyHasActivePartyForGameError,
-  PartyStagesNotAvailableError,
-} from '../../../domain/errors/index.js';
 import { GamePermissionPolicy } from '../../../domain/management/services/game-permission-policy.js';
-import type { ActivePartyGameConflict, ActivePartyHostConflict } from '../../shared/ports/party-management.port.js';
+import type { ActivePartyGameConflict } from '../../shared/ports/party-management.port.js';
 import { PartyManagementPort } from '../../shared/ports/party-management.port.js';
 import { PartyStageConfigurationPort } from '../../types/shared/ports/party-stage-configuration.port.js';
 
@@ -64,74 +55,6 @@ export class GamePermissionResolver {
       this.partyManagement.findActivePartiesByHostId(hostUserId),
       this.partyStageConfiguration.getStageCount(gameId),
     ]);
-    const permission = this.policy.resolve({
-      hasActiveParty: gameConflict !== null,
-      hasHostConflictForAnotherGame: hostConflicts.some((party) => party.gameId !== gameId),
-      stageCount,
-    }).createParty;
-
-    if (!permission.allowed) {
-      throw this.toCreatePartyError({
-        gameConflict,
-        gameId,
-        hostConflicts,
-        hostUserId,
-        reason: permission.reason,
-        stageCount,
-      });
-    }
-  }
-
-  private toCreatePartyError({
-    reason,
-    gameConflict,
-    hostConflicts,
-    hostUserId,
-    gameId,
-    stageCount,
-  }: {
-    readonly reason: CreatePartyDisabledReason | null;
-    readonly gameConflict: ActivePartyGameConflict | null;
-    readonly hostConflicts: readonly ActivePartyHostConflict[];
-    readonly hostUserId: UserId;
-    readonly gameId: GameId;
-    readonly stageCount: number;
-  }): DomainError<string> {
-    const activePartyId = gameConflict?.partyId ?? null;
-
-    switch (reason) {
-      case CreatePartyDisabledReason.NO_STAGES_AVAILABLE:
-        return new PartyStagesNotAvailableError({
-          gameId,
-          hostUserId,
-          stageCount,
-        });
-      case CreatePartyDisabledReason.ACTIVE_PARTY_EXISTS:
-        return gameConflict?.hostUserId === hostUserId
-          ? new HostAlreadyHasActivePartyForGameError({
-              activePartyId,
-              gameId,
-              hostUserId,
-            })
-          : new GameAlreadyHasActivePartyError({
-              activePartyId,
-              gameId,
-              hostUserId,
-            });
-      case CreatePartyDisabledReason.HOST_HAS_ACTIVE_PARTY:
-        return new ActivePartyExistsError({
-          conflictingPartyIds: hostConflicts.map((party) => party.partyId),
-          gameId,
-          hostUserId,
-        });
-      default:
-        return new GameValidationFailedError({
-          gameConflict,
-          gameId,
-          hostUserId,
-          reason,
-          stageCount,
-        });
-    }
+    this.policy.assertCanCreate({ gameId, hostUserId, gameConflict, hostConflicts, stageCount });
   }
 }

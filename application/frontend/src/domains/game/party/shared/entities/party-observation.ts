@@ -8,6 +8,12 @@ import type { PartyObservationPlayer } from './party-observation-player';
 import type { PartyRuntimeContext } from './party-runtime-context';
 
 export interface PartyObservation {
+  readonly roundExecutionId: string | null;
+  readonly roundState: string;
+  readonly canControl: boolean;
+  readonly mediaUnavailable: boolean;
+  readonly scoringExcluded: boolean;
+  readonly passwordResetRequired: boolean;
   readonly permissions: HostPartyPermissions;
   readonly partyId: PartyId;
   readonly gameType: GameType;

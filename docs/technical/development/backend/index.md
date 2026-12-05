@@ -9,6 +9,7 @@ This reference documents the current approved backend state only. Update it in t
 - [Tooling and testing](./tooling-and-testing.md)
 - [Application patterns](./application-patterns.md)
 - [Operations and recovery delivery](./operations.md)
+- [Installation account administration](./administration.md)
 - [Standards and pagination](./standards.md)
 
 ## Shared domain package

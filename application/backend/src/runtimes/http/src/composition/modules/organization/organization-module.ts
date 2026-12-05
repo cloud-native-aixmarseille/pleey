@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
-import { PrismaPartySettingsMapper } from '@pleey/backend-database/mapping';
 import {
   AddMemberToOrganizationUseCase,
   CreateOrganizationUseCase,
   CreateProjectUseCase,
+  DefaultWorkspacePersistenceProvider,
   DefaultWorkspaceService,
   DeleteProjectUseCase,
   GetOrganizationDashboardUseCase,
@@ -22,15 +22,14 @@ import {
   WorkspaceGameManagementPort,
 } from '@pleey/backend-workspaces/application';
 
-import { ProjectPermissionPolicy, ProjectRepositoryProvider } from '@pleey/backend-workspaces/domain';
+import { ProjectPermissionPolicy } from '@pleey/backend-workspaces/domain';
 import {
-  PrismaOrganizationDashboardReader,
-  PrismaProjectRepository,
-  PrismaWorkspaceGameManagementAdapter,
+  DrizzleDefaultWorkspacePersistence,
+  DrizzleOrganizationDashboardReader,
+  DrizzleWorkspaceGameManagementAdapter,
 } from '@pleey/backend-workspaces/infrastructure';
 import { OrganizationResolver } from '../../../presentation/organization/graphql/organization-resolver.js';
 import { ProjectResolver } from '../../../presentation/project/graphql/project-resolver.js';
-import { DatabaseModule } from '../database/database-module.js';
 import { GameModule } from '../game/game-module.js';
 import { IdentityModule } from '../identity/identity-module.js';
 import { SharedServicesModule } from '../shared/shared-services.module.js';
@@ -38,28 +37,22 @@ import { ThemeModule } from '../theme/theme-module.js';
 import { OrganizationAccessModule } from './organization-access-module.js';
 
 @Module({
-  imports: [OrganizationAccessModule, ThemeModule, IdentityModule, DatabaseModule, GameModule, SharedServicesModule],
+  imports: [OrganizationAccessModule, ThemeModule, IdentityModule, GameModule, SharedServicesModule],
   providers: [
-    PrismaOrganizationDashboardReader,
-    { provide: OrganizationDashboardReader, useExisting: PrismaOrganizationDashboardReader },
+    DrizzleOrganizationDashboardReader,
+    { provide: OrganizationDashboardReader, useExisting: DrizzleOrganizationDashboardReader },
     ProjectPermissionService,
     { provide: ProjectPermissionPolicy, useValue: new ProjectPermissionPolicy() },
     // Repository implementations
-    PrismaProjectRepository,
-    PrismaPartySettingsMapper,
-    PrismaWorkspaceGameManagementAdapter,
+    DrizzleWorkspaceGameManagementAdapter,
     OrganizationIdentifier,
     OrganizationMemberIdentifier,
     ProjectIdentifier,
 
     // Repository bindings
     {
-      provide: ProjectRepositoryProvider,
-      useExisting: PrismaProjectRepository,
-    },
-    {
       provide: WorkspaceGameManagementPort,
-      useExisting: PrismaWorkspaceGameManagementAdapter,
+      useExisting: DrizzleWorkspaceGameManagementAdapter,
     },
 
     // Use cases
@@ -72,6 +65,8 @@ import { OrganizationAccessModule } from './organization-access-module.js';
     UpdateOrganizationMemberRoleUseCase,
     GetOrganizationDashboardUseCase,
     DefaultWorkspaceService,
+    DrizzleDefaultWorkspacePersistence,
+    { provide: DefaultWorkspacePersistenceProvider, useExisting: DrizzleDefaultWorkspacePersistence },
     CreateProjectUseCase,
     UpdateProjectUseCase,
     DeleteProjectUseCase,

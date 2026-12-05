@@ -78,6 +78,11 @@
       "pleey-source": "./src/permissions/index.ts",
       "types": "./dist/permissions/index.d.ts",
       "default": "./dist/permissions/index.js"
+    },
+    "./capabilities": {
+      "pleey-source": "./src/capabilities/index.ts",
+      "types": "./dist/capabilities/index.d.ts",
+      "default": "./dist/capabilities/index.js"
     }
   },
   "scripts": {

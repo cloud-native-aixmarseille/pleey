@@ -1,23 +1,26 @@
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const roles = {
   "backend-http": ["/usr/bin/dumb-init", "--", "node", "dist/main.js"],
+  "backend-realtime": ["/usr/bin/dumb-init", "--", "node", "dist/main.js"],
+  "backend-worker": ["/usr/bin/dumb-init", "--", "node", "dist/main.js"],
+  "backend-bundle": ["/usr/bin/dumb-init", "--", "node", "dist/main.js"],
   "backend-migrate": ["node", "dist/main.js"],
+  "backend-admin": ["node", "dist/main.js"],
   "frontend-web": ["nginx", "-g", "daemon off;"],
 };
 
 export function readReleaseMigrations(directory) {
-  return readdirSync(directory, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => ({
-      name: entry.name,
-      checksum: createHash("sha256")
-        .update(readFileSync(join(directory, entry.name, "migration.sql")))
-        .digest("hex"),
-    }))
-    .sort((left, right) => left.name.localeCompare(right.name));
+  const journal = JSON.parse(readFileSync(join(directory, "meta/_journal.json"), "utf8"));
+  return journal.entries.map((entry) => ({
+    name: entry.tag,
+    createdAt: entry.when,
+    checksum: createHash("sha256")
+      .update(readFileSync(join(directory, entry.tag + ".sql")))
+      .digest("hex"),
+  }));
 }
 
 export function createReleaseManifest({ metadata, version, revision, repository, migrations }) {
@@ -62,12 +65,12 @@ export function createReleaseManifest({ metadata, version, revision, repository,
   }
   const schemaVersion = migrations.at(-1).name;
   return {
-    manifestVersion: 1,
+    manifestVersion: 2,
     version,
     source: { repository: `https://github.com/${repository}`, revision },
     images,
-    schema: { engine: "prisma", minimum: schemaVersion, maximum: schemaVersion, migrations },
-    contracts: { publicRuntimeConfiguration: 1 },
+    schema: { engine: "drizzle-postgresql", minimum: schemaVersion, maximum: schemaVersion, migrations },
+    contracts: { publicRuntimeConfiguration: 1, authentication: "better-auth", party: 1 },
   };
 }
 
@@ -76,28 +79,25 @@ export function releaseDeploymentValues(manifest) {
     const [repository, digest] = manifest.images[role].reference.split("@");
     return { repository, tag: manifest.version, digest };
   };
-  const http = image("backend-http");
-  const migrate = image("backend-migrate");
+  const backend = Object.fromEntries(
+    Object.keys(manifest.images)
+      .filter((role) => role.startsWith("backend-"))
+      .map((role) => [role.slice("backend-".length), { image: image(role) }]),
+  );
   const frontend = image("frontend-web");
   return {
-    helm: {
-      backend: { roles: { http: { image: http }, migrate: { image: migrate } } },
-      "frontend-web": { image: frontend },
-    },
+    helm: { backend: { roles: backend }, "frontend-web": { image: frontend } },
     compose: Object.entries(manifest.images)
       .map(([role, value]) => `PLEEY_${role.toUpperCase().replaceAll("-", "_")}_IMAGE=${value.reference}\n`)
       .join(""),
     chart: [
-      ...Object.entries(http).map(([key, value]) => ({
-        file: "charts/backend/values.yaml",
-        path: `.roles.http.image.${key}`,
-        value,
-      })),
-      ...Object.entries(migrate).map(([key, value]) => ({
-        file: "charts/backend/values.yaml",
-        path: `.roles.migrate.image.${key}`,
-        value,
-      })),
+      ...Object.entries(backend).flatMap(([role, entry]) =>
+        Object.entries(entry.image).map(([key, value]) => ({
+          file: "charts/backend/values.yaml",
+          path: `.roles.${role}.image.${key}`,
+          value,
+        })),
+      ),
       ...Object.entries(frontend).map(([key, value]) => ({
         file: "charts/frontend-web/values.yaml",
         path: `.image.${key}`,

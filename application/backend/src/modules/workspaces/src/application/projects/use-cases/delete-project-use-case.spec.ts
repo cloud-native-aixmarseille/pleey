@@ -1,261 +1,101 @@
 import { backendTestIdentifiers } from '@pleey/backend-primitives/testing';
+import { OrganizationRole } from '@pleey/domain/organization';
+import { describe, expect, it } from 'vitest';
 import { OrganizationErrorCode } from '../../../domain/organizations/enums/organization-error-code.enum.js';
+import { Project } from '../../../domain/projects/entities/project.js';
 import { ProjectErrorCode } from '../../../domain/projects/enums/project-error-code.enum.js';
-import { createWorkspacePermissionServices } from '../../../test-utils/fixtures/workspace-permission-fixture-factory.js';
-import { createOrganizationMemberRepositoryMock } from '../../../test-utils/mock-factories/organization.mock-factory.js';
-import { createProjectRepositoryMock } from '../../../test-utils/mock-factories/project-repository.mock-factory.js';
-import { DeleteProjectUseCase } from './delete-project-use-case.js';
-
-const organizationId = backendTestIdentifiers.organization(3);
-const projectId = backendTestIdentifiers.project(8);
-const migrationProjectId = backendTestIdentifiers.project(9);
-const missingProjectId = backendTestIdentifiers.project(99);
-const actorUserId = backendTestIdentifiers.user(22);
+import { createOrganizationMemberFixture } from '../../../test-utils/fixtures/unit/organization-member.fixture.js';
+import { ProjectRemovalFixture } from '../../../test-utils/fixtures/unit/project-removal.fixture.js';
 
 describe('DeleteProjectUseCase', () => {
-  it('throws PROJECT_NOT_FOUND when the project does not exist', async () => {
+  it.each([{ project: null }, { membership: null }])('hides an absent or inaccessible project', async (facts) => {
     // Arrange
-    const projectRepository = createProjectRepositoryMock({ findById: null });
-    const workspaceGameManagement = {
-      countProjectGames: vi.fn(),
-      reassignProjectGames: vi.fn(),
-    };
-    const memberRepository = createOrganizationMemberRepositoryMock();
-
-    const useCase = new DeleteProjectUseCase(
-      createWorkspacePermissionServices(memberRepository as never).projectPermissions,
-      projectRepository as never,
-      workspaceGameManagement as never,
-    );
-
+    const fixture = new ProjectRemovalFixture(facts);
     // Act + Assert
-    await expect(useCase.execute(projectId, actorUserId)).rejects.toThrow(ProjectErrorCode.PROJECT_NOT_FOUND);
+    await expect(fixture.useCase.execute(fixture.projectId, fixture.actorId, fixture.targetId)).rejects.toThrow(
+      ProjectErrorCode.PROJECT_NOT_FOUND,
+    );
   });
 
-  it('throws PROJECT_NOT_FOUND when the user is outside the organization', async () => {
+  it('refuses deletion of the last project from the facts locked for the write', async () => {
     // Arrange
-    const projectRepository = createProjectRepositoryMock({
-      findById: {
-        id: projectId,
-        organizationId,
-      } as never,
-    });
-    const workspaceGameManagement = {
-      countProjectGames: vi.fn(),
-      reassignProjectGames: vi.fn(),
-    };
-    const memberRepository = createOrganizationMemberRepositoryMock({
-      findByOrganizationAndUser: null,
-    });
-
-    const useCase = new DeleteProjectUseCase(
-      createWorkspacePermissionServices(memberRepository as never).projectPermissions,
-      projectRepository as never,
-      workspaceGameManagement as never,
-    );
-
+    const fixture = new ProjectRemovalFixture({ projectCount: 1 });
     // Act + Assert
-    await expect(useCase.execute(projectId, actorUserId)).rejects.toThrow(ProjectErrorCode.PROJECT_NOT_FOUND);
+    await expect(fixture.useCase.execute(fixture.projectId, fixture.actorId)).rejects.toThrow(
+      ProjectErrorCode.CANNOT_DELETE_LAST_PROJECT,
+    );
   });
 
-  it('throws INSUFFICIENT_PERMISSIONS when the user cannot manage projects', async () => {
+  it('requires a target when the project contains games', async () => {
     // Arrange
-    const projectRepository = createProjectRepositoryMock({
-      findById: {
-        id: projectId,
-        organizationId,
-      } as never,
-    });
-    const workspaceGameManagement = {
-      countProjectGames: vi.fn(),
-      reassignProjectGames: vi.fn(),
-    };
-    const memberRepository = createOrganizationMemberRepositoryMock({
-      findByOrganizationAndUser: {
-        hasManagementPrivileges: () => false,
-      } as never,
-    });
-
-    const useCase = new DeleteProjectUseCase(
-      createWorkspacePermissionServices(memberRepository as never).projectPermissions,
-      projectRepository as never,
-      workspaceGameManagement as never,
-    );
-
+    const fixture = new ProjectRemovalFixture();
     // Act + Assert
-    await expect(useCase.execute(projectId, actorUserId)).rejects.toThrow(
+    await expect(fixture.useCase.execute(fixture.projectId, fixture.actorId)).rejects.toThrow(
+      ProjectErrorCode.PROJECT_MIGRATION_TARGET_REQUIRED,
+    );
+  });
+
+  it('refuses removal by a member without management authority', async () => {
+    // Arrange
+    const fixture = new ProjectRemovalFixture({
+      membership: createOrganizationMemberFixture({ role: OrganizationRole.MEMBER }),
+    });
+    // Act + Assert
+    await expect(fixture.useCase.execute(fixture.projectId, fixture.actorId, fixture.targetId)).rejects.toThrow(
       OrganizationErrorCode.INSUFFICIENT_PERMISSIONS,
     );
   });
 
-  it('throws when deleting the last project of an organization', async () => {
+  it('refuses relocation outside the source organization', async () => {
     // Arrange
-    const projectRepository = createProjectRepositoryMock({
-      findById: {
-        id: projectId,
-        organizationId,
-      } as never,
-      countByOrganization: 1,
+    const fixture = new ProjectRemovalFixture({
+      target: new Project(
+        backendTestIdentifiers.project(9),
+        'Foreign target',
+        null,
+        backendTestIdentifiers.organization(99),
+        new Date(),
+      ),
     });
-    const workspaceGameManagement = {
-      countProjectGames: vi.fn(),
-      reassignProjectGames: vi.fn(),
-    };
-    const memberRepository = createOrganizationMemberRepositoryMock({
-      findByOrganizationAndUser: {
-        hasManagementPrivileges: () => true,
-      } as never,
-    });
-
-    const useCase = new DeleteProjectUseCase(
-      createWorkspacePermissionServices(memberRepository as never).projectPermissions,
-      projectRepository as never,
-      workspaceGameManagement as never,
-    );
-
     // Act + Assert
-    await expect(useCase.execute(projectId, actorUserId)).rejects.toThrow(ProjectErrorCode.CANNOT_DELETE_LAST_PROJECT);
-
-    expect(projectRepository.countByOrganization).toHaveBeenCalledWith(backendTestIdentifiers.organization(3));
-    expect(projectRepository.delete).not.toHaveBeenCalled();
-  });
-
-  it('requires a migration target when the project still contains games', async () => {
-    // Arrange
-    const projectRepository = createProjectRepositoryMock({
-      findById: {
-        id: projectId,
-        organizationId,
-      } as never,
-      countByOrganization: 2,
-    });
-    const workspaceGameManagement = {
-      countProjectGames: vi.fn().mockResolvedValue(1),
-      reassignProjectGames: vi.fn(),
-    };
-    const memberRepository = createOrganizationMemberRepositoryMock({
-      findByOrganizationAndUser: {
-        hasManagementPrivileges: () => true,
-      } as never,
-    });
-
-    const useCase = new DeleteProjectUseCase(
-      createWorkspacePermissionServices(memberRepository as never).projectPermissions,
-      projectRepository as never,
-      workspaceGameManagement as never,
-    );
-
-    // Act + Assert
-    await expect(useCase.execute(projectId, actorUserId)).rejects.toThrow(
-      ProjectErrorCode.PROJECT_MIGRATION_TARGET_REQUIRED,
-    );
-
-    expect(workspaceGameManagement.reassignProjectGames).not.toHaveBeenCalled();
-    expect(projectRepository.delete).not.toHaveBeenCalled();
-  });
-
-  it('rejects an invalid migration target', async () => {
-    // Arrange
-    const projectRepository = createProjectRepositoryMock({
-      countByOrganization: 2,
-    });
-    projectRepository.findById
-      .mockResolvedValueOnce({
-        id: projectId,
-        organizationId,
-      } as never)
-      .mockResolvedValueOnce(null);
-    const workspaceGameManagement = {
-      countProjectGames: vi.fn().mockResolvedValue(1),
-      reassignProjectGames: vi.fn(),
-    };
-    const memberRepository = createOrganizationMemberRepositoryMock({
-      findByOrganizationAndUser: {
-        hasManagementPrivileges: () => true,
-      } as never,
-    });
-
-    const useCase = new DeleteProjectUseCase(
-      createWorkspacePermissionServices(memberRepository as never).projectPermissions,
-      projectRepository as never,
-      workspaceGameManagement as never,
-    );
-
-    // Act + Assert
-    await expect(useCase.execute(projectId, actorUserId, missingProjectId)).rejects.toThrow(
+    await expect(fixture.useCase.execute(fixture.projectId, fixture.actorId, fixture.targetId)).rejects.toThrow(
       ProjectErrorCode.PROJECT_MIGRATION_TARGET_NOT_FOUND,
     );
   });
 
-  it('migrates games before deleting the project when a target is provided', async () => {
+  it('rejects relocation back to the removed project', async () => {
     // Arrange
-    const projectRepository = createProjectRepositoryMock({
-      countByOrganization: 2,
-    });
-    projectRepository.findById
-      .mockResolvedValueOnce({
-        id: projectId,
-        organizationId,
-      } as never)
-      .mockResolvedValueOnce({
-        id: migrationProjectId,
-        organizationId,
-      } as never);
-    const workspaceGameManagement = {
-      countProjectGames: vi.fn().mockResolvedValue(1),
-      reassignProjectGames: vi.fn(),
-    };
-    const memberRepository = createOrganizationMemberRepositoryMock({
-      findByOrganizationAndUser: {
-        hasManagementPrivileges: () => true,
-      } as never,
-    });
-
-    const useCase = new DeleteProjectUseCase(
-      createWorkspacePermissionServices(memberRepository as never).projectPermissions,
-      projectRepository as never,
-      workspaceGameManagement as never,
+    const fixture = new ProjectRemovalFixture();
+    // Act + Assert
+    await expect(fixture.useCase.execute(fixture.projectId, fixture.actorId, fixture.projectId)).rejects.toThrow(
+      ProjectErrorCode.PROJECT_MIGRATION_TARGET_INVALID,
     );
-
-    // Act
-    await useCase.execute(projectId, actorUserId, migrationProjectId);
-
-    // Assert
-    expect(workspaceGameManagement.reassignProjectGames).toHaveBeenCalledWith(projectId, migrationProjectId);
-    expect(projectRepository.delete).toHaveBeenCalledWith(projectId);
   });
 
-  it('deletes the project directly when there are no games to migrate', async () => {
+  it('rejects an absent relocation target', async () => {
     // Arrange
-    const projectRepository = createProjectRepositoryMock({
-      findById: {
-        id: projectId,
-        organizationId,
-      } as never,
-      countByOrganization: 2,
-    });
-    const workspaceGameManagement = {
-      countProjectGames: vi.fn().mockResolvedValue(0),
-      reassignProjectGames: vi.fn(),
-    };
-    const memberRepository = createOrganizationMemberRepositoryMock({
-      findByOrganizationAndUser: {
-        hasManagementPrivileges: () => true,
-      } as never,
-    });
-
-    const useCase = new DeleteProjectUseCase(
-      createWorkspacePermissionServices(memberRepository as never).projectPermissions,
-      projectRepository as never,
-      workspaceGameManagement as never,
+    const fixture = new ProjectRemovalFixture({ target: null });
+    // Act + Assert
+    await expect(fixture.useCase.execute(fixture.projectId, fixture.actorId, fixture.targetId)).rejects.toThrow(
+      ProjectErrorCode.PROJECT_MIGRATION_TARGET_NOT_FOUND,
     );
+  });
 
+  it('accepts relocation and removal as one persistence operation', async () => {
+    // Arrange
+    const fixture = new ProjectRemovalFixture();
     // Act
-    await useCase.execute(projectId, actorUserId);
-
+    await fixture.useCase.execute(fixture.projectId, fixture.actorId, fixture.targetId);
     // Assert
-    expect(projectRepository.countByOrganization).toHaveBeenCalledWith(backendTestIdentifiers.organization(3));
-    expect(projectRepository.delete).toHaveBeenCalledWith(backendTestIdentifiers.project(8));
-    expect(workspaceGameManagement.reassignProjectGames).not.toHaveBeenCalled();
+    expect(fixture.removeProject).toHaveBeenCalledOnce();
+  });
+
+  it('allows an empty project to be removed without a target', async () => {
+    // Arrange
+    const fixture = new ProjectRemovalFixture({ gameCount: 0 });
+    // Act
+    await fixture.useCase.execute(fixture.projectId, fixture.actorId);
+    // Assert
+    expect(fixture.removeProject).toHaveBeenCalledOnce();
   });
 });

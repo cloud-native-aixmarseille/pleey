@@ -12,7 +12,8 @@ import {
   PartyRuntimePhase,
 } from '../../shared/entities/party-runtime-context.js';
 
-interface HostPartyLifecycleState {
+export interface HostPartyLifecycleState {
+  readonly nowEpochMs?: number;
   readonly questionReadingTimeSeconds?: number;
   readonly playerCount: number;
   readonly stageCount?: number;
@@ -25,7 +26,7 @@ interface HostPartyLifecycleTransitionResult {
   readonly status: PartyStatus;
 }
 
-interface HostPartyStageReference {
+export interface HostPartyStageReference {
   readonly id: NonNullable<PartyRuntimeLifecycleContext['stageId']>;
   readonly stagePosition: number;
   readonly timeLimitSeconds: number;
@@ -259,7 +260,7 @@ export class HostPartyLifecyclePolicy {
     }
 
     const pausedRuntime: PartyRuntimeContext = {
-      lifecycle: this.pauseLifecycleTimer(state.runtime.lifecycle),
+      lifecycle: this.pauseLifecycleTimer(state.runtime.lifecycle, state.nowEpochMs ?? Date.now()),
       ...(state.runtime.stage ? { stage: state.runtime.stage } : {}),
     };
 
@@ -289,7 +290,7 @@ export class HostPartyLifecyclePolicy {
     }
 
     const resumedRuntime: PartyRuntimeContext = {
-      lifecycle: this.resumeLifecycleTimer(state.runtime.lifecycle),
+      lifecycle: this.resumeLifecycleTimer(state.runtime.lifecycle, state.nowEpochMs ?? Date.now()),
       ...(state.runtime.stage ? { stage: state.runtime.stage } : {}),
     };
 
@@ -376,7 +377,7 @@ export class HostPartyLifecyclePolicy {
     const readingDurationMs =
       (state.questionReadingTimeSeconds ?? DEFAULT_PARTY_SETTINGS.questionReadingTimeSeconds) * 1_000;
     const isPaused = state.status === PartyStatus.PAUSED;
-    const answeringStartsAtEpochMs = Date.now() + readingDurationMs;
+    const answeringStartsAtEpochMs = (state.nowEpochMs ?? Date.now()) + readingDurationMs;
 
     return {
       lifecycle: {
@@ -402,8 +403,8 @@ export class HostPartyLifecyclePolicy {
 
   private pauseLifecycleTimer(
     lifecycle: Extract<PartyRuntimeLifecycleContext, { phase: PartyRuntimePhase.STAGE }>,
+    nowEpochMs: number,
   ): Extract<PartyRuntimeLifecycleContext, { phase: PartyRuntimePhase.STAGE }> {
-    const nowEpochMs = Date.now();
     return {
       ...lifecycle,
       ...(lifecycle.reading
@@ -424,8 +425,9 @@ export class HostPartyLifecyclePolicy {
 
   private resumeLifecycleTimer(
     lifecycle: Extract<PartyRuntimeLifecycleContext, { phase: PartyRuntimePhase.STAGE }>,
+    nowEpochMs: number,
   ): Extract<PartyRuntimeLifecycleContext, { phase: PartyRuntimePhase.STAGE }> {
-    const answeringStartsAtEpochMs = Date.now() + (lifecycle.reading?.remainingDurationMs ?? 0);
+    const answeringStartsAtEpochMs = nowEpochMs + (lifecycle.reading?.remainingDurationMs ?? 0);
 
     return {
       ...lifecycle,

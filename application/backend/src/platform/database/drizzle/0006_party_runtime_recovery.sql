@@ -1,0 +1,3 @@
+ALTER TABLE "party_ownership" ADD COLUMN "recovered_generation" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "round_executions" ADD COLUMN "reading_remaining_ms" integer;--> statement-breakpoint
+ALTER TABLE "round_executions" ADD CONSTRAINT "round_executions_reading_remaining_check" CHECK ("round_executions"."reading_remaining_ms" IS NULL OR "round_executions"."reading_remaining_ms" >= 0);

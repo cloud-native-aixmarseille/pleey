@@ -77,6 +77,27 @@ Back up and rehearse restoration of every store introduced by the release, inclu
 
 Separate role images and strict current-version support increase release qualification work but give installations independent deployment controls and consistent artifacts. Hardened images reduce available runtime tooling, so health and lifecycle commands must be bundled deliberately. PGlite keeps infrastructure small at the cost of coordinated interruptions for migration and maintenance.
 
+## Derived-image security updates (2026-12-04)
+
+The qualified DHI Node 26.14.0 Debian runtime still contains OpenSSL
+`3.5.9-1~deb13u1+dhi2`. Native AMD64 and ARM64 scans identify
+CVE-2026-107494 and CVE-2026-124709. The authenticated DHI runtime tag has no
+newer digest at this review; the signed Debian security repository supplies
+`3.5.10-1~deb13u1` for both affected binary packages.
+
+Keep the selected minimal DHI runtime and apply those explicit Debian security
+package updates in the derived Pleey images. Export complete package files,
+copyright notices and installed-package records from the build stage; replace
+the corresponding consolidated and per-package runtime metadata together.
+Preserve unrelated hardened libraries. This does not install a runtime shell or
+package manager, change the Node release, or waive vulnerability findings.
+
+Prefer a patched upstream DHI base when available and remove a derived update
+once it is redundant. Until then Pleey owns qualification of the resulting
+images through native AMD64/ARM64 scans, TLS/native dependency tests and the
+existing deployment scenarios. Docker documents this shared responsibility in
+[DHI patching](https://docs.docker.com/dhi/explore/responsibility/).
+
 ## Implementation gates
 
 - Fresh installation, upgrade with representative existing data, migration retry/concurrency/failure, backup and restore in Compose and Helm.

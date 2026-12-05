@@ -1,6 +1,6 @@
 # Test-only changes: local SMTP capture, a private HTTPS name, and no host ports.
 services:
-  backend-http:
+  backend-worker:
     environment:
       NODE_EXTRA_CA_CERTS: /run/secrets/tls.crt
     secrets: [tls.crt]
@@ -25,10 +25,10 @@ services:
     user: "${PLEEY_TEST_UID:-1000}:${PLEEY_TEST_GID:-1000}"
     environment:
       BASE_URL: https://pleey.test:8443
-      API_BASE_URL: http://backend-http:3001/api
+      API_BASE_URL: http://backend-http:3000/api
       MAILPIT_API_URL: http://mailpit:8025
-      LIVENESS_ENDPOINT: http://backend-http:3001/healthz
-      READINESS_ENDPOINT: http://backend-http:3001/ready
+      LIVENESS_ENDPOINT: http://backend-http:3000/healthz
+      READINESS_ENDPOINT: http://backend-http:3000/ready
       E2E_IGNORE_HTTPS_ERRORS: "true"
       NODE_OPTIONS: --conditions=pleey-source
       NODE_EXTRA_CA_CERTS: /run/secrets/tls.crt

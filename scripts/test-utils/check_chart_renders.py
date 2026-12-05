@@ -43,23 +43,100 @@ def render(name, archive, *args):
     return command("helm", "template", name, archive, "--namespace", "pleey", "--skip-tests", *args)
 
 
+def check_credentials(scenario, workloads):
+    """Keep role-specific secrets out of unrelated processes."""
+    expected_roles = {"backend-http", "backend-realtime", "backend-worker"}
+    if scenario == "bundle":
+        expected_roles = {"backend-bundle"}
+    assert set(workloads) == expected_roles
+    for role, pod in workloads.items():
+        environment = pod["containers"][0]["env"]
+        exposed = {item["name"] for item in environment if item["name"].endswith("_FILE")}
+        required = {"DATABASE_URL_FILE"}
+        if role != "backend-worker":
+            required.add("BETTER_AUTH_SECRET_FILE")
+        if scenario in ("capabilities", "external-services"):
+            required.update(
+                {
+                    "MEDIA_STORAGE_ACCESS_KEY_ID_FILE",
+                    "MEDIA_STORAGE_SECRET_ACCESS_KEY_FILE",
+                }
+            )
+            if role == "backend-http":
+                required.update({"CAP_SECRET_FILE", "VALKEY_URL_FILE"})
+            if role == "backend-worker":
+                required.update({"SMTP_USER_FILE", "SMTP_PASSWORD_FILE"})
+        assert exposed == required, f"Unexpected credentials for {scenario}/{role}: {exposed}"
+
+
+def check_resources(scenario, objects):
+    """Check release ownership and capability-dependent resources."""
+    identities = [
+        (
+            r["apiVersion"],
+            r["kind"],
+            r["metadata"].get("namespace", "pleey"),
+            r["metadata"]["name"],
+        )
+        for r in objects
+    ]
+    assert len(identities) == len(set(identities)), f"Duplicate resource: {scenario}"
+    shared = {"CustomResourceDefinition", "ClusterRole", "ClusterRoleBinding", "Ingress"}
+    assert not any(r["kind"] in shared for r in objects)
+    if scenario in ("external-services", "frontend-only"):
+        stateful = {"Cluster", "StatefulSet", "PersistentVolumeClaim"}
+        assert not any(r["kind"] in stateful for r in objects)
+    if scenario == "frontend-only":
+        assert not any(r["kind"] == "Job" for r in objects)
+    workloads = {
+        r["metadata"]["labels"]["app.kubernetes.io/name"]: r["spec"]["template"]["spec"]
+        for r in objects
+        if r["kind"] == "Deployment"
+        and r["metadata"].get("labels", {}).get("app.kubernetes.io/name", "").startswith("backend-")
+    }
+    if scenario in ("default", "bundle", "capabilities", "external-services"):
+        check_credentials(scenario, workloads)
+    if scenario in ("default", "bundle"):
+        names = [r["metadata"]["name"] for r in objects]
+        assert not any("seaweedfs" in name or "valkey" in name for name in names)
+    if scenario == "migration-only":
+        assert not workloads
+
+
 def main():
     """Check deterministic ownership and rejected configuration combinations."""
     archive = str(Path(sys.argv[1]).resolve())
     directory = Path(sys.argv[2]).resolve()
     image_paths = (
         "backend.roles.http.image",
+        "backend.roles.realtime.image",
+        "backend.roles.worker.image",
+        "backend.roles.bundle.image",
+        "backend.roles.admin.image",
         "backend.roles.migrate.image",
         "frontend-web.image",
     )
-    stateful_kinds = {"Cluster", "StatefulSet", "PersistentVolumeClaim"}
     digest = "sha256:" + "a" * 64
     digest_arguments = []
     for path in image_paths:
         digest_arguments.extend(("--set-string", f"{path}.tag=,{path}.digest={digest}"))
     scenarios = {
         "default": (),
+        "capabilities": ("-f", "charts/application/ci/capabilities-values.yaml"),
+        "bundle": (
+            "--set",
+            (
+                "backend.roles.http.enabled=false,backend.roles.realtime.enabled=false,"
+                "backend.roles.worker.enabled=false,backend.roles.bundle.enabled=true"
+            ),
+        ),
+        "replicated-http-and-worker": (
+            "--set",
+            "backend.roles.http.replicas=2,backend.roles.worker.replicas=2",
+        ),
         "external-services": (
+            "-f",
+            "charts/application/ci/capabilities-values.yaml",
             "-f",
             "charts/application/ci/external-services-values.yaml",
         ),
@@ -67,7 +144,11 @@ def main():
         "digest-only": tuple(digest_arguments),
         "migration-only": (
             "--set",
-            "backend.roles.http.enabled=false,frontend-web.enabled=false,routing.enabled=false",
+            (
+                "backend.roles.http.enabled=false,backend.roles.realtime.enabled=false,"
+                "backend.roles.worker.enabled=false,"
+                "frontend-web.enabled=false,routing.enabled=false"
+            ),
         ),
         "long-names": (
             "--set",
@@ -85,30 +166,7 @@ def main():
         path = directory / f"render-{scenario}.yaml"
         path.write_text(manifest)
         objects = resources(manifest)
-        identities = [
-            (
-                r["apiVersion"],
-                r["kind"],
-                r["metadata"].get("namespace", "pleey"),
-                r["metadata"]["name"],
-            )
-            for r in objects
-        ]
-        assert len(identities) == len(set(identities)), f"Duplicate resource: {scenario}"
-        assert not any(
-            r["kind"]
-            in (
-                "CustomResourceDefinition",
-                "ClusterRole",
-                "ClusterRoleBinding",
-                "Ingress",
-            )
-            for r in objects
-        )
-        if scenario in ("external-services", "frontend-only"):
-            assert not any(r["kind"] in stateful_kinds for r in objects)
-        if scenario == "frontend-only":
-            assert not any(r["kind"] == "Job" for r in objects)
+        check_resources(scenario, objects)
         command("scripts/validate-chart-render.sh", str(path), str(directory))
         print(f"Validated deterministic {scenario}: {len(objects)} resources.", flush=True)
 
@@ -116,8 +174,16 @@ def main():
         ("--set", "postgresql.fullnameOverride=" + "p" * 51),
         (
             "--set",
-            "backend.roles.http.replicas=2",
-        ),  # Current Socket.IO runtime has one owner.
+            "backend.roles.realtime.replicas=2",
+        ),  # Distributed-party ownership is introduced in Phase 04.
+        ("--set", "backend.roles.bundle.replicas=2"),
+        ("--set", "backend.roles.bundle.enabled=true"),
+        ("--set-string", "backend.config.environment.PLEEY_CAPABILITY_CAPTCHA=true"),
+        ("--set-string", "backend.config.environment.PLEEY_CAPABILITY_MEDIA=true"),
+        (
+            "--set-string",
+            "backend.config.environment.PLEEY_CAPABILITY_DISTRIBUTED_PARTIES=true",
+        ),
         ("--set", "backend.config.env.TYPO=true"),
         ("--set", "routing.hostname=other.example.com"),
         ("--set", "backend.roles.future.enabled=true"),

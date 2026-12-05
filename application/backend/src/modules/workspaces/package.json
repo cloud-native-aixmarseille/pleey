@@ -60,6 +60,7 @@
     "@pleey/backend-primitives": "workspace:*",
     "@pleey/backend-themes": "workspace:*",
     "@pleey/domain": "workspace:*",
+    "drizzle-orm": "^0.45.4",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },

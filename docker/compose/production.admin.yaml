@@ -1,0 +1,20 @@
+# One-off administration only: compose run --rm --no-deps backend-admin COMMAND...
+services:
+  backend-admin:
+    image: ${PLEEY_BACKEND_ADMIN_IMAGE:?Use the release compose.images.env}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stdin_open: true
+    tty: true
+    environment:
+      NODE_ENV: production
+      DATABASE_URL_FILE: /run/secrets/database-url
+      BETTER_AUTH_SECRET_FILE: /run/secrets/better-auth-secret
+      FRONTEND_URL: ${PLEEY_PUBLIC_ORIGIN:?Set the public HTTPS origin}
+    secrets: [database-url, better-auth-secret]
+    networks: [application]
+    tmpfs: ["/tmp:rw,nosuid,nodev,size=64m"]
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 64

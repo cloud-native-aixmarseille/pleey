@@ -1,4 +1,3 @@
-import { PartyPlayerKind } from '@pleey/domain/party';
 import { act, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { PartyFixtureFactory } from '../../../../../../test-utils/fixtures/party-fixture-factory';
@@ -24,17 +23,17 @@ describe('PartyStandingsList', () => {
     const translation = await translations.create(language);
     const previous = [
       players.createObservationPlayer({
-        identity: { kind: PartyPlayerKind.USER, userId: 1 },
+        participantId: 1,
         username: 'A',
         totalScore: 1200,
       }),
       players.createObservationPlayer({
-        identity: { kind: PartyPlayerKind.USER, userId: 2 },
+        participantId: 2,
         username: 'B',
         totalScore: 1150,
       }),
       players.createObservationPlayer({
-        identity: { kind: PartyPlayerKind.USER, userId: 3 },
+        participantId: 3,
         username: 'C',
         totalScore: 1125,
       }),
@@ -68,17 +67,17 @@ describe('PartyStandingsList', () => {
     // Arrange
     const translation = await translations.create();
     const departed = players.createObservationPlayer({
-      identity: { kind: PartyPlayerKind.USER, userId: 1 },
+      participantId: 1,
       totalScore: 1000,
       username: 'Departed',
     });
     const remaining = players.createObservationPlayer({
-      identity: { kind: PartyPlayerKind.USER, userId: 2 },
+      participantId: 2,
       totalScore: 500,
       username: 'Remaining',
     });
     const newcomer = players.createObservationPlayer({
-      identity: { kind: PartyPlayerKind.GUEST, guestId: 'new' },
+      participantId: 'new',
       totalScore: 800,
       username: 'Newcomer',
     });
@@ -104,13 +103,13 @@ describe('PartyStandingsList', () => {
     // Arrange
     const translation = await translations.create();
     const first = players.createObservationPlayer({
-      identity: { kind: PartyPlayerKind.USER, userId: 1 },
+      participantId: 1,
       username: 'Same',
       totalScore: 900,
       isCurrentPlayer: true,
     });
     const second = players.createObservationPlayer({
-      identity: { kind: PartyPlayerKind.USER, userId: 2 },
+      participantId: 2,
       username: 'Same',
       totalScore: 900,
     });

@@ -1,12 +1,12 @@
 {{- $tests := list -}}
-{{- if and .Values.backend.enabled .Values.backend.roles.http.enabled .Values.backend.tests.enabled -}}
+{{- if and .Values.backend.enabled (or .Values.backend.roles.http.enabled .Values.backend.roles.bundle.enabled) .Values.backend.tests.enabled -}}
 {{- $tests = append $tests (printf "name=%s-test-backend" (include "pleey.backend.name" .Subcharts.backend)) -}}
 {{- end -}}
 {{- if and (index .Values "frontend-web" "enabled") (index .Values "frontend-web" "tests" "enabled") -}}
 {{- $tests = append $tests (printf "name=%s-test-frontend" (include "pleey.frontend.name" (index .Subcharts "frontend-web"))) -}}
 {{- end -}}
 Provision the referenced Secrets and shared prerequisites before installation.
-The migration Job must complete before the HTTP workload becomes ready.
+The migration Job must complete before serving workloads become ready.
 {{ if $tests }}
 Run the Pleey workload tests after readiness:
 helm test {{ .Release.Name }} --namespace {{ .Release.Namespace }} --filter '{{ join "," $tests }}'

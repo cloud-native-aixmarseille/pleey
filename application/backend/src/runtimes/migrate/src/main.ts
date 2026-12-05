@@ -1,53 +1,50 @@
-import { spawn } from 'node:child_process';
-import { dirname, join } from 'node:path';
 import { AppEnvironment } from '@pleey/backend-configuration';
-import { readDatabaseConnectionString } from '@pleey/backend-database/configuration';
+import { readDatabaseConfiguration } from '@pleey/backend-database/configuration';
 import { DatabaseReadiness } from '@pleey/backend-database/readiness';
+import { createDatabase } from '@pleey/backend-database/runtime';
+import { deployDatabase } from './deploy-database.js';
 
-async function migrate(): Promise<void> {
+async function main(): Promise<void> {
   const [operation = 'deploy', ...arguments_] = process.argv.slice(2);
-  if (!['deploy', 'status', 'resolve'].includes(operation)) {
-    throw new Error('Use the native Prisma deploy, status or resolve operation.');
-  }
-  const startup = new AbortController();
-  const cancelStartup = () => startup.abort();
-  process.once('SIGINT', cancelStartup);
-  process.once('SIGTERM', cancelStartup);
+  if (!['deploy', 'restore', 'status'].includes(operation) || arguments_.length)
+    throw new Error('Use deploy, restore or status.');
+  const environment = new AppEnvironment();
+  const configuration = readDatabaseConfiguration(environment);
+  const migrationConfiguration = {
+    ...configuration,
+    statementTimeoutMs: environment.has('DATABASE_STATEMENT_TIMEOUT_MS') ? configuration.statementTimeoutMs : 120_000,
+  };
+  const cancellation = new AbortController();
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => {
+    cancellation.abort();
+    deadline ??= setTimeout(() => {
+      process.stderr.write('Migration termination exceeded its time budget.\n');
+      process.exit(1);
+    }, 30_000);
+    deadline.unref();
+  };
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
   try {
-    await new DatabaseReadiness().wait({
-      connectionString: readDatabaseConnectionString(new AppEnvironment()),
-      timeoutMs: 120_000,
-      signal: startup.signal,
-    });
+    if (operation !== 'status')
+      await deployDatabase(migrationConfiguration, cancellation.signal, { restore: operation === 'restore' });
+    else {
+      const database = createDatabase(configuration);
+      try {
+        await new DatabaseReadiness(database).wait({ timeoutMs: 10_000, signal: cancellation.signal });
+      } finally {
+        await database.$client.end();
+      }
+    }
   } finally {
-    process.off('SIGINT', cancelStartup);
-    process.off('SIGTERM', cancelStartup);
+    clearTimeout(deadline);
+    process.off('SIGINT', stop);
+    process.off('SIGTERM', stop);
   }
-
-  // Prisma owns migration history and serialization. No application replica migrates.
-  const prismaPackage = require('prisma/package.json') as { bin: { prisma: string } };
-  const executable = join(dirname(require.resolve('prisma/package.json')), prismaPackage.bin.prisma);
-  const migration = spawn(
-    process.execPath,
-    [executable, 'migrate', operation, ...arguments_, '--config', join(__dirname, 'configuration/prisma.config.js')],
-    { stdio: 'inherit' },
-  );
-  const interrupt = () => migration.kill('SIGINT');
-  const terminate = () => migration.kill('SIGTERM');
-  process.on('SIGINT', interrupt);
-  process.on('SIGTERM', terminate);
-  migration.on('error', () => {
-    process.stderr.write('Unable to start the database migration command.\n');
-    process.exitCode = 1;
-  });
-  migration.on('close', (code) => {
-    process.off('SIGINT', interrupt);
-    process.off('SIGTERM', terminate);
-    process.exitCode = code ?? 1;
-  });
 }
 
-migrate().catch(() => {
-  process.stderr.write('Migration startup failed. Check database availability and credentials.\n');
-  process.exit(1);
+void main().catch(() => {
+  process.stderr.write('Database migration command failed. Check availability, provenance and unfinished parties.\n');
+  process.exitCode = 1;
 });

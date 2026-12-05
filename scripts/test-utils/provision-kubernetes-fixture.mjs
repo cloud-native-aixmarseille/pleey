@@ -71,8 +71,7 @@ secret("pleey", "pleey-storage", {
 secret("pleey", "pleey-runtime", {
   DATABASE_URL: `postgresql://pleey:${password}@pleey-postgresql-rw:5432/pleey?sslmode=verify-full`,
   VALKEY_URL: `redis://default:${valkeyPassword}@pleey-valkey:6379`,
-  JWT_SECRET: generate(),
-  JWT_REFRESH_SECRET: generate(),
+  BETTER_AUTH_SECRET: generate(),
   CAP_SECRET: generate(),
   MEDIA_STORAGE_ACCESS_KEY_ID: accessKey,
   MEDIA_STORAGE_SECRET_ACCESS_KEY: secretKey,
@@ -158,17 +157,32 @@ writeFileSync(
         config: {
           environment: {
             FRONTEND_URL: "https://pleey.test",
-            CORS_ORIGIN: "https://pleey.test",
+            PLEEY_CAPABILITY_EMAIL: "true",
+            PLEEY_CAPABILITY_MEDIA: "true",
+            PLEEY_CAPABILITY_IMPORTS: "true",
+            PLEEY_CAPABILITY_CAPTCHA: "true",
             MEDIA_PUBLIC_BASE_URL: "https://pleey.test/pleey-media",
             TRUSTED_PROXY_CIDRS: "10.244.0.0/16",
             FEEDBACK_URL: "https://example.com/feedback",
           },
+          secrets: Object.fromEntries(
+            ["CAP_SECRET", "VALKEY_URL", "MEDIA_STORAGE_ACCESS_KEY_ID", "MEDIA_STORAGE_SECRET_ACCESS_KEY"].map(
+              (key) => [key, { name: "pleey-runtime", key }],
+            ),
+          ),
           caBundleSecret: { name: "pleey-postgresql-ca", key: "ca.crt" },
         },
-        roles: { http: { image: image("backend-http") }, migrate: { image: image("backend-migrate") } },
+        roles: Object.fromEntries(
+          ["http", "realtime", "worker", "bundle", "admin", "migrate"].map((role) => [
+            role,
+            { image: image(`backend-${role}`) },
+          ]),
+        ),
       },
       "frontend-web": { image: image("frontend-web"), imagePullSecrets },
-      routing: { hostname: "pleey.test" },
+      valkey: { enabled: true },
+      seaweedfs: { enabled: true },
+      routing: { hostname: "pleey.test", media: { enabled: true } },
     },
     null,
     2,

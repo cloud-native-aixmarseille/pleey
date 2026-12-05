@@ -6,7 +6,7 @@ export class MediaConfiguration {
 
   read() {
     return {
-      mediaStorage: this.createMediaStorageConfig(),
+      mediaStorage: this.readStorage(),
       mediaProcessing: {
         timeoutMs: this.environment.getBoundedInteger('MEDIA_PROCESSING_TIMEOUT_MS', 1000, 300000),
         concurrency: this.environment.getBoundedInteger('MEDIA_PROCESSING_CONCURRENCY', 1, 8),
@@ -15,7 +15,7 @@ export class MediaConfiguration {
     };
   }
 
-  private createMediaStorageConfig(): MediaStorageConfig {
+  readStorage(): MediaStorageConfig {
     const requireHttps = this.environment.getBoolean('MEDIA_REQUIRE_HTTPS');
     const bucket = this.environment.getRequiredString('MEDIA_STORAGE_BUCKET');
     if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket) || bucket.includes('..')) {

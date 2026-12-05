@@ -8,7 +8,7 @@ import type { Mocked } from 'vitest';
 import type { ProjectRepository } from '../../domain/projects/ports/project.repository.js';
 
 const PROJECT_REPOSITORY_METHOD_KINDS: MockFactoryMethodKinds<ProjectRepository> = {
-  resolved: ['create', 'findById', 'countByOrganization', 'findPageByOrganization', 'delete', 'update'],
+  resolved: ['create', 'findById', 'countByOrganization', 'findPageByOrganization', 'update'],
   returned: [],
 };
 
@@ -20,7 +20,6 @@ export const createProjectRepositoryMock = (
     findById: mockFn<ProjectRepository['findById']>(),
     countByOrganization: mockFn<ProjectRepository['countByOrganization']>(),
     findPageByOrganization: mockFn<ProjectRepository['findPageByOrganization']>(),
-    delete: mockFn<ProjectRepository['delete']>(),
     update: mockFn<ProjectRepository['update']>(),
   };
 

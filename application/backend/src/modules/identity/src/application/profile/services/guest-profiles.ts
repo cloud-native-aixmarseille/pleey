@@ -16,12 +16,4 @@ export class GuestProfiles {
     const guest = await this.guests.findById(id);
     return guest ? { id: guest.id, username: guest.username, avatarSeed: guest.avatarSeed } : null;
   }
-
-  async create(profile: GuestProfile): Promise<void> {
-    await this.guests.create(profile);
-  }
-
-  async upsert(profile: GuestProfile): Promise<void> {
-    await this.guests.upsert(profile);
-  }
 }
