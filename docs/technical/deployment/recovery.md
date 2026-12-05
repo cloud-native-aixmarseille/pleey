@@ -6,34 +6,35 @@ data. Test restoration into an isolated installation before relying on them.
 
 ## Migration failure
 
-The migration image runs native Prisma `migrate deploy`. HTTP startup waits for
-the exact committed migration names and checksums bundled with that image.
-It does not start against an incomplete or incompatible schema. A failed Job
-does not authorize bypassing the gate or marking an unverified migration applied.
+The migration image runs reviewed SQL through native Drizzle, then finalizes
+retained identity data and pg-boss queues. Serving roles verify the exact native
+migration journal and the committed data-ready marker before accepting work.
+A PostgreSQL advisory lock serializes deployment. Application replicas never
+apply migrations themselves.
 
-Inspect the migration logs and database state. Repair or roll back the failed
-database changes first. Then run the same migration image with native `resolve
---rolled-back <migration>` or `resolve --applied <migration>` only when that
-description matches the verified database state. Run `deploy` again. Native
-Prisma history and advisory locking own serialization; application replicas
-never apply migrations themselves.
+Inspect the failed task's logs and database state. Resolve the cause and rerun
+the same release's `deploy` command. Native schema transactions roll back on
+failure; data finalization is explicitly resumable and preserves already replaced
+credentials. A journal mismatch requires recovering the matching verified schema
+and history, or deploying a reviewed corrective migration. Do not manufacture
+checksums, skip provenance checks or mark unfinished work complete.
 
-For Compose, override the complete command explicitly:
+For Compose, rerun the dedicated task:
 
 ```sh
 docker compose --env-file installation.env --env-file compose.images.env \
-  -f docker/compose/production.yaml run --rm backend-migrate \
-  node dist/main.js resolve --rolled-back MIGRATION_NAME
+  -f docker/compose/production.yaml run --rm backend-migrate
 ```
 
-On Kubernetes, create a one-off Job from the same migration image with the same
-Secret and CA references. After native resolution, delete the failed
-release migration Job and rerun the documented Helm upgrade so its deterministic
-identity is recreated. Do not edit an immutable Job's container command in place.
+For Kubernetes, retain failure diagnostics, delete the failed release migration
+Job and rerun the documented Helm upgrade to recreate its deterministic identity.
+Do not edit an immutable Job command in place. The matching migration image also
+accepts `status`, which checks committed readiness without applying changes.
 
 ## Backup and restore
 
-Enter maintenance and stop writes before a coordinated database/media backup.
+Enter maintenance and stop HTTP, realtime and ordinary workers before a coordinated
+database/media backup. Finish active parties before a planned maintenance cutover.
 Use native PostgreSQL tooling matching the server. Write a new database dump to
 a private `.partial` file, verify it with `pg_restore --list`, then rename it
 into the new recovery set. Never overwrite the previous usable backup before
@@ -64,9 +65,35 @@ kubectl -n pleey exec -i NEW_PRIMARY -c postgres -- \
   pg_restore --exit-on-error --no-owner --role=pleey -d RESTORED_DATABASE < recovery.dump
 ```
 
-Compare users, parties, scores, asset references and `_prisma_migrations` history.
-Restore the matching private objects and credentials, update `DATABASE_URL`,
-advance `backend.config.secretRevision`, and deploy the matching release images.
+Compare users, participants, parties, immutable content, scores, asset references,
+native `drizzle.__drizzle_migrations` history and the installation data-ready marker.
+Restore the matching private objects and credentials, then point the matching
+migration image at the restored database. Keep all serving roles and public
+traffic stopped and run `node dist/main.js restore` in that image before activation.
+This command verifies/migrates the schema, invalidates restored native sessions,
+one-time proofs and connection/worker ownership, terminalizes unfinished identity
+transfers while preserving their committed effects, and schedules guest cleanup.
+Accounts, participants, played content, scores, receipts and accepted jobs remain.
+Users must sign in again; restored guests cannot recover their former credentials.
+Rerun after a failure while still in maintenance. Ordinary `deploy` and restart
+preserve valid sessions and do not perform disaster invalidation.
+
+For Compose, with the restored database in `installation.env`:
+
+```sh
+docker compose --env-file installation.env --env-file compose.images.env \
+  -f docker/compose/production.yaml run --rm backend-migrate node dist/main.js restore
+```
+
+For Kubernetes, run a separate one-off Job using the release's migration image,
+the restored database Secret, CA bundle and the migration role's restricted
+security settings, with command `["node", "dist/main.js", "restore"]`. Wait for
+completion before enabling serving roles. Use the same namespace and database
+network-policy labels as the release migration Job; do not modify an existing
+Job's immutable command.
+
+Update the serving roles' `DATABASE_URL`, advance `backend.config.secretRevision`,
+and deploy the matching release images.
 Verify migration completion, readiness and real login/game/media journeys before
 reopening traffic. Application rollback alone never rolls the database back.
 

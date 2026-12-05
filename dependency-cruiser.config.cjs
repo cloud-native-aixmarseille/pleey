@@ -58,7 +58,9 @@ const workspaceImports = packages.flatMap((source) =>
 const backendOrder = [
   "configuration",
   "primitives",
+  "capabilities",
   "database",
+  "jobs",
   "telemetry",
   "media",
   "themes",
@@ -68,7 +70,10 @@ const backendOrder = [
   "parties",
   "bootstrap",
   "migrate",
+  "admin",
   "http",
+  "realtime",
+  "worker",
 ].map((name) => `@pleey/backend-${name}`);
 const backendPackages = packages.filter((directory) => directory.startsWith("application/backend/"));
 for (const directory of backendPackages) {

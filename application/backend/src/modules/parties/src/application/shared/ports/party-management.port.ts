@@ -17,7 +17,7 @@ export interface ManagedGameContext {
   readonly organizationDefaultSettings: PartySettings | null;
 }
 
-export interface ActivePartyHostConflict {
+interface ActivePartyHostConflict {
   readonly partyId: PartyId;
   readonly gameId: GameId;
 }
@@ -28,6 +28,7 @@ export interface ActivePartyGameConflict {
 }
 
 export interface CreatePartyCommand {
+  readonly sessionId: string;
   readonly themeDocument: ThemeDocument;
   readonly gameId: GameId;
   readonly hostUserId: UserId;

@@ -15,7 +15,7 @@ function usageScreenshotSourceFiles(root) {
     path.join(root, "e2e/tests/usage/guides.spec.ts"),
     path.join(root, "e2e/usage.config.ts"),
     path.join(root, "e2e/playwright.config.ts"),
-    path.join(root, "application/backend/src/runtimes/migrate/prisma/seed.ts"),
+    path.join(root, "application/backend/src/runtimes/migrate/development/seed.ts"),
   ].sort();
 }
 

@@ -22,6 +22,7 @@ interface PresentationNavigationBlocker {
 export type PresentationParams<TKey extends string = string> = Readonly<Partial<Record<TKey, string>>>;
 
 export interface RoutingPort {
+  readonly reload: () => void;
   readonly createLink: CreateLinkFn;
   readonly Navigate: ComponentType<PresentationNavigateProps>;
   readonly Outlet: ComponentType;

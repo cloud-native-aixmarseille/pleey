@@ -1,4 +1,6 @@
+import { createStartupCapabilitiesFixture } from '@pleey/backend-capabilities/testing';
 import { backendTestIdentifiers } from '@pleey/backend-primitives/testing';
+import { Capability } from '@pleey/domain/capabilities';
 import { OrganizationRole } from '@pleey/domain/organization';
 import { describe, expect, it, vi } from 'vitest';
 import { ThemePermissionFixtureFactory } from '../../test-utils/fixtures/theme-permission-fixture-factory.js';
@@ -15,7 +17,12 @@ describe('UploadThemeAssetUseCase', () => {
     const permissions = membership.permissions;
     const processor = { process: vi.fn() };
     const source = { read: vi.fn() };
-    const service = new UploadThemeAssetUseCase(repository, permissions, processor);
+    const service = new UploadThemeAssetUseCase(
+      repository,
+      permissions,
+      processor,
+      createStartupCapabilitiesFixture({ [Capability.MEDIA]: true, [Capability.IMPORTS]: true }),
+    );
     // Act + Assert
     await expect(
       service.execute(backendTestIdentifiers.organization(1), backendTestIdentifiers.user(1), source),
@@ -34,7 +41,12 @@ describe('UploadThemeAssetUseCase', () => {
     const userId = backendTestIdentifiers.user(1);
     await new GetThemeAccessUseCase(permissions).execute(organizationId, userId);
     workspaceAccess.resolveManagement.mockResolvedValue({ allowed: false, reason: 'INSUFFICIENT_PERMISSIONS' });
-    const service = new UploadThemeAssetUseCase(repository, permissions, processor);
+    const service = new UploadThemeAssetUseCase(
+      repository,
+      permissions,
+      processor,
+      createStartupCapabilitiesFixture({ [Capability.MEDIA]: true, [Capability.IMPORTS]: true }),
+    );
     // Act + Assert
     await expect(service.execute(organizationId, userId, source)).rejects.toThrow('INSUFFICIENT_PERMISSIONS');
     expect(source.read).not.toHaveBeenCalled();

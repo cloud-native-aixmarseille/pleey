@@ -3,6 +3,8 @@
     "gameNotFound": "Game not found",
     "partyNotFound": "Party not found",
     "pinAlreadyInUse": "This PIN is already in use.",
+    "partyPasswordRequired": "This private party requires a password.",
+    "partyPasswordInvalid": "The party password is incorrect.",
     "validationFailed": "Validation failed",
     "unknownError": "An unexpected error occurred",
     "playerAlreadyInActiveParty": "You are already participating in another active party.",

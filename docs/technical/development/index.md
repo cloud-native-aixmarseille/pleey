@@ -38,7 +38,7 @@ Extract a declaration only when it has an identified cross-application consumer
 and remains framework-neutral. Keep the following in the application that owns
 them:
 
-- NestJS, React, Prisma, Apollo, Socket.IO, browser and Node runtime capabilities;
+- NestJS, React, Drizzle, Apollo, Better Auth, Colyseus, browser and Node runtime capabilities;
 - authorization enforcement, persistence and side effects;
 - signing, hashing, media bytes and storage access;
 - private or audience-incomplete runtime state;
@@ -225,6 +225,7 @@ refactor(game): simplify score calculation logic
 - Do not introduce deprecated APIs, config keys, or helper methods into new code; when typings, editor diagnostics, or official docs mark an API as deprecated, switch to the current supported replacement.
 - Prefer the current documented API shape over compatibility aliases or chained helpers, even when older syntax still works.
 - Descriptive names, no magic numbers, early returns
+- Use the owning contract's enum for finite business values, including capabilities, lifecycle states and commands. Reuse an existing enum before defining one; share vocabulary across application boundaries through `@pleey/domain`. Derive validation from the enum, keep persistence representations in infrastructure, and preserve serialized values. Framework-owned literals, field names and ordinary text do not need duplicate enums.
 - All user-facing text via i18n translation keys (both `en` and `fr`)
 - Error messages from domain error code enums, translated at transport layer
 - No hardcoded strings in UI

@@ -1,6 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { type MediaAsset, type Prisma } from '@pleey/backend-database/client';
-import { type PrismaService } from '@pleey/backend-database/runtime';
+import type { mediaAssets } from '@pleey/backend-database/schema';
 import { type Mocked, vi } from 'vitest';
 import { Media } from '../../../domain/entities/media.js';
 import type { MediaAssetPublisher } from '../../../domain/ports/media-asset-publisher.port.js';
@@ -17,7 +16,7 @@ export class MediaLifecycleFixture {
     height: 900,
     durationSeconds: null,
   };
-  readonly asset: MediaAsset = {
+  readonly asset: typeof mediaAssets.$inferSelect = {
     id: '41bcbca0-6c23-467f-926b-0365fd618229',
     objectKey: 'quiz/41bcbca0-6c23-467f-926b-0365fd618229.webp',
     uri: 'https://cdn.example.test/quiz/41bcbca0-6c23-467f-926b-0365fd618229.webp',
@@ -30,14 +29,6 @@ export class MediaLifecycleFixture {
     deleteAfter: new Date('2026-09-28T01:00:00.000Z'),
     createdAt: new Date('2026-09-28T00:00:00.000Z'),
   };
-  readonly ledger = {
-    create: vi.fn(async ({ data }: Prisma.MediaAssetCreateArgs) => ({ ...this.asset, ...data })),
-    findFirst: vi.fn().mockResolvedValue(this.asset),
-    findMany: vi.fn().mockResolvedValue([]),
-    updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-    deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
-  };
-  readonly prisma = { mediaAsset: this.ledger } as unknown as PrismaService;
   readonly processor: Mocked<MediaProcessor> = {
     process: vi.fn().mockResolvedValue(this.processed),
   };

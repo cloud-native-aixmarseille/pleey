@@ -16,9 +16,15 @@ export function resolvePresentationErrorCode(error: unknown): string | null {
   return null;
 }
 
-export function resolvePresentationErrorMessage(error: unknown, fallbackMessage: string): string {
-  if (isDomainError(error) && error.message.trim().length > 0) {
-    return error.message;
+export function resolvePresentationErrorMessage(
+  error: unknown,
+  fallbackMessage: string,
+  translate: (key: string) => string,
+): string {
+  if (isDomainError(error)) {
+    const translated = translate(error.messageKey);
+    if (translated !== error.messageKey) return translated;
+    return error.message.trim() && error.message !== error.messageKey ? error.message : fallbackMessage;
   }
 
   return resolvePresentationErrorCode(error) ?? fallbackMessage;

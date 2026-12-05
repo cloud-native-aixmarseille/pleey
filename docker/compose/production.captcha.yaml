@@ -1,0 +1,52 @@
+# Enable CAPTCHA. Set PLEEY_BUNDLED_VALKEY_REPLICAS=0 when valkey-url names an external service.
+services:
+  backend-http:
+    environment:
+      PLEEY_CAPABILITY_CAPTCHA: "true"
+      CAP_SECRET_FILE: /run/secrets/cap-secret
+      VALKEY_URL_FILE: /run/secrets/valkey-url
+    secrets:
+      - valkey-url
+      - cap-secret
+  backend-realtime:
+    environment:
+      PLEEY_CAPABILITY_CAPTCHA: "true"
+  backend-worker:
+    environment:
+      PLEEY_CAPABILITY_CAPTCHA: "true"
+  valkey:
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 45s
+    networks:
+      - application
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=256m
+    image: valkey/valkey:9.2.1@sha256:169567d6288e5f08aa141847c0c3e0864a32e727682ca6f052a20567c7103ef8
+    user: 999:999
+    command:
+      - valkey-server
+      - /run/secrets/valkey.conf
+    secrets:
+      - valkey.conf
+    healthcheck:
+      test:
+        - CMD
+        - valkey-cli
+        - ping
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      replicas: ${PLEEY_BUNDLED_VALKEY_REPLICAS:-1}
+secrets:
+  valkey-url:
+    file: ${PLEEY_SECRETS_DIRECTORY}/valkey-url
+  valkey.conf:
+    file: ${PLEEY_SECRETS_DIRECTORY}/valkey.conf
+  cap-secret:
+    file: ${PLEEY_SECRETS_DIRECTORY}/cap-secret

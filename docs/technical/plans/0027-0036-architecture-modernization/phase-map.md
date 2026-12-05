@@ -1,6 +1,6 @@
 # Six production releases
 
-The owner approved these revised boundaries in [ADR 0040](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md) and completed all six detailed phase reviews on 2026-12-01. Each row is one complete implementation PR, merged only after its acceptance checks. Phase 01 is implemented in [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616), including the structural revision from [ADR 0042](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md), with qualification and merge tracked in that PR. Phases 02-06 have not started; implementation and qualification evidence is tracked in the [plan index](index.md).
+The owner approved these revised boundaries in [ADR 0040](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md) and completed all six detailed phase reviews on 2026-12-01. Each row is one complete implementation PR, merged only after its acceptance checks. Phase 01 merged in [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616) on 2026-12-03, including the structural revision from [ADR 0042](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md). Phase 02 is in [PR #623](https://github.com/cloud-native-aixmarseille/pleey/pull/623); Phases 03-06 have not started. Implementation and qualification evidence is tracked in the [plan index](index.md).
 
 | Phase | Implementation plan                                                                | PR outcome                                                                  | Prerequisite                       |
 | ----- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------- |
@@ -30,7 +30,7 @@ An implementation agent must not create temporary Drizzle versions of custom cre
 ## Release boundaries
 
 - Phase 01 preserves the current application and its effective dependencies; it does not claim that future optional capabilities already exist.
-- Phase 02 delivers a useful minimal installation and complete single-worker behavior on both database providers. It does not expose a partially implemented distributed mode.
+- Phase 02 delivers a useful minimal installation and complete single-worker behavior on PostgreSQL. [ADR 0043](../../architecture/adr/0043-require-postgresql-for-production-persistence.md) defers persistent PGlite. Distributed mode arrives in Phase 04.
 - Phase 03 delivers every supported storage family and both processing journeys, including disabled-service operation, in the same PR.
 - Phase 04 proves both distributed load/recovery profiles, actual Compose/Helm lifecycle and optional realtime/coordination autoscaling before offering distributed parties.
 - Phase 05 adds ordinary-job demand scaling and sustained qualification; it cannot repair knowingly deferred correctness.

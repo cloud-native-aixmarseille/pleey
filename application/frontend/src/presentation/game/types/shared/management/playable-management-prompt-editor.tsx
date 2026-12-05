@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useCapabilities } from '../../../../shared/contexts/capabilities-context';
 import { usePresentationTranslation } from '../../../../shared/i18n/use-presentation-translation';
 import { Button } from '../../../../shared/ui/actions/button';
 import { Badge } from '../../../../shared/ui/feedback/badge';
@@ -50,6 +51,7 @@ export function PlayableManagementPromptEditor({
   setEditorState,
   translationRoot,
 }: PlayableManagementPromptEditorProps) {
+  const { media } = useCapabilities();
   const { t } = usePresentationTranslation();
   const { playableItemEditorValidator } = useWorkspaceDependencies();
   const [visibleOutcomeCount, setVisibleOutcomeCount] = useState(() =>
@@ -146,7 +148,7 @@ export function PlayableManagementPromptEditor({
           </FieldShell>
         ) : null}
 
-        {allowMedia ? (
+        {allowMedia && media ? (
           <ContentStack gap="sm">
             <Heading level={3}>{t(`${translationRoot}.mediaLabel`)}</Heading>
             <PlayableMediaField

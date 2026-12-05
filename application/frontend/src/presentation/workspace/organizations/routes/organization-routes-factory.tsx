@@ -1,9 +1,13 @@
 import { inject, injectable } from 'inversify';
+import { lazy } from 'react';
 import type { PresentationRouteObject, RouteFactory } from '../../../../application/shared/ports/routing.port';
 import { DashboardWorkspaceFacade } from '../../../../application/workspace/dashboard/facades/dashboard-workspace.facade';
 import { OrganizationManagementFacade } from '../../../../application/workspace/organizations/facades/organization-management.facade';
 import { ProtectedRoute } from '../../../shared/routing/protected-route';
-import { OrganizationScreen } from '../screens/management/organization-screen';
+
+const OrganizationScreen = lazy(() =>
+  import('../screens/management/organization-screen').then((module) => ({ default: module.OrganizationScreen })),
+);
 
 @injectable()
 export class OrganizationRoutesFactory implements RouteFactory {

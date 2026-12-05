@@ -1,4 +1,3 @@
-import { PartyPlayerKind } from '@pleey/domain/party';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { PartyFixtureFactory } from '../../../../../../test-utils/fixtures/party-fixture-factory';
@@ -47,21 +46,21 @@ describe('PartyFinalSummaryPanel', () => {
           players={[
             partyFixtureFactory.createObservationPlayer({
               avatarUri: null,
-              identity: { kind: PartyPlayerKind.USER, userId: 7 },
+              participantId: 7,
               correctStages: 3,
               totalScore: 800,
               username: 'Player Two',
             }),
             partyFixtureFactory.createObservationPlayer({
               avatarUri: null,
-              identity: { kind: PartyPlayerKind.GUEST, guestId: 'guest-1' },
+              participantId: 'guest-1',
               correctStages: 6,
               totalScore: 1200,
               username: 'Winner',
             }),
             partyFixtureFactory.createObservationPlayer({
               avatarUri: null,
-              identity: { kind: PartyPlayerKind.USER, userId: 9 },
+              participantId: 9,
               isCurrentPlayer: true,
               correctStages: 1,
               totalScore: 400,
@@ -119,21 +118,21 @@ describe('PartyFinalSummaryPanel', () => {
           players={[
             partyFixtureFactory.createObservationPlayer({
               avatarUri: null,
-              identity: { kind: PartyPlayerKind.USER, userId: 7 },
+              participantId: 7,
               correctStages: 3,
               totalScore: 800,
               username: 'Player Two',
             }),
             partyFixtureFactory.createObservationPlayer({
               avatarUri: null,
-              identity: { kind: PartyPlayerKind.GUEST, guestId: 'guest-1' },
+              participantId: 'guest-1',
               correctStages: 6,
               totalScore: 1200,
               username: 'Winner',
             }),
             partyFixtureFactory.createObservationPlayer({
               avatarUri: null,
-              identity: { kind: PartyPlayerKind.USER, userId: 9 },
+              participantId: 9,
               isCurrentPlayer: true,
               correctStages: 1,
               totalScore: 400,

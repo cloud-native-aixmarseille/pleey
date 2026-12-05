@@ -1,0 +1,8 @@
+CREATE INDEX "auth_sessions_user_expiry_idx" ON "auth_sessions" USING btree ("user_id","expires_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "identity_transfers_active_source_key" ON "identity_transfers" USING btree ("source_user_id") WHERE "identity_transfers"."state" IN ('PREPARED', 'VERIFIED', 'APPLYING', 'NEEDS_DECISION');--> statement-breakpoint
+CREATE INDEX "party_participants_user_idx" ON "party_participants" USING btree ("user_id") WHERE "party_participants"."user_id" IS NOT NULL;--> statement-breakpoint
+CREATE INDEX "users_guest_cleanup_idx" ON "users" USING btree ("created_at","id") WHERE "users"."is_anonymous" = true;--> statement-breakpoint
+ALTER TABLE "identity_transfers" ADD CONSTRAINT "identity_transfers_state_check" CHECK ("identity_transfers"."state" IN ('PREPARED', 'VERIFIED', 'APPLYING', 'NEEDS_DECISION', 'COMPLETED', 'CANCELLED', 'CANCELLED_PARTIAL', 'EXPIRED', 'EXPIRED_PARTIAL', 'RESTORE_INVALIDATED', 'RESTORE_INVALIDATED_PARTIAL'));--> statement-breakpoint
+ALTER TABLE "identity_transfers" ADD CONSTRAINT "identity_transfers_effects_check" CHECK (jsonb_typeof("identity_transfers"."committed_effects") = 'array');--> statement-breakpoint
+ALTER TABLE "identity_transfers" ADD CONSTRAINT "identity_transfers_proof_check" CHECK ("identity_transfers"."state" NOT IN ('VERIFIED', 'APPLYING', 'NEEDS_DECISION') OR ("identity_transfers"."source_user_id" IS NOT NULL AND "identity_transfers"."target_user_id" IS NOT NULL AND "identity_transfers"."target_session_id" IS NOT NULL AND "identity_transfers"."verified_at" IS NOT NULL));--> statement-breakpoint
+ALTER TABLE "identity_transfers" ADD CONSTRAINT "identity_transfers_distinct_users_check" CHECK ("identity_transfers"."source_user_id" <> "identity_transfers"."target_user_id");

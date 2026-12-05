@@ -40,6 +40,7 @@ interface PlayableChoiceResultActionTileProps {
   readonly index: number;
   readonly isCorrect: boolean;
   readonly isSelected: boolean;
+  readonly isPending?: boolean;
   readonly onClick?: () => void;
   readonly slotCount: number;
   readonly testId?: string;
@@ -56,6 +57,7 @@ export function PlayableChoiceResultActionTile({
   fillParent = false,
   index,
   isCorrect,
+  isPending = false,
   isSelected,
   onClick,
   slotCount,
@@ -97,6 +99,7 @@ export function PlayableChoiceResultActionTile({
           </div>
           {useCompactBadge ? <span style={compactAnswerTextStyle}>{text}</span> : <Heading level={3}>{text}</Heading>}
         </div>
+        {isPending ? <span role="status">{t('game.party.player.route.answerSending')}</span> : null}
         {typeof actionCount === 'number' && typeof actionPercent === 'number' ? (
           <SplitWrapRow>
             <SupportingText tone="soft">{t(copy.voteCount, { count: String(actionCount) })}</SupportingText>
@@ -118,6 +121,7 @@ export function PlayableChoiceResultActionTile({
         aria-label={text}
         aria-keyshortcuts={ariaKeyShortcuts}
         aria-pressed={isSelected}
+        aria-busy={isPending || undefined}
         data-testid={testId}
         disabled={disabled}
         onClick={onClick}

@@ -1,0 +1,136 @@
+# Enable media. SeaweedFS is bundled by default; set PLEEY_BUNDLED_STORAGE_REPLICAS=0 for external S3.
+services:
+  backend-http:
+    environment:
+      MEDIA_STORAGE_ENDPOINT: ${PLEEY_STORAGE_ENDPOINT:-http://media-storage:8333}
+      MEDIA_STORAGE_REGION: ${PLEEY_STORAGE_REGION:-us-east-1}
+      MEDIA_STORAGE_BUCKET: ${PLEEY_STORAGE_BUCKET:-pleey-media}
+      MEDIA_STORAGE_ACCESS_KEY_ID_FILE: /run/secrets/storage-access-key
+      MEDIA_STORAGE_SECRET_ACCESS_KEY_FILE: /run/secrets/storage-secret-key
+      MEDIA_STORAGE_FORCE_PATH_STYLE: ${PLEEY_STORAGE_FORCE_PATH_STYLE:-true}
+      MEDIA_PUBLIC_BASE_URL: ${PLEEY_MEDIA_PUBLIC_BASE_URL:-${PLEEY_PUBLIC_ORIGIN}/pleey-media}
+      MEDIA_REQUIRE_HTTPS: ${PLEEY_STORAGE_REQUIRE_HTTPS:-false}
+      MEDIA_ACCESS_TTL_SECONDS: "300"
+      PLEEY_CAPABILITY_MEDIA: "true"
+      MEDIA_PROCESSING_TIMEOUT_MS: "120000"
+      MEDIA_PROCESSING_CONCURRENCY: "1"
+      MEDIA_PROCESSING_MEMORY_LIMIT_MB: "1024"
+    secrets:
+      - storage-access-key
+      - storage-secret-key
+  backend-realtime:
+    environment:
+      MEDIA_STORAGE_ENDPOINT: ${PLEEY_STORAGE_ENDPOINT:-http://media-storage:8333}
+      MEDIA_STORAGE_REGION: ${PLEEY_STORAGE_REGION:-us-east-1}
+      MEDIA_STORAGE_BUCKET: ${PLEEY_STORAGE_BUCKET:-pleey-media}
+      MEDIA_STORAGE_ACCESS_KEY_ID_FILE: /run/secrets/storage-access-key
+      MEDIA_STORAGE_SECRET_ACCESS_KEY_FILE: /run/secrets/storage-secret-key
+      MEDIA_STORAGE_FORCE_PATH_STYLE: ${PLEEY_STORAGE_FORCE_PATH_STYLE:-true}
+      MEDIA_PUBLIC_BASE_URL: ${PLEEY_MEDIA_PUBLIC_BASE_URL:-${PLEEY_PUBLIC_ORIGIN}/pleey-media}
+      MEDIA_REQUIRE_HTTPS: ${PLEEY_STORAGE_REQUIRE_HTTPS:-false}
+      MEDIA_ACCESS_TTL_SECONDS: "300"
+      PLEEY_CAPABILITY_MEDIA: "true"
+    secrets:
+      - storage-access-key
+      - storage-secret-key
+  backend-worker:
+    environment:
+      MEDIA_STORAGE_ENDPOINT: ${PLEEY_STORAGE_ENDPOINT:-http://media-storage:8333}
+      MEDIA_STORAGE_REGION: ${PLEEY_STORAGE_REGION:-us-east-1}
+      MEDIA_STORAGE_BUCKET: ${PLEEY_STORAGE_BUCKET:-pleey-media}
+      MEDIA_STORAGE_ACCESS_KEY_ID_FILE: /run/secrets/storage-access-key
+      MEDIA_STORAGE_SECRET_ACCESS_KEY_FILE: /run/secrets/storage-secret-key
+      MEDIA_STORAGE_FORCE_PATH_STYLE: ${PLEEY_STORAGE_FORCE_PATH_STYLE:-true}
+      MEDIA_PUBLIC_BASE_URL: ${PLEEY_MEDIA_PUBLIC_BASE_URL:-${PLEEY_PUBLIC_ORIGIN}/pleey-media}
+      MEDIA_REQUIRE_HTTPS: ${PLEEY_STORAGE_REQUIRE_HTTPS:-false}
+      MEDIA_ACCESS_TTL_SECONDS: "300"
+      PLEEY_CAPABILITY_MEDIA: "true"
+    secrets:
+      - storage-access-key
+      - storage-secret-key
+  media-storage:
+    restart: unless-stopped
+    read_only: true
+    cap_drop: &id001
+      - ALL
+    security_opt: &id002
+      - no-new-privileges:true
+    stop_grace_period: 45s
+    networks:
+      - application
+    tmpfs: &id003
+      - /tmp:rw,nosuid,nodev,size=256m
+    image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+    user: 1000:1000
+    command:
+      - mini
+      - -dir=/data
+      - -s3.config=/run/secrets/storage.json
+      - -bucket=pleey-media
+      - -webdav=false
+      - -admin.ui=false
+      - -s3.port.iceberg=0
+      - -s3.port.lance=0
+    secrets:
+      - storage.json
+    volumes:
+      - type: bind
+        source: ${PLEEY_STORAGE_DIRECTORY:-./data/media}
+        target: /data
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - -O
+        - /dev/null
+        - http://127.0.0.1:9333/cluster/status
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      replicas: ${PLEEY_BUNDLED_STORAGE_REPLICAS:-1}
+  media-delivery:
+    restart: unless-stopped
+    read_only: true
+    cap_drop: *id001
+    security_opt: *id002
+    stop_grace_period: 45s
+    networks:
+      - application
+      - proxy
+    tmpfs: *id003
+    image: ${PLEEY_FRONTEND_WEB_IMAGE:?Set the qualified frontend image digest}
+    user: 101:101
+    entrypoint:
+      - nginx
+    command:
+      - -g
+      - daemon off;
+    configs:
+      - source: media-delivery
+        target: /etc/nginx/nginx.conf
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - --spider
+        - http://127.0.0.1:8080/healthz
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    deploy:
+      replicas: ${PLEEY_BUNDLED_STORAGE_REPLICAS:-1}
+configs:
+  media-delivery:
+    file: ./media/nginx.conf
+secrets:
+  storage-access-key:
+    file: ${PLEEY_SECRETS_DIRECTORY}/storage-access-key
+  storage-secret-key:
+    file: ${PLEEY_SECRETS_DIRECTORY}/storage-secret-key
+  storage.json:
+    file: ${PLEEY_SECRETS_DIRECTORY}/storage.json

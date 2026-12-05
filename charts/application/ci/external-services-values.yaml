@@ -13,4 +13,4 @@ backend:
       MEDIA_STORAGE_ENDPOINT: https://storage.example.com
       MEDIA_PUBLIC_BASE_URL: https://storage.example.com/pleey-media
       MEDIA_REQUIRE_HTTPS: "true"
-  # DATABASE_URL, VALKEY_URL and storage credentials remain external Secret references.
+  # Enable optional capabilities separately; their credentials also use Secret references.

@@ -63,6 +63,22 @@ Qualify runtime/compiler/React/SDK/schema compatibility and bundle cost. The ups
 
 Explicit product transitions and a shared room owner reduce competing effects. The costs are statechart concepts, extra packages and careful native-lifecycle integration. Guest recovery still requires surviving identity proof, and supporting poor mobile networks requires real-device evidence.
 
+## Built-browser qualification (2026-12-03)
+
+The production-image `game-delivery.spec.ts` scenario passed in desktop Chromium
+with a 390 by 844 touch viewport. CDP throttled HTTP requests to 200 ms latency,
+200,000 bytes/second download and 32,000 bytes/second upload. The player entry page
+became ready in 4,984 ms cold and 561 ms warm. Script transfers were 760,847 bytes
+cold and zero warm. Visible answer-sending feedback appeared in 24.3 ms.
+
+The test withheld incoming WebSocket confirmations after the real server accepted
+the answer, failed a lazy loaded account asset, verified that reload remained
+blocked while the outcome was uncertain, and recovered through native reconnect.
+Private-party reattachment needed no saved password, and the final score survived
+reload. The case took 22.7 seconds. These HTTP throttling measurements do not
+model WebSocket latency or physical-device suspension. Actual iPhone Safari and
+Android Chrome qualification remains unresolved under Phase 02 P02-T17.
+
 ## References
 
 - [XState actors](https://stately.ai/docs/actors) and [React integration](https://stately.ai/docs/xstate/v5/xstate-react)

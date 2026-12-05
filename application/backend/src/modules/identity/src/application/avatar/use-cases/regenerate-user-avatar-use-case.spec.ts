@@ -16,7 +16,9 @@ describe('RegenerateUserAvatarUseCase', () => {
     const useCase = new RegenerateUserAvatarUseCase(userRepository, userAvatarService as never);
 
     // Act + Assert
-    await expect(useCase.execute(backendTestIdentifiers.user(1))).rejects.toThrow(IdentityErrorCode.USER_NOT_FOUND);
+    await expect(
+      useCase.execute({ userId: backendTestIdentifiers.user(1), sessionId: 'native-session' }),
+    ).rejects.toThrow(IdentityErrorCode.USER_NOT_FOUND);
   });
 
   it('updates avatar svg and returns public profile', async () => {
@@ -40,7 +42,7 @@ describe('RegenerateUserAvatarUseCase', () => {
 
     const userRepository = createUserRepositoryMock({
       findById: user,
-      updateProfile: updated,
+      updateAvatar: updated,
     });
 
     const avatar = new Media(null, 'image/svg+xml', Buffer.from('<svg />', 'utf8'));
@@ -50,13 +52,14 @@ describe('RegenerateUserAvatarUseCase', () => {
 
     const useCase = new RegenerateUserAvatarUseCase(userRepository, userAvatarService as never);
     // Act
-    const result = await useCase.execute(backendTestIdentifiers.user(1));
+    const result = await useCase.execute({ userId: backendTestIdentifiers.user(1), sessionId: 'native-session' });
 
     // Assert
     expect(userAvatarService.generateAvatar).toHaveBeenCalledTimes(1);
-    expect(userRepository.updateProfile).toHaveBeenCalledWith(backendTestIdentifiers.user(1), {
+    expect(userRepository.updateAvatar).toHaveBeenCalledWith(
+      { userId: backendTestIdentifiers.user(1), sessionId: 'native-session' },
       avatar,
-    });
+    );
     expect(result).toMatchObject({ id: backendTestIdentifiers.user(1), username: 'alice' });
   });
 });

@@ -1,12 +1,13 @@
-import type {
-  PartyRuntimeActionSubmissionContext,
-  PartyRuntimeCurrentPlayerResultContext,
-  PartyRuntimeCurrentResultContext,
-  PartyRuntimeCurrentStageContext,
-  PartyRuntimeEndedLifecycleContext,
-  PartyRuntimeLifecycleContext,
-  PartyRuntimeResultLifecycleContext,
-  PartyRuntimeStageLifecycleContext,
+import {
+  type PartyRuntimeActionSubmissionContext,
+  type PartyRuntimeCurrentPlayerResultContext,
+  type PartyRuntimeCurrentResultContext,
+  type PartyRuntimeCurrentStageContext,
+  type PartyRuntimeEndedLifecycleContext,
+  type PartyRuntimeLifecycleContext,
+  PartyRuntimePhase,
+  type PartyRuntimeResultLifecycleContext,
+  type PartyRuntimeStageLifecycleContext,
 } from '@pleey/domain/party';
 
 export type { PartyRuntimeLifecycleContext } from '@pleey/domain/party';
@@ -23,7 +24,7 @@ interface PartyRuntimeResultContext {
 }
 
 interface PartyRuntimeLobbyContext {
-  readonly lifecycle: Extract<PartyRuntimeLifecycleContext, { phase: 'lobby' }>;
+  readonly lifecycle: Extract<PartyRuntimeLifecycleContext, { phase: PartyRuntimePhase.LOBBY }>;
   readonly result?: never;
   readonly stage?: never;
 }

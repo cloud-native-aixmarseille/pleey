@@ -1,6 +1,26 @@
 export const gamePartyFr = {
   game: {
     party: {
+      connection: {
+        returnParty: 'Revenir à la partie',
+        identityUnavailable:
+          'Votre session ne peut pas être vérifiée pour le moment. Votre identité existante est conservée.',
+        retry: 'Réessayer',
+        reconnecting: 'Reconnexion à votre partie. Les réponses sont temporairement désactivées.',
+        failed: 'La connexion à la partie est indisponible.',
+        identityEnded: "Votre session a pris fin. Revenez à l'accueil pour rejoindre avec une nouvelle session.",
+        returnHome: "Retour à l'accueil",
+        uncertain: 'Votre commande a peut-être été acceptée. Vérifiez son résultat avant de continuer.',
+        checkCommand: 'Vérifier le résultat',
+        readOnly: 'Un autre onglet ou appareil contrôle votre participation. Vous pouvez regarder ici.',
+        takeControl: 'Contrôler depuis cet appareil',
+        interrupted: "Cette manche a été interrompue. Ses points ne comptent pas. L'hôte peut poursuivre la partie.",
+        mediaUnavailable: 'Le média de la question est temporairement indisponible.',
+        passwordResetRequired:
+          'Définissez un nouveau mot de passe avant de recevoir de nouveaux joueurs. Les joueurs déjà admis conservent leur accès.',
+        newPassword: 'Nouveau mot de passe de la partie',
+        setPassword: 'Enregistrer le mot de passe',
+      },
       settings: {
         questionReadingTimeLabel: 'Temps de lecture des questions (secondes)',
         questionReadingTimeDescription:
@@ -85,6 +105,8 @@ export const gamePartyFr = {
         partyCommandNotAvailable: "Cette commande hôte n'est pas disponible actuellement.",
         partyNotFound: "Cette partie n'est plus disponible.",
         partyStagesNotAvailable: 'Cette partie ne contient encore aucune manche à lancer.',
+        partyPasswordRequired: 'Cette partie privée nécessite un mot de passe.',
+        partyPasswordInvalid: 'Le mot de passe de la partie est incorrect.',
         validationFailed: 'La requête de partie est invalide.',
       },
     },

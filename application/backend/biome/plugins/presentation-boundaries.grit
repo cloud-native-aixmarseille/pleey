@@ -10,11 +10,7 @@ or {
       r"['\"].*/infrastructure/.*(?:resolver|controller|gateway|module).*['\"]",
       r"['\"]src/infrastructure/.*(?:resolver|controller|gateway|module).*['\"]"
     },
-    register_diagnostic(
-      span = $source,
-      message = "Backend presentation adapters must not import runtime composition or infrastructure transport modules directly. Inject dependencies from composition modules instead.",
-      severity = "error"
-    )
+    register_diagnostic(span=$source, message="Backend presentation adapters must not import runtime composition or infrastructure transport modules directly. Inject dependencies from composition modules instead.", severity="error")
   },
   JsExportFromClause() as $statement where {
     $statement <: contains JsModuleSource() as $source,
@@ -24,10 +20,6 @@ or {
       r"['\"].*/infrastructure/.*(?:resolver|controller|gateway|module).*['\"]",
       r"['\"]src/infrastructure/.*(?:resolver|controller|gateway|module).*['\"]"
     },
-    register_diagnostic(
-      span = $source,
-      message = "Backend presentation adapters must not re-export runtime composition or infrastructure transport modules directly. Inject dependencies from composition modules instead.",
-      severity = "error"
-    )
+    register_diagnostic(span=$source, message="Backend presentation adapters must not re-export runtime composition or infrastructure transport modules directly. Inject dependencies from composition modules instead.", severity="error")
   }
 }

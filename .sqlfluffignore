@@ -1,2 +1,4 @@
-# Applied Prisma migrations are immutable, including their recorded checksums.
-application/backend/src/platform/database/prisma/migrations/
+# Migration bytes are immutable, including their recorded checksums. Drizzle's
+# generated SQL keeps its native format; database tests execute the full catalog.
+application/backend/src/platform/database/drizzle/
+application/backend/src/platform/database/previous-migrations/

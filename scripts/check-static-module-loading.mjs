@@ -26,7 +26,8 @@ export function checkStaticModuleLoading(filename, content) {
     if (
       ts.isIdentifier(node) &&
       node.text === "require" &&
-      !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node)
+      !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node) &&
+      !((ts.isMethodDeclaration(node.parent) || ts.isMethodSignature(node.parent)) && node.parent.name === node)
     ) {
       const directRequire =
         node.text === "require" &&
@@ -73,8 +74,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     "application/backend/src/modules",
     "application/backend/src/platform",
     "application/backend/src/runtimes",
-    "docker/images/backend-http/src",
-    "docker/images/backend-migrate/src",
+    "docker/images",
     "application/frontend/src",
     "application/domain",
   ];

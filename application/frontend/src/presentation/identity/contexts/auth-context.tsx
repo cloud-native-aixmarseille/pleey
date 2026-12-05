@@ -1,4 +1,6 @@
 import { createContext, type PropsWithChildren, useContext } from 'react';
+import type { IdentityLinking, IdentityLinkingChoice } from '../../../domains/identity/entities/identity-linking';
+import { IdentitySessionStatus } from '../../../domains/identity/entities/identity-session-status';
 import type { User } from '../../../domains/identity/entities/user';
 import type { UpdateProfileInput } from '../../../domains/identity/ports/auth-repository';
 import { AuthProviderRequiredError } from '../../../domains/shared/errors/auth-provider-required-error.js';
@@ -6,6 +8,7 @@ import { AuthProviderRequiredError } from '../../../domains/shared/errors/auth-p
 interface SignInFormState {
   readonly email: string;
   readonly password: string;
+  readonly linkGuest?: boolean;
 }
 
 interface RegisterFormState {
@@ -13,10 +16,20 @@ interface RegisterFormState {
   readonly username: string;
   readonly email: string;
   readonly password: string;
+  readonly linkGuest?: boolean;
 }
 
 export interface AuthContextValue {
   readonly user: User | null;
+  readonly identity: { readonly userId: string; readonly sessionId: string; readonly anonymous: boolean } | null;
+  readonly sessionStatus: IdentitySessionStatus;
+  readonly linking: IdentityLinking | null;
+  readonly hasLinkIntent: boolean;
+  readonly identityBusy: boolean;
+  checkSession(): Promise<void>;
+  ensureGuest(signal: AbortSignal): Promise<void>;
+  refreshLink(): Promise<void>;
+  decideLink(choice: IdentityLinkingChoice): Promise<void>;
   readonly hasRestoredSession: boolean;
   requestPasswordReset(email: string, locale: string, captchaToken: string): Promise<void>;
   resetPassword(token: string, password: string): Promise<void>;

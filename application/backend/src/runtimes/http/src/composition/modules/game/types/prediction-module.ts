@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { PrismaPartySettingsMapper } from '@pleey/backend-database/mapping';
+import { DatabasePartySettingsMapper } from '@pleey/backend-database/mapping';
 import {
   CreatePredictionFromImportUseCase,
   CreatePredictionPromptUseCase,
@@ -23,9 +23,9 @@ import {
   SelectableOptionPolicy,
 } from '@pleey/backend-games/domain';
 import {
-  PrismaPredictionManagementRepository,
-  PrismaPredictionPromptRepository,
-  PrismaSelectableOptionMapper,
+  DrizzlePredictionManagementRepository,
+  DrizzlePredictionPromptRepository,
+  SelectableOptionMapper,
 } from '@pleey/backend-games/infrastructure';
 import { ThemeIdentifier } from '@pleey/backend-themes/application';
 import {
@@ -34,17 +34,19 @@ import {
   ProjectIdentifier,
 } from '@pleey/backend-workspaces/application';
 import { OrganizationMemberRepositoryProvider, ProjectRepositoryProvider } from '@pleey/backend-workspaces/domain';
-import { PrismaOrganizationMemberRepository, PrismaProjectRepository } from '@pleey/backend-workspaces/infrastructure';
+import {
+  DrizzleOrganizationMemberRepository,
+  DrizzleProjectRepository,
+} from '@pleey/backend-workspaces/infrastructure';
 import { PredictionManagementResolver } from '../../../../presentation/game/types/prediction/graphql/prediction-management-resolver.js';
 import { PlayableContentUploadReader } from '../../../../presentation/game/types/shared/graphql/playable-content-upload-reader.js';
 import { SelectableOptionInputMapper } from '../../../../presentation/game/types/shared/graphql/selectable-option-input-mapper.js';
-import { DatabaseModule } from '../../database/database-module.js';
 import { IdentityModule } from '../../identity/identity-module.js';
 import { OrganizationAccessModule } from '../../organization/organization-access-module.js';
 import { SharedServicesModule } from '../../shared/shared-services.module.js';
 
 @Module({
-  imports: [OrganizationAccessModule, DatabaseModule, IdentityModule, SharedServicesModule],
+  imports: [OrganizationAccessModule, IdentityModule, SharedServicesModule],
   providers: [
     ThemeIdentifier,
     CreatePredictionUseCase,
@@ -65,31 +67,31 @@ import { SharedServicesModule } from '../../shared/shared-services.module.js';
     OrganizationIdentifier,
     OrganizationMemberIdentifier,
     PredictionManagementResolver,
-    PrismaOrganizationMemberRepository,
-    PrismaPartySettingsMapper,
-    PrismaPredictionManagementRepository,
-    PrismaPredictionPromptRepository,
-    PrismaProjectRepository,
-    PrismaSelectableOptionMapper,
+    DrizzleOrganizationMemberRepository,
+    DatabasePartySettingsMapper,
+    DrizzlePredictionManagementRepository,
+    DrizzlePredictionPromptRepository,
+    DrizzleProjectRepository,
+    SelectableOptionMapper,
     ProjectIdentifier,
     SelectableOptionPolicy,
     SelectableOptionInputMapper,
     PlayableContentUploadReader,
     {
       provide: PredictionManagementRepositoryProvider,
-      useExisting: PrismaPredictionManagementRepository,
+      useExisting: DrizzlePredictionManagementRepository,
     },
     {
       provide: PredictionPromptRepositoryProvider,
-      useExisting: PrismaPredictionPromptRepository,
+      useExisting: DrizzlePredictionPromptRepository,
     },
     {
       provide: OrganizationMemberRepositoryProvider,
-      useExisting: PrismaOrganizationMemberRepository,
+      useExisting: DrizzleOrganizationMemberRepository,
     },
     {
       provide: ProjectRepositoryProvider,
-      useExisting: PrismaProjectRepository,
+      useExisting: DrizzleProjectRepository,
     },
   ],
 })

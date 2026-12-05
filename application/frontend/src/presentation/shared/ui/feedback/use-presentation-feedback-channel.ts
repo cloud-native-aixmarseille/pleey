@@ -1,5 +1,6 @@
 import { useEffectEvent, useState } from 'react';
 import { resolvePresentationErrorMessage } from '../../errors/resolve-presentation-error-message';
+import { usePresentationTranslation } from '../../i18n/use-presentation-translation';
 import { useOptionalPresentationToast } from './presentation-toast';
 
 type PresentationToastTone = 'error' | 'info' | 'success' | 'warning';
@@ -23,6 +24,7 @@ interface PresentationFeedbackChannel {
 }
 
 export function usePresentationFeedbackChannel(): PresentationFeedbackChannel {
+  const { t } = usePresentationTranslation();
   const toast = useOptionalPresentationToast();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -49,7 +51,7 @@ export function usePresentationFeedbackChannel(): PresentationFeedbackChannel {
   );
 
   const handleError = useEffectEvent((error: unknown, options: PresentationHandleErrorOptions): string => {
-    const message = resolvePresentationErrorMessage(error, options.fallbackMessage);
+    const message = resolvePresentationErrorMessage(error, options.fallbackMessage, t);
 
     setErrorMessage(message);
 

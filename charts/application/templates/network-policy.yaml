@@ -1,7 +1,9 @@
 {{- if .Values.networkPolicy.enabled }}
-{{- $roles := list "pleey-test" }}
+{{- $roles := list "pleey-test" "backend-admin" }}
 {{- if .Values.backend.enabled }}
-{{- if .Values.backend.roles.http.enabled }}{{- $roles = append $roles "backend-http" }}{{- end }}
+{{- range $name := list "http" "realtime" "worker" "bundle" }}
+{{- if (index $.Values.backend.roles $name).enabled }}{{- $roles = append $roles (printf "backend-%s" $name) }}{{- end }}
+{{- end }}
 {{- if .Values.backend.roles.migrate.enabled }}{{- $roles = append $roles "backend-migrate" }}{{- end }}
 {{- end }}
 {{- if index .Values "frontend-web" "enabled" }}{{- $roles = append $roles "frontend-web" }}{{- end }}
@@ -17,7 +19,7 @@ spec:
       app.kubernetes.io/name: {{ $role }}
   policyTypes: [Ingress, Egress]
   ingress:
-    {{- if or (eq $role "backend-http") (eq $role "frontend-web") }}
+    {{- if has $role (list "backend-http" "backend-realtime" "backend-bundle" "frontend-web") }}
     - from:
         {{- toYaml $.Values.networkPolicy.gatewayPeers | nindent 8 }}
         - podSelector:
@@ -26,7 +28,10 @@ spec:
               app.kubernetes.io/name: pleey-test
       ports:
         - protocol: TCP
-          port: {{ if eq $role "backend-http" }}3001{{ else }}8080{{ end }}
+          port: {{ if eq $role "frontend-web" }}8080{{ else if eq $role "backend-realtime" }}3001{{ else }}3000{{ end }}
+        {{- if eq $role "backend-bundle" }}
+        - {protocol: TCP, port: 3001}
+        {{- end }}
     {{- else }} []
     {{- end }}
   egress:
@@ -38,10 +43,10 @@ spec:
             matchLabels: {k8s-app: kube-dns}
       ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
     {{- end }}
-    {{- if or (eq $role "backend-http") (eq $role "backend-migrate") }}
+    {{- if hasPrefix "backend-" $role }}
     {{- toYaml $.Values.networkPolicy.databaseEgress | nindent 4 }}
     {{- end }}
-    {{- if eq $role "backend-http" }}
+    {{- if has $role (list "backend-http" "backend-realtime" "backend-worker" "backend-bundle") }}
     {{- with $.Values.networkPolicy.backendEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
@@ -56,8 +61,8 @@ spec:
             matchExpressions:
               - key: app.kubernetes.io/name
                 operator: In
-                values: [backend-http, frontend-web]
-      ports: [{protocol: TCP, port: 3001}, {protocol: TCP, port: 8080}]
+                values: [backend-http, backend-realtime, backend-bundle, frontend-web]
+      ports: [{protocol: TCP, port: 3000}, {protocol: TCP, port: 3001}, {protocol: TCP, port: 8080}]
     {{- else if eq $role "frontend-web" }} []
     {{- end }}
 ---

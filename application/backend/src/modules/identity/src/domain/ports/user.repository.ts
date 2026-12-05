@@ -1,47 +1,13 @@
-import { type Media } from '@pleey/backend-media/contracts';
+import type { Media } from '@pleey/backend-media/contracts';
 import type { User, UserId } from '../entities/user.js';
+import type { IdentityAuthority } from '../types/identity-transfer.js';
 
 export const UserRepositoryProvider = Symbol('UserRepository');
 
-/**
- * User Repository Interface (Port)
- * Defines the contract for user data access
- */
+/** Registered profile reads and application-owned avatar persistence. Native auth owns credentials and profile changes. */
 export interface UserRepository {
-  /**
-   * Creates a new user
-   */
-  create(username: string, email: string, password: string, avatar?: Media | null): Promise<User>;
-
-  /**
-   * Finds a user by email
-   */
   findByEmail(email: string): Promise<User | null>;
-
-  /**
-   * Finds a user by ID
-   */
   findById(id: UserId): Promise<User | null>;
-
-  /**
-   * Finds a user by username
-   */
   findByUsername(username: string): Promise<User | null>;
-
-  /**
-   * Checks if a user exists by email or username
-   */
-  exists(email: string, username: string): Promise<boolean>;
-
-  /**
-   * Updates a user profile and returns the updated entity
-   */
-  updateProfile(
-    id: UserId,
-    updates: {
-      username?: string;
-      email?: string;
-      avatar?: Media | null;
-    },
-  ): Promise<User>;
+  updateAvatar(authority: IdentityAuthority, avatar: Media): Promise<User>;
 }

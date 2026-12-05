@@ -1,31 +1,31 @@
 import { ValidationPipe } from '@nestjs/common';
-import { ExpressAdapter } from '@nestjs/platform-express';
+import { NodeAdapter } from '@nestjs/platform-node';
 import type { RuntimeDefinition } from '@pleey/backend-bootstrap/contracts';
+import { identityJobQueues } from '@pleey/backend-identity/infrastructure';
+import { PARTY_RUNTIME_QUEUE } from '@pleey/backend-parties/infrastructure';
 import type { AppRuntimeConfiguration } from '../configuration/app-runtime-configuration.token.js';
-import { APP_SERVER_CONFIG, type AppServerConfig } from '../configuration/app-server-config.token.js';
-import { ConfiguredIoAdapter } from '../configuration/configured-io-adapter.js';
-import { GAME_SOCKET_CORS_OPTIONS } from '../configuration/game-socket-cors-options.token.js';
 import { ErrorCodeHttpStatusService } from '../presentation/shared/error-handling/error-code-http-status.service.js';
 import { ErrorTranslationService } from '../presentation/shared/error-handling/error-translation-service.js';
 import { I18nHttpExceptionFilter } from '../presentation/shared/error-handling/i18n-http-exception-filter.js';
+import { configureHttpSecurity } from './configure-http-security.js';
 import { HttpRuntimeModule } from './http-runtime-module.js';
 
-export function createHttpRuntime(configuration: AppRuntimeConfiguration): RuntimeDefinition {
-  const adapter = new ExpressAdapter();
+export function createHttpRuntime(
+  configuration: AppRuntimeConfiguration,
+): RuntimeDefinition & { http: NonNullable<RuntimeDefinition['http']> } {
+  const adapter = new NodeAdapter({ trustProxy: configuration.server.trustedProxyCidrs });
   const runtimeModule = HttpRuntimeModule.register(configuration);
   return {
     module: runtimeModule,
+    jobs: { requiredQueues: [...identityJobQueues.map((queue) => queue.name), PARTY_RUNTIME_QUEUE], consume: false },
     http: {
       adapter,
+      bodyParser: false,
       port: configuration.server.port,
       configure(app) {
         const appModuleContext = app.select(runtimeModule);
-        const serverConfig = app.get<AppServerConfig>(APP_SERVER_CONFIG);
-        const socketCorsOptions = app.get(GAME_SOCKET_CORS_OPTIONS);
-
-        adapter.set('trust proxy', serverConfig.trustedProxyCidrs);
-        app.enableCors();
-        app.useWebSocketAdapter(new ConfiguredIoAdapter(app, socketCorsOptions));
+        configureHttpSecurity(app, configuration.identity.authentication.trustedOrigins);
+        app.enableCors({ origin: [...configuration.identity.authentication.trustedOrigins], credentials: true });
 
         const errorCodeHttpStatusService = appModuleContext.get(ErrorCodeHttpStatusService, {
           strict: true,

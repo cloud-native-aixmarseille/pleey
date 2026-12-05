@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { IdentitySessionStatus } from '../../domains/identity/entities/identity-session-status';
 import type { AuthContextValue } from '../../presentation/identity/contexts/auth-context';
 import { AuthFixtureFactory } from '../fixtures/auth-fixture-factory';
 
@@ -15,6 +16,15 @@ export class AuthContextMockFactory {
 
     return {
       user: resolvedUser,
+      identity: resolvedUser ? { userId: resolvedUser.id, sessionId: 'native-session', anonymous: false } : null,
+      sessionStatus: resolvedUser ? IdentitySessionStatus.AVAILABLE : IdentitySessionStatus.ABSENT,
+      linking: null,
+      hasLinkIntent: false,
+      identityBusy: false,
+      checkSession: vi.fn().mockResolvedValue(undefined),
+      ensureGuest: vi.fn().mockResolvedValue(undefined),
+      refreshLink: vi.fn().mockResolvedValue(undefined),
+      decideLink: vi.fn().mockResolvedValue(undefined),
       hasRestoredSession: true,
       requestPasswordReset: vi.fn().mockResolvedValue(undefined),
       resetPassword: vi.fn().mockResolvedValue(undefined),

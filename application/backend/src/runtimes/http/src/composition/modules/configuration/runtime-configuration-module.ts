@@ -16,6 +16,7 @@ import { RuntimeConfigurationController } from '../../../presentation/configurat
           contractVersion: 1,
           appVersion: configuration.applicationVersion,
           feedbackUrl: configuration.feedbackUrl,
+          capabilities: configuration.capabilities,
         }),
       inject: [APP_RUNTIME_CONFIGURATION],
     },

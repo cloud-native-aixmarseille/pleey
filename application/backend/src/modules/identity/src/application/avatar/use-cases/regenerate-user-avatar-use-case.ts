@@ -4,6 +4,7 @@ import { UserNotFoundError } from '../../../domain/errors/index.js';
 import type { UserRepository } from '../../../domain/ports/user.repository.js';
 import { UserRepositoryProvider } from '../../../domain/ports/user.repository.js';
 import { UserAvatarService } from '../../../domain/services/user-avatar-service.js';
+import type { IdentityAuthority } from '../../../domain/types/identity-transfer.js';
 import type { UserProfileSnapshot } from '../../../domain/types/user-profile-snapshot.js';
 
 @Injectable()
@@ -14,7 +15,8 @@ export class RegenerateUserAvatarUseCase {
     private readonly userAvatarService: UserAvatarService,
   ) {}
 
-  async execute(userId: UserId): Promise<UserProfileSnapshot> {
+  async execute(authority: IdentityAuthority): Promise<UserProfileSnapshot> {
+    const userId = authority.userId as UserId;
     const user = await this.userRepository.findById(userId);
 
     if (!user) {
@@ -22,9 +24,7 @@ export class RegenerateUserAvatarUseCase {
     }
 
     const avatar = this.userAvatarService.generateAvatar();
-    const updated = await this.userRepository.updateProfile(userId, {
-      avatar,
-    });
+    const updated = await this.userRepository.updateAvatar(authority, avatar);
 
     return updated.toProfileSnapshot();
   }

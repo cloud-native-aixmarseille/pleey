@@ -1,27 +1,19 @@
 import { vi } from 'vitest';
+import type { Database } from '../../../database.js';
 
 export class DatabaseReadinessFixture {
-  readonly uri = 'postgresql://test-user:test-password@database.test/pleey?sslmode=require';
   elapsed = 0;
-  readonly query = vi.fn(async (_query: TemplateStringsArray) => [{ value: 1 }]);
-  readonly disconnect = vi.fn(async () => {});
-  readonly readSecret = vi.fn(async (_file: string) => this.uri);
-  readonly createClient = vi.fn((_uri: string, _timeout: number) => ({
-    $queryRaw: this.query,
-    $disconnect: this.disconnect,
-  }));
+  readonly query = vi
+    .fn<(query: unknown) => Promise<{ rows: Record<string, unknown>[]; fields: never[] }>>()
+    .mockResolvedValue({ rows: [], fields: [] });
+  readonly database = { execute: this.query as unknown as Database['execute'] };
   readonly sleep = vi.fn(async (milliseconds: number) => {
     this.elapsed += milliseconds;
   });
   readonly log = vi.fn();
+  readonly migrations = [{ checksum: 'expected-migration', createdAt: 1234 }];
 
   dependencies() {
-    return {
-      readSecret: this.readSecret,
-      createClient: this.createClient,
-      sleep: this.sleep,
-      now: () => this.elapsed,
-      log: this.log,
-    };
+    return { sleep: this.sleep, now: () => this.elapsed, log: this.log };
   }
 }

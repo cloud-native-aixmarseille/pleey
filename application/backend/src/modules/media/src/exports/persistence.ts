@@ -1,1 +1,1 @@
-export { PrismaMediaAssetLifecycle } from '../infrastructure/prisma-media-asset-lifecycle.js';
+export { DrizzleMediaAssetLifecycle } from '../infrastructure/drizzle-media-asset-lifecycle.js';

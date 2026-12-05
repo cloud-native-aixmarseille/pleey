@@ -30,7 +30,5 @@ export interface ProjectRepository {
     search?: string,
   ): Promise<PaginatedResult<Project>>;
 
-  delete(id: ProjectId): Promise<void>;
-
   update(id: ProjectId, name: string, description: string | null, defaults: ProjectDefaultsInput): Promise<Project>;
 }

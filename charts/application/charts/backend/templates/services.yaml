@@ -1,0 +1,20 @@
+{{- range $name := list "http" "realtime" }}
+{{- if or (index $.Values.roles $name).enabled $.Values.roles.bundle.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pleey.backend.name" $ }}-backend-{{ $name }}
+  labels:
+    {{- include "pleey.backend.roleLabels" (dict "root" $ "role" $name) | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "pleey.backend.roleSelector" (dict "root" $ "role" (ternary "bundle" $name $.Values.roles.bundle.enabled)) | nindent 4 }}
+  ports:
+    - name: {{ $name }}
+      port: {{ if eq $name "http" }}3000{{ else }}3001{{ end }}
+      targetPort: {{ $name }}
+      appProtocol: http
+---
+{{- end }}
+{{- end }}

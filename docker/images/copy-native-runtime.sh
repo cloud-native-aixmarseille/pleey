@@ -3,6 +3,11 @@ set -eu
 
 destination="${1:?Specify the empty runtime root}"
 runtime_base="${2:?Specify the selected runtime image root}"
+shift 2
+[ "$#" -gt 0 ] || {
+	echo "Specify native binaries to copy" >&2
+	exit 1
+}
 mkdir -p "$destination/var/lib/dpkg/status.d"
 
 copy_native_file() {
@@ -22,7 +27,7 @@ copy_native_file() {
 
 # ldd lists the transitive dynamic-library closure on the build's native architecture.
 # Retain their native scan metadata and notices, without a shell or package manager.
-for binary in /usr/bin/ffmpeg /usr/bin/ffprobe /usr/bin/prlimit /usr/bin/dumb-init; do
+for binary in "$@"; do
 	copy_native_file "$binary"
 	ldd "$binary" | awk '/=> \// { print $3 } /^[[:space:]]*\// { print $1 }' |
 		while IFS= read -r library; do

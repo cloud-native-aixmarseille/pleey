@@ -20,6 +20,14 @@ export const GAME_ERROR_DEFINITIONS: Readonly<Record<GameErrorCode, DomainErrorD
     code: GameErrorCode.PIN_ALREADY_IN_USE,
     messageKey: 'game.errors.pinAlreadyInUse',
   },
+  [GameErrorCode.PARTY_PASSWORD_REQUIRED]: {
+    code: GameErrorCode.PARTY_PASSWORD_REQUIRED,
+    messageKey: 'game.errors.partyPasswordRequired',
+  },
+  [GameErrorCode.PARTY_PASSWORD_INVALID]: {
+    code: GameErrorCode.PARTY_PASSWORD_INVALID,
+    messageKey: 'game.errors.partyPasswordInvalid',
+  },
   [GameErrorCode.VALIDATION_FAILED]: {
     code: GameErrorCode.VALIDATION_FAILED,
     messageKey: 'game.errors.validationFailed',

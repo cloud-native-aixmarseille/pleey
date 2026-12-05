@@ -1,11 +1,12 @@
 import { Controller, Get, Param, Res, StandardSchemaValidationPipe, UsePipes } from '@nestjs/common';
+import type { NodeResponse as Response } from '@nestjs/platform-node';
 import {
   GetGuestAvatarPreviewUseCase,
   GetGuestAvatarUseCase,
   GetUserAvatarUseCase,
   UserIdentifier,
 } from '@pleey/backend-identity/application';
-import type { Response } from 'express';
+import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
 import {
   type AvatarGuestIdParam,
   type AvatarHttpResponse,
@@ -24,6 +25,7 @@ type AvatarContent = {
 
 @UsePipes(new StandardSchemaValidationPipe())
 @Controller('api/avatars')
+@AllowAnonymous()
 export class AvatarController {
   constructor(
     private readonly getUserAvatarUseCase: GetUserAvatarUseCase,

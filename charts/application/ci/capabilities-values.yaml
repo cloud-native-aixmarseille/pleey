@@ -1,0 +1,21 @@
+backend:
+  config:
+    environment:
+      PLEEY_CAPABILITY_EMAIL: "true"
+      PLEEY_CAPABILITY_MEDIA: "true"
+      PLEEY_CAPABILITY_IMPORTS: "true"
+      PLEEY_CAPABILITY_CAPTCHA: "true"
+    secrets:
+      CAP_SECRET: {name: pleey-runtime, key: CAP_SECRET}
+      VALKEY_URL: {name: pleey-runtime, key: VALKEY_URL}
+      MEDIA_STORAGE_ACCESS_KEY_ID: {name: pleey-runtime, key: MEDIA_STORAGE_ACCESS_KEY_ID}
+      MEDIA_STORAGE_SECRET_ACCESS_KEY: {name: pleey-runtime, key: MEDIA_STORAGE_SECRET_ACCESS_KEY}
+      SMTP_USER: {name: pleey-runtime, key: SMTP_USER}
+      SMTP_PASSWORD: {name: pleey-runtime, key: SMTP_PASSWORD}
+valkey:
+  enabled: true
+seaweedfs:
+  enabled: true
+routing:
+  media:
+    enabled: true

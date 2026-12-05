@@ -2,7 +2,7 @@
   "errors": {
     "quizNotFound": "Quiz not found",
     "questionNotFound": "Question not found",
-    "quizHasActiveParty": "You can't delete this quiz while a party is active",
+    "quizHasParties": "You can't delete this quiz because it has party history",
     "invalidCorrectAnswer": "Invalid correct answer value",
     "correctAnswerOptionEmpty": "The selected correct answer option cannot be empty",
     "invalidQuestionMedia": "This question media file is invalid",

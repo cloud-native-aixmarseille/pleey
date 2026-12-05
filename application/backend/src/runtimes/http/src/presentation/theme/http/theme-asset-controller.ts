@@ -1,8 +1,10 @@
 import { Controller, Get, Inject, Param, Res } from '@nestjs/common';
+import type { NodeResponse } from '@nestjs/platform-node';
 import { GetThemeAssetUseCase, ThemeAssetIdentifier } from '@pleey/backend-themes/application';
 import { ThemeError } from '@pleey/backend-themes/domain';
 import { ThemeErrorCode } from '@pleey/domain/theme';
-import type { Response } from 'express';
+import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
+@AllowAnonymous()
 @Controller('api/theme-assets')
 export class ThemeAssetController {
   constructor(
@@ -10,7 +12,7 @@ export class ThemeAssetController {
     @Inject(ThemeAssetIdentifier) private readonly identifier: ThemeAssetIdentifier,
   ) {}
   @Get(':assetId')
-  async get(@Param('assetId') assetId: string, @Res() response: Response): Promise<void> {
+  async get(@Param('assetId') assetId: string, @Res() response: NodeResponse): Promise<void> {
     const id = this.identifier.parseOrNull(assetId);
     if (!id) throw new ThemeError(ThemeErrorCode.NOT_FOUND, { assetId });
     const asset = await this.getThemeAssetUseCase.execute(id);

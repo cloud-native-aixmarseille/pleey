@@ -1,90 +1,54 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { resolveGraphqlUrl } from "../helpers/auth";
+import { publicOrigin, resolveAuthenticationUrl } from "../helpers/auth";
 import { completeSecurityCheck } from "../helpers/captcha";
 
-const protectedMutations = [
+const protectedRequests = [
   {
     name: "signup",
-    query: "mutation($input: RegisterInput!) { register(input: $input) { id } }",
-    input: { username: "captcha_check", email: "captcha-check@example.com", password: "CaptchaTest123!" },
+    path: "sign-up/email",
+    input: { name: "captcha_check", email: "captcha-check@example.com", password: "CaptchaTest123!" },
   },
-  {
-    name: "password recovery",
-    query: "mutation($input: ForgotPasswordInput!) { forgotPassword(input: $input) }",
-    input: { email: "captcha-check@example.com", locale: "en" },
-  },
+  { name: "password recovery", path: "request-password-reset", input: { email: "captcha-check@example.com" } },
 ];
 
-for (const mutation of protectedMutations) {
-  test(`${mutation.name} rejects direct API requests without a security token`, async ({ request }) => {
-    const response = await request.post(resolveGraphqlUrl(), {
-      data: { query: mutation.query, variables: { input: mutation.input } },
+for (const operation of protectedRequests) {
+  for (const token of [null, "forged-token"]) {
+    test(`${operation.name} rejects ${token ? "forged" : "missing"} security tokens`, async ({ request }) => {
+      const response = await request.post(resolveAuthenticationUrl(operation.path), {
+        headers: { origin: publicOrigin(), ...(token ? { "x-pleey-captcha": token } : {}) },
+        data: operation.input,
+      });
+      expect(response.status()).toBe(400);
+      expect(await response.json()).toMatchObject({ code: "CAPTCHA_INVALID" });
     });
-    const result = await response.json();
-
-    expect(result.data).toBeUndefined();
-    expect(result.errors).toEqual(
-      expect.arrayContaining([expect.objectContaining({ message: expect.stringContaining('"captchaToken"') })]),
-    );
-  });
-
-  test(`${mutation.name} rejects forged security tokens`, async ({ request }) => {
-    const response = await request.post(resolveGraphqlUrl(), {
-      data: { query: mutation.query, variables: { input: { ...mutation.input, captchaToken: "forged-token" } } },
-    });
-    const result = await response.json();
-
-    expect(result.data).toBeNull();
-    expect(result.errors).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ extensions: expect.objectContaining({ code: "CAPTCHA_INVALID" }) }),
-      ]),
-    );
-  });
+  }
 }
 
 test("a signup security token cannot authorize password recovery", async ({ page, request }) => {
   await page.goto("/identity/register");
   const captchaToken = await completeSecurityCheck(page);
-
-  const response = await request.post(resolveGraphqlUrl(), {
-    data: {
-      query: "mutation($input: ForgotPasswordInput!) { forgotPassword(input: $input) }",
-      variables: { input: { email: `captcha-${randomUUID()}@example.com`, locale: "en", captchaToken } },
-    },
+  const response = await request.post(resolveAuthenticationUrl("request-password-reset"), {
+    headers: { origin: publicOrigin(), "x-pleey-captcha": captchaToken },
+    data: { email: `captcha-${randomUUID()}@example.com` },
   });
-  const result = await response.json();
-
-  expect(result.data).toBeNull();
-  expect(result.errors).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ extensions: expect.objectContaining({ code: "CAPTCHA_INVALID" }) }),
-    ]),
-  );
+  expect(response.status()).toBe(400);
+  expect(await response.json()).toMatchObject({ code: "CAPTCHA_INVALID" });
 });
 
 test("a password recovery security token can only be submitted once", async ({ page, request }) => {
   await page.goto("/identity/forgot-password");
   const captchaToken = await completeSecurityCheck(page);
-  const data = {
-    query: "mutation($input: ForgotPasswordInput!) { forgotPassword(input: $input) }",
-    variables: { input: { email: `captcha-${randomUUID()}@example.com`, locale: "en", captchaToken } },
+  const options = {
+    headers: { origin: publicOrigin(), "x-pleey-captcha": captchaToken },
+    data: { email: `captcha-${randomUUID()}@example.com` },
   };
-
-  const firstResponse = await request.post(resolveGraphqlUrl(), { data });
-  const secondResponse = await request.post(resolveGraphqlUrl(), { data });
-  const firstResult = await firstResponse.json();
-  const secondResult = await secondResponse.json();
-
-  expect(firstResult).toMatchObject({ data: { forgotPassword: true } });
-  expect(firstResult.errors).toBeUndefined();
-  expect(secondResult.data).toBeNull();
-  expect(secondResult.errors).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ extensions: expect.objectContaining({ code: "CAPTCHA_INVALID" }) }),
-    ]),
-  );
+  const first = await request.post(resolveAuthenticationUrl("request-password-reset"), options);
+  const second = await request.post(resolveAuthenticationUrl("request-password-reset"), options);
+  expect(first.ok()).toBe(true);
+  expect(await first.json()).toMatchObject({ status: true });
+  expect(second.status()).toBe(400);
+  expect(await second.json()).toMatchObject({ code: "CAPTCHA_INVALID" });
 });
 
 for (const route of ["register", "forgot-password"]) {

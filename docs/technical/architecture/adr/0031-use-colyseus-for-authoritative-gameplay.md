@@ -65,6 +65,12 @@ Other players' individual selections remain private even in the host live view a
 
 Preserve ADR 0017 scoring and authored prediction correctness. No new multi-select or live host outcome-resolution behavior is introduced. Source edits affect future parties under [ADR 0032's immutable start-time content](./0032-persist-game-commands-and-fence-runtime-ownership.md#content-and-deletion). New detailed reports/downloads remain deferred to issue #586; that deferral grants no additional live visibility.
 
+## Phase 02 activation integration (2026-12-03)
+
+Qualification exposed a race between durable startup/identity activation and the first browser joining a party. Colyseus 0.18.30 serializes competing `joinOrCreate` calls, but `createRoom` does not use that same creation guard. PostgreSQL correctly refused the second owner, leaving the browser with a transient matchmaking failure.
+
+Coalesce overlapping activation calls per party inside the realtime adapter. Both authenticated native matchmaking and the background consumer use that adapter before native room access. It retains only pending promises, removes them after settlement and queries Colyseus for completed rooms. It is not a second room registry, placement policy or ownership lease. Different parties can activate independently; durable authority remains protected by PostgreSQL. Cross-process activation belongs to Phase 04's approved coordination boundary. Verify concurrent background activation and native admission against a real room before qualifying this integration.
+
 ## Consequences and implementation gates
 
 Native room/state/lifecycle reuse removes substantial duplicate infrastructure. Durable recovery, fencing, privacy and admission still need Pleey integration. Adding replicas spreads parties but does not split a large room's execution. Valkey failures can affect admission/recovery even when database storage is healthy.

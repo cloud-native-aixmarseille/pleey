@@ -1,7 +1,18 @@
 import { act, fireEvent, renderHook, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { AuthError } from '../../../../domains/identity/errors/auth-error';
+import { AuthErrorCode } from '../../../../domains/identity/errors/auth-error-code';
 import { renderWithUiProvider } from '../../../../test-utils/render-with-ui-provider';
 import { usePresentationFeedbackChannel } from './use-presentation-feedback-channel';
+
+vi.mock('../../i18n/use-presentation-translation', async (importOriginal) => {
+  const { PresentationTranslationMockFactory } = await import(
+    'src/test-utils/mocks/presentation-translation-mock-factory'
+  );
+  return new PresentationTranslationMockFactory().createPartialModule(importOriginal, {
+    t: (key) => (key === 'auth.errors.invalidCredentials' ? 'Invalid email or password.' : key),
+  });
+});
 
 function FeedbackChannelNotificationHarness() {
   const feedback = usePresentationFeedbackChannel();
@@ -26,6 +37,16 @@ function FeedbackChannelNotificationHarness() {
 }
 
 describe('usePresentationFeedbackChannel', () => {
+  it('translates native domain errors instead of showing their message key', () => {
+    // Arrange
+    const { result } = renderHook(() => usePresentationFeedbackChannel());
+    // Act
+    act(() =>
+      result.current.handleError(new AuthError(AuthErrorCode.INVALID_CREDENTIALS), { fallbackMessage: 'Try again.' }),
+    );
+    // Assert
+    expect(result.current.errorMessage).toBe('Invalid email or password.');
+  });
   it('starts with no error message', () => {
     // Arrange + Act
     const { result } = renderHook(() => usePresentationFeedbackChannel());

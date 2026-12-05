@@ -1,28 +1,16 @@
+import { createStartupCapabilitiesFixture } from '@pleey/backend-capabilities/testing';
 import { backendTestIdentifiers } from '@pleey/backend-primitives/testing';
+import { Capability } from '@pleey/domain/capabilities';
 import { describe, expect, it, vi } from 'vitest';
 import { Quiz } from '../../../../domain/types/quiz/entities/quiz.js';
 import { QuizQuestionType } from '../../../../domain/types/quiz/entities/quiz-question.js';
 import { QuizErrorCode } from '../../../../domain/types/quiz/enums/quiz-error-code.enum.js';
 import { QuizImportInvalidFileError } from '../../../../domain/types/quiz/errors/index.js';
 import type { QuizManagementRepository } from '../../../../domain/types/quiz/ports/quiz-management.repository.js';
+import { createPlayableContentImportSourceMock } from '../../../../test-utils/mock-factories/playable-content-import-source.mock-factory.js';
 import { GameTypeIdentifier } from '../../shared/services/game-type-identifier.js';
-import { PlayableContentImportSource } from '../../shared/services/playable-content-import/import-source.js';
 import type { QuizImportQuestionMapper } from '../services/quiz-import-question-mapper.js';
 import { CreateQuizFromImportUseCase } from './create-quiz-from-import-use-case.js';
-
-class TestPlayableContentImportSource extends PlayableContentImportSource {
-  constructor(readonly fileName: string) {
-    super();
-  }
-
-  async readAll(): Promise<string> {
-    return 'unused';
-  }
-
-  async *readLines(): AsyncIterable<string> {
-    yield* [];
-  }
-}
 
 describe('CreateQuizFromImportUseCase', () => {
   it('creates a quiz and imported questions through one repository command', async () => {
@@ -60,8 +48,13 @@ describe('CreateQuizFromImportUseCase', () => {
         },
       ]),
     } as unknown as QuizImportQuestionMapper;
-    const useCase = new CreateQuizFromImportUseCase(quizRepository, accessGuard as never, importQuestionMapper);
-    const source = new TestPlayableContentImportSource('quiz-import.json');
+    const useCase = new CreateQuizFromImportUseCase(
+      quizRepository,
+      accessGuard as never,
+      importQuestionMapper,
+      createStartupCapabilitiesFixture({ [Capability.MEDIA]: true, [Capability.IMPORTS]: true }),
+    );
+    const source = createPlayableContentImportSourceMock('quiz-import.json');
 
     // Act
     const quiz = await useCase.execute(
@@ -109,7 +102,12 @@ describe('CreateQuizFromImportUseCase', () => {
         throw new QuizImportInvalidFileError();
       }),
     } as unknown as QuizImportQuestionMapper;
-    const useCase = new CreateQuizFromImportUseCase(quizRepository, accessGuard as never, importQuestionMapper);
+    const useCase = new CreateQuizFromImportUseCase(
+      quizRepository,
+      accessGuard as never,
+      importQuestionMapper,
+      createStartupCapabilitiesFixture({ [Capability.MEDIA]: true, [Capability.IMPORTS]: true }),
+    );
 
     // Act + Assert
     await expect(
@@ -118,7 +116,7 @@ describe('CreateQuizFromImportUseCase', () => {
           projectId: backendTestIdentifiers.project(4),
           title: 'Sprint quiz',
           description: null,
-          source: new TestPlayableContentImportSource('quiz-import.json'),
+          source: createPlayableContentImportSourceMock('quiz-import.json'),
         },
         backendTestIdentifiers.user(12),
       ),

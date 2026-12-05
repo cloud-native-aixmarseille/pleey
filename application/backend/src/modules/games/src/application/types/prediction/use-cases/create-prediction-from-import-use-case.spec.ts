@@ -1,27 +1,15 @@
+import { createStartupCapabilitiesFixture } from '@pleey/backend-capabilities/testing';
 import { backendTestIdentifiers } from '@pleey/backend-primitives/testing';
+import { Capability } from '@pleey/domain/capabilities';
 import { describe, expect, it, vi } from 'vitest';
 import { Prediction } from '../../../../domain/types/prediction/entities/prediction.js';
 import { PredictionErrorCode } from '../../../../domain/types/prediction/enums/prediction-error-code.enum.js';
 import { PredictionImportUnsupportedFormatError } from '../../../../domain/types/prediction/errors/index.js';
 import type { PredictionManagementRepository } from '../../../../domain/types/prediction/ports/prediction-management.repository.js';
+import { createPlayableContentImportSourceMock } from '../../../../test-utils/mock-factories/playable-content-import-source.mock-factory.js';
 import { GameTypeIdentifier } from '../../shared/services/game-type-identifier.js';
-import { PlayableContentImportSource } from '../../shared/services/playable-content-import/import-source.js';
 import type { PredictionImportPromptMapper } from '../services/prediction-import-prompt-mapper.js';
 import { CreatePredictionFromImportUseCase } from './create-prediction-from-import-use-case.js';
-
-class TestPlayableContentImportSource extends PlayableContentImportSource {
-  constructor(readonly fileName: string) {
-    super();
-  }
-
-  async readAll(): Promise<string> {
-    return 'unused';
-  }
-
-  async *readLines(): AsyncIterable<string> {
-    yield* [];
-  }
-}
 
 describe('CreatePredictionFromImportUseCase', () => {
   it('creates a prediction and imported prompts through one repository command', async () => {
@@ -62,8 +50,9 @@ describe('CreatePredictionFromImportUseCase', () => {
       predictionRepository,
       accessGuard as never,
       importPromptMapper,
+      createStartupCapabilitiesFixture({ [Capability.MEDIA]: true, [Capability.IMPORTS]: true }),
     );
-    const source = new TestPlayableContentImportSource('prediction-import.json');
+    const source = createPlayableContentImportSourceMock('prediction-import.json');
 
     // Act
     const prediction = await useCase.execute(
@@ -114,6 +103,7 @@ describe('CreatePredictionFromImportUseCase', () => {
       predictionRepository,
       accessGuard as never,
       importPromptMapper,
+      createStartupCapabilitiesFixture({ [Capability.MEDIA]: true, [Capability.IMPORTS]: true }),
     );
 
     // Act + Assert
@@ -123,7 +113,7 @@ describe('CreatePredictionFromImportUseCase', () => {
           projectId: backendTestIdentifiers.project(7),
           title: 'Sprint prediction',
           description: null,
-          source: new TestPlayableContentImportSource('prediction-import.docx'),
+          source: createPlayableContentImportSourceMock('prediction-import.docx'),
         },
         backendTestIdentifiers.user(17),
       ),

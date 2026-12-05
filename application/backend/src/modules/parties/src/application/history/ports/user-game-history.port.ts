@@ -1,5 +1,6 @@
 import type { UserId } from '@pleey/domain/identity';
 import type { PaginatedResult, PaginationQuery } from '@pleey/domain/pagination';
+import { PartyHistoryRole } from '@pleey/domain/party';
 
 interface UserGameHistoryEntry {
   partyId: string;
@@ -7,7 +8,7 @@ interface UserGameHistoryEntry {
   gameType: string;
   status: string;
   createdAt: Date;
-  role: 'host' | 'player';
+  role: PartyHistoryRole.HOST | PartyHistoryRole.PLAYER;
   points: number | null;
 }
 

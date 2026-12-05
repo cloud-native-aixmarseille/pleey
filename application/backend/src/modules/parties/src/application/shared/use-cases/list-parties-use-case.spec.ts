@@ -1,3 +1,4 @@
+import { PartyRole, PartyStatus } from '@pleey/domain/party';
 import 'reflect-metadata';
 import { backendTestIdentifiers } from '@pleey/backend-primitives/testing';
 import { describe, expect, it, vi } from 'vitest';
@@ -14,8 +15,8 @@ describe('ListPartiesUseCase', () => {
             partyId: backendTestIdentifiers.party(10),
             gameId: backendTestIdentifiers.game(17),
             pin: '123456',
-            status: 'WAITING',
-            role: 'HOST',
+            status: PartyStatus.WAITING,
+            role: PartyRole.HOST,
             createdAt: new Date('2026-04-13T09:00:00.000Z'),
           },
         ],

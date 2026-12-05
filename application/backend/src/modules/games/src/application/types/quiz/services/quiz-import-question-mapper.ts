@@ -1,8 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import {
-  type QuizQuestionType,
-  QuizQuestionType as QuizQuestionTypeEnum,
-} from '../../../../domain/types/quiz/entities/quiz-question.js';
+import { QuizQuestionKind } from '@pleey/domain/game';
+
 import { QuizErrorCode } from '../../../../domain/types/quiz/enums/quiz-error-code.enum.js';
 import {
   QuizImportEmptyFileError,
@@ -28,10 +26,10 @@ export class QuizImportQuestionMapper {
     const importedItems = await this.parse(source);
 
     return importedItems.map((item) => {
-      const questionType = this.resolveQuestionType(item.kind);
+      const questionType = item.kind;
       const answers = this.optionPolicy.normalize(item.options);
 
-      if (questionType === QuizQuestionTypeEnum.TrueFalse) {
+      if (questionType === QuizQuestionKind.TrueFalse) {
         this.optionPolicy.assertTrueFalseOptions(answers, {
           emptyOptionText: QuizErrorCode.CORRECT_ANSWER_OPTION_EMPTY,
           invalidCorrectOption: QuizErrorCode.INVALID_CORRECT_ANSWER,
@@ -80,9 +78,5 @@ export class QuizImportQuestionMapper {
 
       throw error;
     }
-  }
-
-  private resolveQuestionType(kind: 'multiple' | 'truefalse'): QuizQuestionType {
-    return kind === 'truefalse' ? QuizQuestionTypeEnum.TrueFalse : QuizQuestionTypeEnum.Multiple;
   }
 }

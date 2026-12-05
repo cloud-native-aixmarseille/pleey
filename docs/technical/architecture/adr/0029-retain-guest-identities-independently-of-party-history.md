@@ -56,7 +56,28 @@ Use pg-boss scheduling in the background-worker role, with startup catch-up and 
 
 Healthy dependencies must clear eligible work within one hour at the declared churn fixture. Measure arrival rate, oldest eligible age, backlog, missed/failed sweeps and transfer deadlines, including repeated guest cohorts and retained history. Authentication growth should follow legitimate sessions and cleanup lag; history grows under its independent retention policy.
 
+### Packaged cleanup qualification (2026-12-03)
+
+The Kind rehearsal supplied two successive cohorts of 100 unused guests to the
+minimal bundle installation on PostgreSQL 19. Each cohort began 45 minutes past
+its one-hour eligibility threshold. The test sent the same native maintenance
+job as the periodic sweep, then let the packaged worker's two retirement
+consumers clear the backlog. Both cohorts reached zero backlog in 104.4 seconds,
+within the one-hour eligible-age gate. Retained party scores were unchanged.
+The test does not wait fifteen minutes to trigger a scheduled sweep, and it does
+not establish sustained throughput for the later distributed load profiles.
+`check-kubernetes-lifecycle.mjs` maintains this case; native identity tests cover
+protected transfers, current-session races and history detachment separately.
+
 Before restored traffic, invalidate restored sessions, room seats and one-time reset/verification capabilities. Terminalize restored nonterminal transfers as RESTORE_INVALIDATED or RESTORE_INVALIDATED_PARTIAL before replay, retaining only effects present in the restored database. Reconcile retirement against current time. Ordinary process restart does not trigger disaster logout.
+
+Phase 02 implements this boundary through the migration image's explicit `restore`
+operation under the existing deployment lock. Identity and party adapters own
+their invalidation SQL; one transaction changes their authority, rotates the
+installation authority epoch and accepts the native cleanup job. The data-ready
+gate opens only after completion. This is a maintenance operation with all old
+writers stopped, not an automatic startup action. See the
+[recovery procedure](../../deployment/recovery.md#backup-and-restore).
 
 ## Consequences and implementation gates
 

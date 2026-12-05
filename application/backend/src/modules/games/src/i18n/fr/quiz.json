@@ -2,7 +2,7 @@
   "errors": {
     "quizNotFound": "Quiz introuvable",
     "questionNotFound": "Question introuvable",
-    "quizHasActiveParty": "Impossible de supprimer ce quiz tant qu'une partie est en cours",
+    "quizHasParties": "Impossible de supprimer ce quiz car des parties lui sont rattachées",
     "invalidCorrectAnswer": "La bonne réponse sélectionnée est invalide",
     "correctAnswerOptionEmpty": "L'option choisie comme bonne réponse ne peut pas être vide",
     "invalidQuestionMedia": "Ce fichier média de question est invalide",

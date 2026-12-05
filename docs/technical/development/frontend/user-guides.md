@@ -41,14 +41,15 @@ borders and focus states follow the active theme and color scheme.
 From the repository root:
 
 ```sh
-npm --prefix application/frontend run docs:generate
+pnpm --filter @pleey/frontend-web docs:generate
 ./scripts/run-usage-docs.sh capture
-npm --prefix application/frontend run lint
+pnpm --filter @pleey/frontend-web lint
 ./scripts/run-usage-docs.sh check
 ```
 
 Install the frontend, backend and end-to-end package dependencies first. The screenshot
-runner uses the development images built by `docker compose -f docker/compose/development.yaml build backend-http frontend-web`.
+runner builds production role images and the dedicated browser-test image, or uses
+the supplied `PLEEY_*_IMAGE` references.
 It creates a unique Compose project with separate database, cache and media volumes,
 seeds it, captures both locales, and removes its containers and volumes on exit.
 It never resets the existing development stack. Disposable build and tool files live under `.cache/usage-docs/` during the run. The runner's `capture` mode writes PNGs and their provenance
@@ -56,7 +57,7 @@ manifest; `check` validates every route and target, tour copy, axe results, keyb
 exit and completion behavior against the same manifests. The dedicated CI browser
 job uses this runner. The normal end-to-end suite excludes these isolated-stack checks.
 
-`docs:generate` exists in both applications and requires the frontend tooling
+`docs:generate` runs through the frontend package and requires its tooling
 dependencies. It emits localized task pages plus settings, permissions, error-code
 and game-type references. Edit the source modules, then regenerate; do not edit the
 emitted Markdown or capture images by hand. GitHub Markdown does not support includes,

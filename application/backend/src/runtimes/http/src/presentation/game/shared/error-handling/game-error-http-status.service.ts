@@ -5,6 +5,8 @@ import { AbstractErrorCodeHttpStatusService } from '../../../shared/error-handli
 const GAME_ERROR_CODES = Object.values(GameErrorCode) as GameErrorCode[];
 
 const GAME_ERROR_HTTP_STATUSES: Record<GameErrorCode, number> = {
+  [GameErrorCode.PARTY_PASSWORD_REQUIRED]: 403,
+  [GameErrorCode.PARTY_PASSWORD_INVALID]: 403,
   [GameErrorCode.GAME_NOT_FOUND]: 404,
   [GameErrorCode.PARTY_NOT_FOUND]: 404,
   [GameErrorCode.PIN_ALREADY_IN_USE]: 409,

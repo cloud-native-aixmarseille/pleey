@@ -1,5 +1,5 @@
-import type { AuthSession } from '@pleey/domain/identity';
 import type { PaginatedResult, PaginationQuery } from '@pleey/domain/pagination';
+import type { IdentityAccessResult, IdentityLinking, IdentityLinkingChoice } from '../entities/identity-linking';
 import type { User } from '../entities/user';
 import type { UserSessionOverview } from '../entities/user-session-details';
 
@@ -26,8 +26,16 @@ export interface AuthRepository {
   sessions(query: PaginationQuery): Promise<UserSessionOverview>;
   revokeSession(sessionId: string): Promise<void>;
   revokeOtherSessions(): Promise<void>;
-  login(email: string, password: string): Promise<AuthSession>;
-  register(username: string, email: string, password: string, captchaToken: string): Promise<User>;
+  login(email: string, password: string, linkIntentId?: string): Promise<IdentityAccessResult>;
+  register(
+    username: string,
+    email: string,
+    password: string,
+    captchaToken: string,
+    linkIntentId?: string,
+  ): Promise<IdentityAccessResult>;
+  readLink(intentId: string): Promise<IdentityLinking>;
+  decideLink(intentId: string, generation: number, choice: IdentityLinkingChoice): Promise<IdentityLinking>;
   updateProfile(input: UpdateProfileInput): Promise<User>;
   regenerateAvatar(): Promise<User>;
   logout(): Promise<void>;

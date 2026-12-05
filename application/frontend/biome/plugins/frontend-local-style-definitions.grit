@@ -12,9 +12,5 @@ file($name, $body) where {
     r"function\s+build[A-Za-z0-9]+Style\s*\(",
     r"function\s+resolve[A-Za-z0-9]+Style\s*\("
   },
-  register_diagnostic(
-    span = $body,
-    message = "Frontend presentation files must not define local style objects or style-builder helpers outside shared UI, routes, tests, or *.styles.ts modules. Move those definitions into a sibling *.styles.ts file or shared UI primitive.",
-    severity = "error"
-  )
+  register_diagnostic(span=$body, message="Frontend presentation files must not define local style objects or style-builder helpers outside shared UI, routes, tests, or *.styles.ts modules. Move those definitions into a sibling *.styles.ts file or shared UI primitive.", severity="error")
 }

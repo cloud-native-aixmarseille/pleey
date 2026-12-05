@@ -7,8 +7,8 @@ import {
   InternalServerErrorException,
   Logger,
 } from '@nestjs/common';
+import type { NodeResponse } from '@nestjs/platform-node';
 import { isDomainError } from '@pleey/backend-primitives/errors';
-import type { Response } from 'express';
 import { GraphQLError } from 'graphql';
 import { ErrorCodeHttpStatusService } from './error-code-http-status.service.js';
 import { ErrorTranslationService } from './error-translation-service.js';
@@ -35,7 +35,7 @@ export class I18nHttpExceptionFilter implements ExceptionFilter {
     const errorCode = this.extractErrorCode(exceptionResponse, unwrappedException);
 
     if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
-      this.logger.error(unwrappedException.message, unwrappedException.stack);
+      this.logger.error('HTTP_REQUEST_FAILED');
     }
 
     let message: string | undefined;
@@ -69,10 +69,11 @@ export class I18nHttpExceptionFilter implements ExceptionFilter {
     }
 
     const ctx = host.switchToHttp();
-    const response = ctx.getResponse<Response>();
+    const response = ctx.getResponse<NodeResponse>();
 
     response.status(status).json({
       statusCode: status,
+      code: errorCode ?? 'UNKNOWN_ERROR',
       message,
       timestamp: new Date().toISOString(),
     });

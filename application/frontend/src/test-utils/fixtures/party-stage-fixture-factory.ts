@@ -1,4 +1,4 @@
-import { PartyStatus } from '@pleey/domain/party';
+import { PartyRoundState, PartyStatus } from '@pleey/domain/party';
 import type { PartyObservation } from '../../domains/game/party/shared/entities/party-observation';
 import {
   type PartyRuntimeContext,
@@ -18,6 +18,7 @@ export class PartyStageFixtureFactory {
     const actionIdentifier = new PartyActionIdentifierMockFactory().create();
     return new PartyFixtureFactory().createPartyObservation({
       status: PartyStatus.ACTIVE,
+      roundState: PartyRoundState.READING,
       context: {
         lifecycle: {
           phase: PartyRuntimePhase.STAGE,

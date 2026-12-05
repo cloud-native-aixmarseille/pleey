@@ -25,10 +25,7 @@
   },
   "linter": {
     "enabled": true,
-    "includes": [
-      "**",
-      "!src/schema.gql"
-    ],
+    "includes": ["**", "!src/schema.gql"],
     "rules": {
       "preset": "recommended",
       "suspicious": {
@@ -57,10 +54,7 @@
   },
   "formatter": {
     "enabled": true,
-    "includes": [
-      "**",
-      "!src/schema.gql"
-    ],
+    "includes": ["**", "!src/schema.gql"],
     "formatWithErrors": false,
     "indentStyle": "space",
     "indentWidth": 2,
@@ -78,6 +72,16 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["src/**/*module.ts"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noStaticOnlyClass": "off"
+          }
+        }
+      }
+    },
     {
       "includes": [
         "src/**/*.spec.ts",
@@ -103,9 +107,7 @@
       }
     },
     {
-      "includes": [
-        "src/presentation/game/types/shared/**/*.{ts,tsx,js,jsx}"
-      ],
+      "includes": ["src/presentation/game/types/shared/**/*.{ts,tsx,js,jsx}"],
       "linter": {
         "rules": {
           "style": {
@@ -114,10 +116,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": [
-                      "**/game/types/quiz/**",
-                      "**/game/types/prediction/**"
-                    ],
+                    "group": ["**/game/types/quiz/**", "**/game/types/prediction/**"],
                     "message": "Game types shared layer must not import from game-type specific layers (quiz/, prediction/)."
                   }
                 ]
@@ -140,10 +139,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": [
-                      "**/game/party/host/**",
-                      "**/game/party/player/**"
-                    ],
+                    "group": ["**/game/party/host/**", "**/game/party/player/**"],
                     "message": "Party shared layer must not import from host/ or player/ layers. Shared must stay role-agnostic."
                   }
                 ]
@@ -154,15 +150,8 @@
       }
     },
     {
-      "includes": [
-        "src/application/**/*.ts",
-        "src/domain/**/*.ts",
-        "!!src/**/*.spec.ts",
-        "!!src/**/*.test.ts"
-      ],
-      "plugins": [
-        "../../../biome/plugins/application-domain-boundaries.grit"
-      ]
+      "includes": ["src/application/**/*.ts", "src/domain/**/*.ts", "!!src/**/*.spec.ts", "!!src/**/*.test.ts"],
+      "plugins": ["../../../biome/plugins/application-domain-boundaries.grit"]
     },
     {
       "includes": [
@@ -174,9 +163,7 @@
         "!!src/**/*.test.ts",
         "!!src/**/*.int.spec.ts"
       ],
-      "plugins": [
-        "../../../biome/plugins/domain-error-throw-shape.grit"
-      ]
+      "plugins": ["../../../biome/plugins/domain-error-throw-shape.grit"]
     },
     {
       "includes": [
@@ -185,32 +172,18 @@
         "src/infrastructure/**/*.ts",
         "src/presentation/**/*.ts"
       ],
-      "plugins": [
-        "../../../biome/plugins/identifier-boundaries.grit"
-      ]
+      "plugins": ["../../../biome/plugins/identifier-boundaries.grit"]
     },
     {
-      "includes": [
-        "src/presentation/**/*.ts"
-      ],
-      "plugins": [
-        "../../../biome/plugins/presentation-boundaries.grit"
-      ]
+      "includes": ["src/presentation/**/*.ts"],
+      "plugins": ["../../../biome/plugins/presentation-boundaries.grit"]
     },
     {
-      "includes": [
-        "src/application/dashboard/**/*.ts"
-      ],
-      "plugins": [
-        "../../../biome/plugins/dashboard-application-boundaries.grit"
-      ]
+      "includes": ["src/application/dashboard/**/*.ts"],
+      "plugins": ["../../../biome/plugins/dashboard-application-boundaries.grit"]
     },
     {
-      "includes": [
-        "src/domain/**/*.ts",
-        "src/application/**/*.ts",
-        "!src/**/*.spec.ts"
-      ],
+      "includes": ["src/domain/**/*.ts", "src/application/**/*.ts", "!src/**/*.spec.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -219,19 +192,13 @@
               "options": {
                 "paths": {
                   "@nestjs/common": {
-                    "allowImportNames": [
-                      "Inject",
-                      "Injectable"
-                    ],
+                    "allowImportNames": ["Inject", "Injectable"],
                     "message": "Core code may use Nest injection metadata only. Keep framework behavior in adapters."
                   }
                 },
                 "patterns": [
                   {
-                    "group": [
-                      "@nestjs/*",
-                      "!@nestjs/common"
-                    ],
+                    "group": ["@nestjs/*", "!@nestjs/common"],
                     "message": "Core code must not import framework integrations."
                   },
                   {

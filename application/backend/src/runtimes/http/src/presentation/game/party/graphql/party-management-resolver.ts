@@ -4,7 +4,7 @@ import { GameIdentifier } from '@pleey/backend-games/application';
 import { CreatePartyUseCase, ListPartiesUseCase } from '@pleey/backend-parties/application';
 import { IdentityErrorCode } from '@pleey/domain/errors';
 import { type UserId } from '@pleey/domain/identity';
-import { GqlJwtAuthGuard } from '../../../identity/shared/guards/gql-jwt-auth-guard.js';
+import { RegisteredAccountGuard } from '../../../identity/shared/guards/registered-account-guard.js';
 import { CreatePartyInput } from './types/create-party-input.js';
 import { ListPartiesInput } from './types/list-parties-input.js';
 import { PartyListType } from './types/party-list-type.js';
@@ -12,6 +12,7 @@ import { PartyType } from './types/party-type.js';
 
 type GraphqlAuthContext = {
   req?: {
+    session?: { session: { id: string } };
     user?: {
       id: UserId;
     };
@@ -30,14 +31,17 @@ export class PartyManagementResolver {
   ) {}
 
   @Mutation(() => PartyType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async createParty(
     @Args('input') input: CreatePartyInput,
     @Context() context: GraphqlAuthContext,
   ): Promise<PartyType> {
     const userId = this.resolveUserId(context);
+    const sessionId = context.req?.session?.session.id;
+    if (!sessionId) throw new UnauthorizedException(IdentityErrorCode.UNAUTHORIZED);
 
     return this.createPartyUseCase.execute({
+      sessionId,
       gameId: this.gameIdentifier.parse(input.gameId),
       hostUserId: userId,
       privatePartyPassword: input.privatePartyPassword,
@@ -47,7 +51,7 @@ export class PartyManagementResolver {
   }
 
   @Query(() => PartyListType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async listParties(
     @Args('input', { nullable: true, type: () => ListPartiesInput })
     input: ListPartiesInput | undefined,

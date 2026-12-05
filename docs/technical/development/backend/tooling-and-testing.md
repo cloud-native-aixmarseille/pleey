@@ -8,11 +8,26 @@ Image entrypoints use `@pleey/image-backend-http` and `@pleey/image-backend-migr
 `make setup` builds and starts the development services, waits for the dedicated
 migration task and healthy application, then seeds the isolated development database.
 
-Prisma reads `DATABASE_URL` (or its `_FILE` form). `SHADOW_DATABASE_URL` is optional
-for development migration authoring. `make migrate` runs native strict deployment;
-failed migrations require inspecting the database and an explicit native Prisma
-resolution. No command guesses that an unverified migration is already applied.
+PostgreSQL uses `DATABASE_URL` (or `DATABASE_URL_FILE`). The database package owns
+Drizzle schema definitions, reviewed SQL and migration snapshots; generate changes
+with its `drizzle-kit` configuration and review the SQL before committing.
+`make migrate` runs the dedicated native deployment task. Failed deployment never
+authorizes editing migration checksums or marking an unverified migration applied.
 See [recovery](../../deployment/recovery.md).
+
+Set `PLEEY_TEST_DATABASE_URL` to a disposable PostgreSQL server for real database
+and pg-boss integration tests. Fixtures create separate databases and remove them
+on completion. The test role needs database-creation permission. Never point it
+at a production installation. In-memory PGlite cases exercise adapter contracts;
+they do not qualify persistent PGlite for production. Party ownership, command
+settlement and lifecycle integration run against PostgreSQL, rather than duplicating
+those expensive scenarios on an unsupported deployment provider. CI supplies the
+isolated PostgreSQL service and runs the 200-player burst test separately.
+
+The seed command requires `PLEEY_ALLOW_DEVELOPMENT_SEED=true` and a non-production
+environment. `make seed` supplies this explicit development opt-in. Reruns preserve
+existing credentials, sessions and party progression. Production account setup
+uses the [admin image](./administration.md).
 
 ## Lint pipeline
 
@@ -51,6 +66,35 @@ Unit tests are colocated with source (`*.spec.ts`). Integration tests are coloca
 - Follow arrange-act-assert.
 - For backend error assertions, prefer `await expect(...).rejects.toThrow(ERROR_CODE)` so the same logic is not executed twice.
 - Keep Arrange explicit inside each test when practical; avoid hidden setup that makes failures harder to trace.
+
+Follow the shared [test writing rules](../index.md#test-writing-rules). Cross-package
+factories belong to the owning package's `src/test-utils/` and are exposed only
+through its test-only `./testing` export.
+
+Test business decisions with controlled facts in policy unit tests. Use native
+integration tests for locked rechecks, transaction rollback, receipt replay and
+publication isolation. When retiring an implementation, preserve each supported
+behavior from its tests at the cheapest reliable layer. A total test count does
+not establish that those behaviors remain covered.
+
+The HTTP composition fixture uses the disposable PostgreSQL server when
+`PLEEY_TEST_DATABASE_URL` is set and in-memory PGlite otherwise. Database/queue
+migration and Nest startup run in a bounded suite hook, separately from the HTTP
+assertion timeout, with teardown registered even if startup fails.
+
+For capabilities, use `createStartupCapabilitiesFixture` from
+`@pleey/backend-capabilities/testing`. Every capability defaults to disabled;
+override the values needed by the scenario. It returns a real immutable
+`StartupCapabilities`, so tests still exercise capability rejection behavior.
+
+```ts
+import { createStartupCapabilitiesFixture } from "@pleey/backend-capabilities/testing";
+import { Capability } from "@pleey/domain/capabilities";
+
+const capabilities = createStartupCapabilitiesFixture({
+  [Capability.MEDIA]: true,
+});
+```
 
 Run `pnpm --filter @pleey/e2e test:contracts` for the cross-application import
 examples. It uses explicit testing exports to validate supported translations and

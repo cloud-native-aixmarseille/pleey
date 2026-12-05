@@ -1,0 +1,26 @@
+# Local email capture through Mailpit.
+services:
+  backend-http:
+    environment:
+      PLEEY_CAPABILITY_EMAIL: "true"
+  backend-realtime:
+    environment:
+      PLEEY_CAPABILITY_EMAIL: "true"
+  backend-worker:
+    environment:
+      PLEEY_CAPABILITY_EMAIL: "true"
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_SECURE: "false"
+      SMTP_REQUIRE_TLS: "false"
+      SMTP_FROM: Pleey <noreply@pleey.localhost>
+  mailpit:
+    image: axllent/mailpit:v1.29.0
+    restart: unless-stopped
+    expose:
+      - "8025"
+      - "1025"
+    networks:
+      - application
+    ports:
+      - 127.0.0.1:${PLEEY_MAIL_PORT:-8025}:8025

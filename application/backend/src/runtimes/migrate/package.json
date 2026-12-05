@@ -29,20 +29,26 @@
     "lint:fix": "biome check --config-path biome.json --write --error-on-warnings .",
     "format": "biome format --config-path biome.json --write .",
     "start": "node dist/main.js",
-    "seed": "tsc -p prisma/tsconfig.seed.json && node dist/seed/prisma/seed.js"
+    "seed": "tsc -p development/tsconfig.seed.json && node dist/seed/seed.js",
+    "test": "vitest run",
+    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=junit.xml --coverage.enabled --coverage.reporter=lcov --coverage.reporter=text"
   },
   "dependencies": {
     "@pleey/backend-configuration": "workspace:*",
     "@pleey/backend-database": "workspace:*",
-    "prisma": "^7.10.1"
+    "@pleey/backend-identity": "workspace:*",
+    "@pleey/backend-jobs": "workspace:*",
+    "@pleey/backend-parties": "workspace:*",
+    "@pleey/backend-media": "workspace:*"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
     "@pleey/backend-themes": "workspace:*",
     "@pleey/domain": "workspace:*",
-    "@prisma/adapter-pg": "^7.10.1",
     "@types/node": "^26.6.6",
-    "bcryptjs": "^3.0.3",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.1",
+    "@vitest/coverage-v8": "^5.1.1",
+    "drizzle-orm": "^0.45.4"
   }
 }

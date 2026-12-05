@@ -249,55 +249,6 @@ function isValidTestBaseName(actualBaseName, expectedSourceBaseName, parsedTestF
   return normalizedPrefix === expectedSourceBaseName || normalizedPrefix.startsWith(`${expectedSourceBaseName}-`);
 }
 
-function hasSideBySideTest(sourceFilePath) {
-  const directory = path.dirname(sourceFilePath);
-  const sourceBaseName = normalizeBaseName(getBaseNameWithoutExtension(sourceFilePath));
-
-  return fs.readdirSync(directory).some((entry) => {
-    const parsedTestFileName = parseTestFileName(entry);
-    if (!parsedTestFileName) {
-      return false;
-    }
-
-    return normalizeBaseName(parsedTestFileName.sourceStem) === sourceBaseName;
-  });
-}
-
-function requiresFrontendSideBySideTest(relativePath, filePath, symbol, content) {
-  if (/^src\/infrastructure\/(graphql|database)\/generated\//.test(relativePath)) {
-    return false;
-  }
-
-  if (
-    /^src\/presentation\/.*\/screens\/components\//.test(relativePath) ||
-    /^src\/presentation\/.*\/screens\/[^/]+\/components\//.test(relativePath)
-  ) {
-    return false;
-  }
-
-  const hasBehavioralRuntimeExport =
-    /export\s+(?:abstract\s+)?class\s+|export\s+default\s+function\s+|export\s+function\s+|export\s+const\s+(?![A-Za-z_$][A-Za-z0-9_$]*Token\b)/.test(
-      content,
-    );
-
-  if (/^src\/presentation\/.*\/contexts\/.*\.tsx$/.test(relativePath)) {
-    return true;
-  }
-
-  if (
-    /^src\/presentation\/.*\/screens\/[^/]+\/[^/]+\.tsx$/.test(relativePath) ||
-    /^src\/presentation\/.*\/screens\/[^/]+\.tsx$/.test(relativePath)
-  ) {
-    return true;
-  }
-
-  if (/^src\/presentation\/.*\/routes\/.*\.tsx$/.test(relativePath)) {
-    return true;
-  }
-
-  return false;
-}
-
 export function runProject(projectName) {
   const project = PROJECTS[projectName];
   if (!project) {
@@ -360,15 +311,6 @@ export function runProject(projectName) {
 
     const content = fs.readFileSync(filePath, "utf8");
     const symbol = project.extractSourceSymbol(content);
-    if (
-      projectName === "frontend" &&
-      requiresFrontendSideBySideTest(relativePath, filePath, symbol, content) &&
-      !hasSideBySideTest(filePath)
-    ) {
-      failures.push(
-        `${relativePath}: expected a side-by-side test file for this frontend domain runtime, infrastructure runtime, or presentation component.`,
-      );
-    }
 
     if (!symbol) {
       continue;

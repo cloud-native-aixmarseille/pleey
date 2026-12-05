@@ -7,6 +7,19 @@ type EnvironmentSource = NodeJS.ProcessEnv;
 export class AppEnvironment {
   constructor(private readonly values: EnvironmentSource = process.env) {}
 
+  has(name: string): boolean {
+    return this.values[name] !== undefined || this.values[`${name}_FILE`] !== undefined;
+  }
+
+  getBooleanOrDefault(name: string, defaultValue: boolean): boolean {
+    return this.has(name) ? this.getBoolean(name) : defaultValue;
+  }
+
+  /** Preserve explicit empty/malformed values so configuration validators can reject them. */
+  getNamespace(prefix: string): Readonly<Record<string, string | undefined>> {
+    return Object.freeze(Object.fromEntries(Object.entries(this.values).filter(([key]) => key.startsWith(prefix))));
+  }
+
   getOptionalString(name: string): string | undefined {
     const direct = this.normalizeValue(this.values[name]);
     if (direct) {

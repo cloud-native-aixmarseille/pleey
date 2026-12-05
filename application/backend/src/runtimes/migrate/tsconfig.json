@@ -13,12 +13,10 @@
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
     "allowSyntheticDefaultImports": true,
-    "target": "ES2023",
+    "target": "ES2024",
     "sourceMap": true,
     "outDir": "./dist",
-    "types": [
-      "node"
-    ],
+    "types": ["node"],
     "incremental": true,
     "skipLibCheck": true,
     "strict": false,
@@ -27,17 +25,10 @@
     "noImplicitAny": true,
     "strictBindCallApply": true,
     "noFallthroughCasesInSwitch": true,
-    "customConditions": [
-      "pleey-source"
-    ],
+    "customConditions": ["pleey-source"],
     "allowJs": true,
     "rootDir": "../../../../.."
   },
-  "include": [
-    "src/**/*.ts"
-  ],
-  "exclude": [
-    "dist",
-    "node_modules"
-  ]
+  "include": ["src/**/*.ts"],
+  "exclude": ["dist", "node_modules"]
 }

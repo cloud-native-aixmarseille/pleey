@@ -21,7 +21,7 @@ const storageAccessKey = generateSecret();
 const storageSecretKey = generateSecret();
 writeSecret("postgres-password", databasePassword);
 writeSecret("database-url", `postgresql://pleey:${databasePassword}@postgres:5432/pleey?schema=public`);
-for (const name of ["jwt-secret", "jwt-refresh-secret", "cap-secret"]) writeSecret(name, generateSecret());
+for (const name of ["better-auth-secret", "cap-secret"]) writeSecret(name, generateSecret());
 writeSecret("valkey-password", valkeyPassword);
 writeSecret("valkey-url", `redis://pleey:${valkeyPassword}@valkey:6379`);
 writeSecret(
@@ -76,10 +76,15 @@ execFileSync(
 chmodSync(join(secretDirectory, "tls.key"), 0o444);
 const environment = {
   PLEEY_BACKEND_HTTP_IMAGE: process.env.PLEEY_BACKEND_HTTP_IMAGE ?? "pleey-test/backend-http:local",
+  PLEEY_BACKEND_REALTIME_IMAGE: process.env.PLEEY_BACKEND_REALTIME_IMAGE ?? "pleey-test/backend-realtime:local",
+  PLEEY_BACKEND_WORKER_IMAGE: process.env.PLEEY_BACKEND_WORKER_IMAGE ?? "pleey-test/backend-worker:local",
+  PLEEY_BACKEND_BUNDLE_IMAGE: process.env.PLEEY_BACKEND_BUNDLE_IMAGE ?? "pleey-test/backend-bundle:local",
+  PLEEY_BACKEND_ADMIN_IMAGE: process.env.PLEEY_BACKEND_ADMIN_IMAGE ?? "pleey-test/backend-admin:local",
   PLEEY_BACKEND_MIGRATE_IMAGE: process.env.PLEEY_BACKEND_MIGRATE_IMAGE ?? "pleey-test/backend-migrate:local",
   PLEEY_FRONTEND_WEB_IMAGE: process.env.PLEEY_FRONTEND_WEB_IMAGE ?? "pleey-test/frontend-web:local",
   PLEEY_E2E_IMAGE: process.env.PLEEY_E2E_IMAGE ?? "pleey-test/e2e:local",
   PLEEY_HOST: "pleey.test",
+  PLEEY_CAPABILITY_IMPORTS: "true",
   PLEEY_PUBLIC_ORIGIN: "https://pleey.test:8443",
   PLEEY_FEEDBACK_URL: "https://example.com/fixture-feedback",
   // An unavailable optional collector must not prevent startup or game delivery.

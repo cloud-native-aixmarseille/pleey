@@ -26,5 +26,5 @@ export interface PredictionManagementRepository {
   findById(id: GameTypeId): Promise<Prediction | null>;
   update(id: PredictionId, data: UpdatePredictionData): Promise<Prediction>;
   delete(id: PredictionId): Promise<void>;
-  hasActiveParty(gameId: GameId): Promise<boolean>;
+  hasParties(gameId: GameId): Promise<boolean>;
 }

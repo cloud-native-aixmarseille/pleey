@@ -10,9 +10,5 @@ file($name, $body) where {
     r"from\s+['\"](?:src/)?presentation/shared/ui/foundation/ui-theme['\"]",
     r"from\s+['\"](?:src/)?presentation/shared/ui/foundation/ui-theme-styles['\"]"
   },
-  register_diagnostic(
-    span = $body,
-    message = "Playable-management feature files must not import shared theme tokens directly outside *.styles.ts modules. Move token-driven style definitions into a sibling *.styles.ts file or shared UI primitive, then import the style helper from there.",
-    severity = "error"
-  )
+  register_diagnostic(span=$body, message="Playable-management feature files must not import shared theme tokens directly outside *.styles.ts modules. Move token-driven style definitions into a sibling *.styles.ts file or shared UI primitive, then import the style helper from there.", severity="error")
 }

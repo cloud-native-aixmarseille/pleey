@@ -1,11 +1,6 @@
 import { createContext, createElement, type ReactElement, type ReactNode, useContext } from 'react';
-import type { PartyLobbyGateway } from '../../../../../application/game/party/shared/facades/party-lobby.facade';
-import type { PartyHostControlPort } from '../../../../../domains/game/party/host/ports/party-host-control.port';
 import type { PartyHostRuntimeControlsPort } from '../../../../../domains/game/party/host/ports/party-host-runtime-controls.port';
 import type { PartyManagementPort } from '../../../../../domains/game/party/host/ports/party-management.port';
-import type { PartyGuestSessionPort } from '../../../../../domains/game/party/player/ports/party-guest-session.port';
-import type { PartyPlayerPort } from '../../../../../domains/game/party/player/ports/party-player.port';
-import type { PartyObservationPort } from '../../../../../domains/game/party/shared/ports/party-observation.port';
 import type { PrivatePartyPasswordGeneratorPort } from '../../../../../domains/game/party/shared/ports/private-party-password-generator.port';
 import { PresentationRuntimeDependencyProviderRequiredError } from '../../../../../domains/shared/errors/presentation-runtime-dependency-provider-required-error.js';
 import { PlayerRuntimeNoticeMessageResolver } from '../../player/screens/components/player-runtime-notice-message-resolver';
@@ -17,13 +12,8 @@ export interface PartyDependencies {
   readonly guestPartyEntryDraftFactory: GuestPartyEntryDraftFactory;
   readonly hostPartyRuntimeControlsResolver: PartyHostRuntimeControlsPort;
   readonly partyIdentifier: PartyIdParser;
-  readonly partyLobbyFacade: PartyLobbyGateway;
   readonly partyLobbyRuntimeRedirectResolver: PartyLobbyRuntimeRedirectResolver;
-  readonly partyGuestSessionPort: PartyGuestSessionPort;
-  readonly partyHostControlPort: PartyHostControlPort;
   readonly partyManagementPort: PartyManagementPort;
-  readonly partyPlayerPort: PartyPlayerPort;
-  readonly partyObservationPort: PartyObservationPort;
   readonly partyPinIdentifier: PartyPinParser;
   readonly playerRuntimeNoticeMessageResolver: PlayerRuntimeNoticeMessageResolver;
   readonly privatePartyPasswordGeneratorPort: PrivatePartyPasswordGeneratorPort;

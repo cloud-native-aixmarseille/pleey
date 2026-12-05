@@ -1,3 +1,4 @@
+import { localDynamicMemberImports, localNamespaceImports } from "./shared/local-namespace-imports.mjs";
 /**
  * Scans a directory for exported symbols that are imported ONLY by test files.
  *
@@ -393,12 +394,17 @@ export function runCheckTestOnlyExports(rootDir, consumerRoots = []) {
       }
     }
 
-    const dynamicNamedRe = /{([^}]+)}\s*=\s*await\s+import\s*\(/g;
+    const dynamicNamedRe = /{([^{}]+)}\s*=\s*await\s+import\s*\(/g;
     while ((match = dynamicNamedRe.exec(content)) !== null) {
       for (const name of splitDestructuredNames(match[1])) {
         addImporter(name, file);
       }
     }
+
+    for (const source of localNamespaceImports(file, content, exportsByFile)) {
+      for (const name of exportsByFile.get(source)) addImporter(name, file);
+    }
+    for (const name of localDynamicMemberImports(file, content, exportsByFile)) addImporter(name, file);
 
     const promiseAllRe = /\[([\s\S]*?)\]\s*=\s*await\s+Promise\.all\s*\(/g;
     while ((match = promiseAllRe.exec(content)) !== null) {

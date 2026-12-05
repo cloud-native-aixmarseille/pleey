@@ -1,6 +1,7 @@
-export { PrismaGameCatalogAdapter } from '../infrastructure/management/prisma-game-catalog.adapter.js';
-export { PrismaPredictionManagementRepository } from '../infrastructure/types/prediction/prisma-prediction-management.repository.js';
-export { PrismaPredictionPromptRepository } from '../infrastructure/types/prediction/prisma-prediction-prompt.repository.js';
-export { PrismaQuizManagementRepository } from '../infrastructure/types/quiz/prisma-quiz-management.repository.js';
-export { PrismaQuizQuestionRepository } from '../infrastructure/types/quiz/prisma-quiz-question.repository.js';
-export { PrismaSelectableOptionMapper } from '../infrastructure/types/shared/prisma-selectable-option-mapper.js';
+export { DrizzleGameCatalogAdapter } from '../infrastructure/management/drizzle-game-catalog.adapter.js';
+export { DrizzlePredictionManagementRepository } from '../infrastructure/types/prediction/drizzle-prediction-management.repository.js';
+export { DrizzlePredictionPromptRepository } from '../infrastructure/types/prediction/drizzle-prediction-prompt.repository.js';
+export { DrizzleQuizManagementRepository } from '../infrastructure/types/quiz/drizzle-quiz-management.repository.js';
+export { DrizzleQuizQuestionRepository } from '../infrastructure/types/quiz/drizzle-quiz-question.repository.js';
+export { lockGameForAuthoring } from '../infrastructure/types/shared/game-authoring-locks.js';
+export { SelectableOptionMapper } from '../infrastructure/types/shared/selectable-option-mapper.js';

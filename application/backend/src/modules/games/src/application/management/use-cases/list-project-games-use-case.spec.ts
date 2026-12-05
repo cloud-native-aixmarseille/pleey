@@ -1,7 +1,6 @@
 import { backendTestIdentifiers } from '@pleey/backend-primitives/testing';
-import { ProjectAccessService } from '@pleey/backend-workspaces/application';
 import { ProjectErrorCode, ProjectNotFoundError } from '@pleey/backend-workspaces/domain';
-import { createWorkspacePermissionServices } from '@pleey/backend-workspaces/testing';
+import { createProjectAccessFixture, createProjectFixture } from '@pleey/backend-workspaces/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { GameErrorCode } from '../../../domain/enums/game-error-code.enum.js';
 import {
@@ -24,10 +23,7 @@ describe('ListProjectGamesUseCase', () => {
     // Arrange
     const useCase = new ListProjectGamesUseCase(
       { listProjectGames: vi.fn() } as never,
-      new ProjectAccessService(
-        { findById: vi.fn().mockResolvedValue(null) } as never,
-        createWorkspacePermissionServices({ findByOrganizationAndUser: vi.fn() } as never).membershipAccess,
-      ),
+      createProjectAccessFixture({ project: null }).service,
       { resolveGamePermissions: vi.fn(), assertCanCreateParty: vi.fn() } as never,
       gameTypeParser,
     );
@@ -48,16 +44,8 @@ describe('ListProjectGamesUseCase', () => {
     // Arrange
     const useCase = new ListProjectGamesUseCase(
       { listProjectGames: vi.fn() } as never,
-      new ProjectAccessService(
-        {
-          findById: vi.fn().mockResolvedValue({
-            id: projectId,
-            organizationId,
-          }),
-        } as never,
-        createWorkspacePermissionServices({ findByOrganizationAndUser: vi.fn().mockResolvedValue(null) } as never)
-          .membershipAccess,
-      ),
+      createProjectAccessFixture({ project: createProjectFixture({ id: projectId, organizationId }), member: null })
+        .service,
       { resolveGamePermissions: vi.fn(), assertCanCreateParty: vi.fn() } as never,
       gameTypeParser,
     );
@@ -117,16 +105,7 @@ describe('ListProjectGamesUseCase', () => {
     };
     const useCase = new ListProjectGamesUseCase(
       gameManagementCatalog as never,
-      new ProjectAccessService(
-        {
-          findById: vi.fn().mockResolvedValue({
-            id: projectId,
-            organizationId,
-          }),
-        } as never,
-        createWorkspacePermissionServices({ findByOrganizationAndUser: vi.fn().mockResolvedValue({}) } as never)
-          .membershipAccess,
-      ),
+      createProjectAccessFixture({ project: createProjectFixture({ id: projectId, organizationId }) }).service,
       gamePermissionResolver as GamePermissionsReader,
       gameTypeParser,
     );
@@ -222,16 +201,7 @@ describe('ListProjectGamesUseCase', () => {
           totalPages: 1,
         }),
       } as never,
-      new ProjectAccessService(
-        {
-          findById: vi.fn().mockResolvedValue({
-            id: projectId,
-            organizationId,
-          }),
-        } as never,
-        createWorkspacePermissionServices({ findByOrganizationAndUser: vi.fn().mockResolvedValue({}) } as never)
-          .membershipAccess,
-      ),
+      createProjectAccessFixture({ project: createProjectFixture({ id: projectId, organizationId }) }).service,
       {
         resolveGamePermissions: vi.fn().mockResolvedValue(
           new Map([
@@ -292,16 +262,7 @@ describe('ListProjectGamesUseCase', () => {
           totalPages: 1,
         }),
       } as never,
-      new ProjectAccessService(
-        {
-          findById: vi.fn().mockResolvedValue({
-            id: projectId,
-            organizationId,
-          }),
-        } as never,
-        createWorkspacePermissionServices({ findByOrganizationAndUser: vi.fn().mockResolvedValue({}) } as never)
-          .membershipAccess,
-      ),
+      createProjectAccessFixture({ project: createProjectFixture({ id: projectId, organizationId }) }).service,
       {
         resolveGamePermissions: vi.fn().mockResolvedValue(
           new Map([
@@ -362,16 +323,7 @@ describe('ListProjectGamesUseCase', () => {
           totalPages: 1,
         }),
       } as never,
-      new ProjectAccessService(
-        {
-          findById: vi.fn().mockResolvedValue({
-            id: projectId,
-            organizationId,
-          }),
-        } as never,
-        createWorkspacePermissionServices({ findByOrganizationAndUser: vi.fn().mockResolvedValue({}) } as never)
-          .membershipAccess,
-      ),
+      createProjectAccessFixture({ project: createProjectFixture({ id: projectId, organizationId }) }).service,
       {
         resolveGamePermissions: vi.fn().mockResolvedValue(
           new Map([
@@ -432,16 +384,7 @@ describe('ListProjectGamesUseCase', () => {
           totalPages: 1,
         }),
       } as never,
-      new ProjectAccessService(
-        {
-          findById: vi.fn().mockResolvedValue({
-            id: projectId,
-            organizationId,
-          }),
-        } as never,
-        createWorkspacePermissionServices({ findByOrganizationAndUser: vi.fn().mockResolvedValue({}) } as never)
-          .membershipAccess,
-      ),
+      createProjectAccessFixture({ project: createProjectFixture({ id: projectId, organizationId }) }).service,
       {
         resolveGamePermissions: vi.fn().mockResolvedValue(new Map()),
         assertCanCreateParty: vi.fn(),

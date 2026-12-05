@@ -7,13 +7,6 @@
     "declaration": true,
     "outDir": "./dist"
   },
-  "include": [
-    "src/**/*.ts",
-    "src/**/*.cjs"
-  ],
-  "exclude": [
-    "**/*.spec.ts",
-    "src/test-utils/**",
-    "src/exports/testing.ts"
-  ]
+  "include": ["src/**/*.ts", "src/**/*.cjs"],
+  "exclude": ["**/*.spec.ts", "src/test-utils/**", "src/exports/testing.ts"]
 }

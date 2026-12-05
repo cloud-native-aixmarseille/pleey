@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
-const LIVENESS_ENDPOINT = process.env.LIVENESS_ENDPOINT ?? "http://backend:3001/healthz";
-const READINESS_ENDPOINT = process.env.READINESS_ENDPOINT ?? "http://backend:3001/ready";
+const LIVENESS_ENDPOINT = process.env.LIVENESS_ENDPOINT ?? "http://backend-http:3000/healthz";
+const READINESS_ENDPOINT = process.env.READINESS_ENDPOINT ?? "http://backend-http:3000/ready";
 
 async function waitForHomePageReady(page: Page) {
   await expect(page.getByRole("main")).toBeVisible();
@@ -54,7 +54,7 @@ test.describe("Smoke Tests", () => {
     expect(response.ok()).toBe(true);
     expect(response.headers()["cache-control"]).toContain("no-store");
     const configuration = await response.json();
-    expect(Object.keys(configuration).sort()).toEqual(["appVersion", "contractVersion", "feedbackUrl"]);
+    expect(Object.keys(configuration).sort()).toEqual(["appVersion", "capabilities", "contractVersion", "feedbackUrl"]);
     expect(configuration.contractVersion).toBe(1);
     await page.goto("/");
 
@@ -66,11 +66,12 @@ test.describe("Smoke Tests", () => {
     }
   });
 
-  test("recovers bootstrap after unavailable or malformed public settings", async ({ page }) => {
+  test("distinguishes bootstrap recovery from a required client update", async ({ page }) => {
     let responseKind = "unavailable";
     await page.route("**/api/runtime-config", async (route) => {
       if (responseKind === "unavailable") await route.fulfill({ status: 503, body: "Unavailable" });
-      else if (responseKind === "malformed") await route.fulfill({ json: { contractVersion: 999 } });
+      else if (responseKind === "malformed") await route.fulfill({ json: { contractVersion: 1 } });
+      else if (responseKind === "incompatible") await route.fulfill({ json: { contractVersion: 999 } });
       else await route.continue();
     });
     await page.goto("/");
@@ -80,9 +81,12 @@ test.describe("Smoke Tests", () => {
     const invalidResponse = page.waitForResponse("**/api/runtime-config");
     await page.getByRole("button", { name: "Try again", exact: true }).click();
     await invalidResponse;
-    await expect(unavailable).toBeVisible();
-    responseKind = "valid";
+    await expect(unavailable).toHaveText("Pleey could not load. Check your connection and try again.");
+    responseKind = "incompatible";
     await page.getByRole("button", { name: "Try again", exact: true }).click();
+    await expect(unavailable).toHaveText("This version of Pleey needs an update. Reload when it is safe to continue.");
+    responseKind = "valid";
+    await page.getByRole("button", { name: "Reload Pleey", exact: true }).click();
     await waitForHomePageReady(page);
   });
 

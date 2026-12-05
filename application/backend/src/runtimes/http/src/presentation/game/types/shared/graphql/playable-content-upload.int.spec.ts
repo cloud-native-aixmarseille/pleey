@@ -1,3 +1,4 @@
+import { NodeAdapter } from '@nestjs/platform-node';
 import { GraphqlUploadReader } from '../../../../shared/graphql/graphql-upload-reader.js';
 import 'reflect-metadata';
 import { ApolloDriver, type ApolloDriverConfig } from '@nestjs/apollo';
@@ -165,7 +166,7 @@ describe('PlayableContentUpload GraphQL integration', () => {
       imports: [TestPlayableContentImportModule],
     }).compile();
 
-    app = moduleRef.createNestApplication();
+    app = moduleRef.createNestApplication(new NodeAdapter());
     probe = moduleRef.get(PlayableContentImportSourceProbe);
 
     await app.init();

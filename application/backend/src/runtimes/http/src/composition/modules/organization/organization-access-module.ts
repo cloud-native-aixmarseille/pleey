@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { PrismaPartySettingsMapper } from '@pleey/backend-database/mapping';
+import { DatabasePartySettingsMapper } from '@pleey/backend-database/mapping';
 import { ThemeIdentifier } from '@pleey/backend-themes/application';
 import {
   OrganizationAuthorization,
@@ -17,33 +17,35 @@ import {
   ProjectRepositoryProvider,
 } from '@pleey/backend-workspaces/domain';
 import {
-  PrismaOrganizationMemberRepository,
-  PrismaOrganizationRepository,
-  PrismaProjectRepository,
+  DrizzleOrganizationMemberRepository,
+  DrizzleOrganizationRepository,
+  DrizzleProjectRepository,
 } from '@pleey/backend-workspaces/infrastructure';
-import { DatabaseModule } from '../database/database-module.js';
 import { SharedServicesModule } from '../shared/shared-services.module.js';
 
 @Module({
-  imports: [DatabaseModule, SharedServicesModule],
+  imports: [SharedServicesModule],
   providers: [
     OrganizationAuthorization,
     ProjectIdentifier,
-    PrismaProjectRepository,
-    { provide: ProjectRepositoryProvider, useExisting: PrismaProjectRepository },
+    DrizzleProjectRepository,
+    { provide: ProjectRepositoryProvider, useExisting: DrizzleProjectRepository },
     ProjectAccessService,
     OrganizationIdentifier,
     OrganizationMemberIdentifier,
     ThemeIdentifier,
-    PrismaPartySettingsMapper,
-    PrismaOrganizationRepository,
-    PrismaOrganizationMemberRepository,
-    { provide: OrganizationRepositoryProvider, useExisting: PrismaOrganizationRepository },
-    { provide: OrganizationMemberRepositoryProvider, useExisting: PrismaOrganizationMemberRepository },
+    DatabasePartySettingsMapper,
+    DrizzleOrganizationRepository,
+    DrizzleOrganizationMemberRepository,
+    { provide: OrganizationRepositoryProvider, useExisting: DrizzleOrganizationRepository },
+    { provide: OrganizationMemberRepositoryProvider, useExisting: DrizzleOrganizationMemberRepository },
     { provide: OrganizationMembershipPolicyProvider, useValue: new OrganizationMembershipPolicy() },
     OrganizationMembershipAccessService,
   ],
   exports: [
+    DrizzleProjectRepository,
+    DrizzleOrganizationMemberRepository,
+    ProjectRepositoryProvider,
     OrganizationAuthorization,
     ProjectAccessService,
     OrganizationRepositoryProvider,

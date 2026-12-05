@@ -2,7 +2,7 @@
   "errors": {
     "predictionNotFound": "Prediction not found",
     "promptNotFound": "Prediction prompt not found",
-    "predictionHasActiveParty": "You can't delete this prediction while a party is active",
+    "predictionHasParties": "You can't delete this prediction because it has party history",
     "invalidCorrectOption": "Invalid correct option value",
     "optionTextEmpty": "Option text is required",
     "importInvalidFile": "This prediction import file could not be parsed",

@@ -75,6 +75,10 @@ export function usePresentationNavigationBlocker(enabled: boolean) {
   return usePresentationRouting().useNavigationBlocker(enabled);
 }
 
+export function usePresentationReload(): () => void {
+  return usePresentationRouting().reload;
+}
+
 export function Outlet() {
   const { Outlet: OutletComponent } = usePresentationRouting();
 

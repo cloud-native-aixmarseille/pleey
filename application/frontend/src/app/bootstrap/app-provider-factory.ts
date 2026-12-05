@@ -24,6 +24,7 @@ export enum AppProviderOrder {
   ROUTING = 300,
   FORM = 400,
   KEYBOARD = 450,
+  CAPABILITIES = 475,
   AUTH = 500,
   PATIENCE = 600,
   WORKSPACE = 700,

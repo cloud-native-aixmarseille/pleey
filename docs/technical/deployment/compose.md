@@ -1,49 +1,107 @@
 # Production Compose
 
-Download the release's deployment bundle and `compose.images.env` into the same
-directory. Extract the bundle. Keep installation settings and secrets outside
-the extracted release files so replacing artifacts cannot replace credentials.
+Download and extract the release's deployment bundle and `compose.images.env`.
+Keep installation settings and secrets outside the release directory.
 
-Create `installation.env` with your own paths, domain and SMTP provider:
+## Minimal installation
+
+The base file runs PostgreSQL, separate HTTP/realtime/ordinary-worker processes,
+the frontend and a TLS gateway. Email, media, imports and CAPTCHA are disabled by
+default. No SMTP, S3, Valkey or Temporal service is required for this installation.
+
+Create `installation.env`:
 
 ```dotenv
 PLEEY_HOST=play.example.com
 PLEEY_PUBLIC_ORIGIN=https://play.example.com
 PLEEY_TRUSTED_PROXY_CIDRS=172.30.50.0/24
 PLEEY_SECRETS_DIRECTORY=/srv/pleey/secrets
-PLEEY_STORAGE_DIRECTORY=/srv/pleey/media
-PLEEY_SMTP_HOST=smtp.example.com
-PLEEY_SMTP_PORT=587
-PLEEY_SMTP_SECURE=false
-PLEEY_SMTP_FROM=Pleey <noreply@example.com>
 ```
 
-Choose a dedicated proxy CIDR that does not overlap your host or other Docker
-networks. DNS must resolve the public domain to this host. Ports 80 and 443 are
-published; provider services stay on private Docker networks. Supply a valid
-certificate for the public domain as `tls.crt` and `tls.key`. Certificate renewal
-is managed outside the application bundle; recreate the gateway after rotation.
+Choose a dedicated proxy CIDR that does not overlap other networks. Point the
+public domain to this host. Ports 80 and 443 are published; database and runtime
+ports stay private. Provision these files in the secrets directory:
 
-Create the persistent media directory owned by UID/GID 1000. Keep the parent
-secrets directory private. Compose file secrets retain host permissions, so
-their files must be readable by the corresponding non-root container users;
-a private parent directory with individually readable mounted files is one
-supported arrangement. Do not commit credentials or put them in environment
-examples, image layers or command history.
+| Files                               | Contents                                                                                                    |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `postgres-password`, `database-url` | Matching password and `postgresql://pleey:PASSWORD@postgres:5432/pleey` URI; URL-encode password characters |
+| `better-auth-secret`                | Cryptographically random secret containing at least 32 bytes                                                |
+| `tls.crt`, `tls.key`                | Valid certificate chain for the public domain and matching private key                                      |
 
-Provision these files in the secrets directory:
+Keep the parent secrets directory private. Compose file secrets retain host
+permissions: each mounted file must be readable by its container user. Backend
+images run as UID/GID 1000. Certificate renewal happens outside Pleey; recreate
+the gateway after rotation. Never commit credentials or put them in image layers
+or command history.
 
-| Files                                                      | Contents                                                                                                    |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `postgres-password`, `database-url`                        | Matching password and `postgresql://pleey:PASSWORD@postgres:5432/pleey` URI; URL-encode password characters |
-| `jwt-secret`, `jwt-refresh-secret`, `cap-secret`           | Independent cryptographically random secrets of at least 32 bytes                                           |
-| `smtp-user`, `smtp-password`                               | Provider credentials; empty files when the provider requires neither                                        |
-| `valkey-url`                                               | `redis://pleey:PASSWORD@valkey:6379` with the provisioned Valkey password                                   |
-| `valkey.conf`                                              | Native Valkey configuration below                                                                           |
-| `storage-access-key`, `storage-secret-key`, `storage.json` | Matching native SeaweedFS S3 credentials                                                                    |
-| `tls.crt`, `tls.key`                                       | The gateway certificate chain and matching private key                                                      |
+```sh
+docker compose --env-file installation.env --env-file compose.images.env \
+  -f docker/compose/production.yaml pull
+docker compose --env-file installation.env --env-file compose.images.env \
+  -f docker/compose/production.yaml up -d --wait --wait-timeout 240
+```
 
-Valkey is private and uses its native ACL configuration:
+The migration task completes before serving roles start. Each role checks the
+committed schema before becoming ready. Check `logs backend-migrate`, then the
+failing role's logs if startup fails. HTTP and realtime each allow ten database
+connections; the ordinary worker allows five. Budget additional connections when
+changing replica counts. Run exactly one realtime instance in this release.
+
+Create the first administrator through the dedicated image:
+
+```sh
+docker compose --env-file installation.env --env-file compose.images.env \
+  -f docker/compose/production.yaml -f docker/compose/production.admin.yaml \
+  run --rm --no-deps backend-admin bootstrap --email maintainer@example.org --name Maintainer
+```
+
+The command prompts for a password. See [account administration](../development/backend/administration.md)
+for account listing, suspension, promotion and recovery when email is disabled.
+The administration file is used for explicit commands; omit it from normal `up`.
+
+## Optional capabilities
+
+Add the corresponding files to every `pull`, `up`, `logs` and `down` invocation
+for that installation. They enable the capability and configure only its required
+services and credentials. Capabilities are resolved at process startup; recreate
+all serving roles after changing them.
+
+| Capability | Additional Compose file                  | Additional settings and secret files                                                                |
+| ---------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Media      | `docker/compose/production.media.yaml`   | `PLEEY_STORAGE_DIRECTORY`; `storage-access-key`, `storage-secret-key`, `storage.json`               |
+| Email      | `docker/compose/production.email.yaml`   | `PLEEY_SMTP_HOST`, `PLEEY_SMTP_FROM`, optional port/security settings; `smtp-user`, `smtp-password` |
+| CAPTCHA    | `docker/compose/production.captcha.yaml` | `cap-secret`, `valkey-url`, `valkey.conf`                                                           |
+
+For example, append `-f docker/compose/production.media.yaml` after the base file
+to enable media. Imports have their own `PLEEY_CAPABILITY_IMPORTS=true` setting.
+Distributed parties are unavailable in this release.
+
+### Media storage
+
+SeaweedFS is the bundled default. Create `PLEEY_STORAGE_DIRECTORY` as a persistent
+directory owned by UID/GID 1000. `storage.json` uses SeaweedFS's native `identities`
+format with the matching credential pair and `Read`, `Write`, `List`, `Tagging`
+and bucket-administration permissions. The bundled server creates the private
+`pleey-media` bucket. Anonymous origin access must remain disabled.
+
+For external S3-compatible storage, set `PLEEY_BUNDLED_STORAGE_REPLICAS=0`,
+`PLEEY_STORAGE_ENDPOINT`, `PLEEY_STORAGE_BUCKET`, `PLEEY_STORAGE_REGION` and
+`PLEEY_MEDIA_PUBLIC_BASE_URL`. Set `PLEEY_STORAGE_FORCE_PATH_STYLE` for the provider
+and `PLEEY_STORAGE_REQUIRE_HTTPS=true` when both endpoints use HTTPS. The two
+credential files remain required; bundled storage configuration and data are
+unused. The public delivery endpoint must honor the signed S3 read requests.
+
+Bundled storage uses HTTP on the private network; public signed delivery uses the
+HTTPS gateway. Disabling storage HTTPS for that private hop does not disable
+public TLS. See [media access](../development/backend/operations.md#quiz-media-operations).
+
+### Email and CAPTCHA
+
+Email uses the configured external SMTP provider. Only the ordinary worker
+receives SMTP credentials. Empty credential files are allowed when the provider
+requires neither username nor password. TLS is required by default.
+
+For bundled Valkey, provision a private ACL configuration:
 
 ```text
 bind 0.0.0.0
@@ -54,32 +112,19 @@ user default reset on nopass -@all +ping
 user pleey on >PROVISIONED_PASSWORD ~* &* +@all
 ```
 
-`storage.json` uses SeaweedFS's native `identities` format with one credential
-pair and the required `Read`, `Write`, `List`, `Tagging` and bucket-administration
-permissions. The bundled mini server creates the private `pleey-media` bucket.
-Both runtime credential files must match that identity. Public media requests
-pass through the signed-read proxy; anonymous origin reads must remain disabled.
+`valkey-url` contains the matching `redis://pleey:PASSWORD@valkey:6379` URI.
+`cap-secret` is an independent random secret of at least 32 bytes. To use external
+Valkey, set `PLEEY_BUNDLED_VALKEY_REPLICAS=0` and provide its authenticated URI
+in `valkey-url`.
 
-The bundled storage API uses HTTP only on the private network. The browser
-origin and media delivery use HTTPS. `MEDIA_REQUIRE_HTTPS=false` reflects the
-private storage hop; it does not change public gateway TLS or recovery-link
-validation. See [media access](../development/backend/operations.md#quiz-media-operations).
+## Operations
 
-```sh
-docker compose --env-file installation.env --env-file compose.images.env \
-  -f docker/compose/production.yaml pull
-docker compose --env-file installation.env --env-file compose.images.env \
-  -f docker/compose/production.yaml up -d --wait --wait-timeout 240
-```
+Console logs and health work without an OpenTelemetry collector. Export to an
+existing collector with `PLEEY_OTLP_ENDPOINT` when needed.
 
-The migration task completes before HTTP startup; the HTTP schema gate verifies
-committed migration history before accepting traffic. Check `logs backend-migrate`
-and `logs backend-http` if readiness fails. Console logs and health work without
-an OpenTelemetry collector. Export to an existing collector with
-`PLEEY_OTLP_ENDPOINT` when needed.
-
-For updates, enter maintenance, take a verified recovery set, replace the release
-bundle and image settings, then recreate the migration task and application with
-`up -d --force-recreate --wait`. Keep the same Compose project identity and data
-paths. A normal `down` preserves the database volume; `down --volumes` destroys
-it. Never use development seed or test scripts against this installation.
+For updates, enter maintenance outside active parties, take a verified recovery
+set, replace the release bundle and image settings, then recreate the migration
+task and application with `up -d --force-recreate --wait`. Keep the Compose project
+identity and data paths. A normal `down` preserves the database volume;
+`down --volumes` destroys it. Never use development seeds or test scripts against
+this installation. See [recovery](./recovery.md).

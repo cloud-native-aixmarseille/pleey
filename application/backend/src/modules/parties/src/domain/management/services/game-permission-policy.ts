@@ -1,8 +1,43 @@
 import type { GamePermissions } from '@pleey/backend-games/contracts';
 import { CreatePartyDisabledReason, LaunchReadinessDisabledReason } from '@pleey/backend-games/contracts';
 import type { ActionPermission } from '@pleey/domain/permissions';
+import {
+  ActivePartyExistsError,
+  GameAlreadyHasActivePartyError,
+  HostAlreadyHasActivePartyForGameError,
+  PartyStagesNotAvailableError,
+} from '../../errors/index.js';
 
 export class GamePermissionPolicy {
+  assertCanCreate(input: {
+    gameId: string;
+    hostUserId: string;
+    stageCount: number;
+    gameConflict: { partyId: string; hostUserId: string } | null;
+    hostConflicts: readonly { partyId: string; gameId: string }[];
+  }): void {
+    const permission = this.resolve({
+      hasActiveParty: input.gameConflict !== null,
+      hasHostConflictForAnotherGame: input.hostConflicts.some((party) => party.gameId !== input.gameId),
+      stageCount: input.stageCount,
+    }).createParty;
+    if (permission.allowed) return;
+    const context = { gameId: input.gameId, hostUserId: input.hostUserId };
+    if (permission.reason === CreatePartyDisabledReason.NO_STAGES_AVAILABLE)
+      throw new PartyStagesNotAvailableError({ ...context, stageCount: input.stageCount });
+    if (permission.reason === CreatePartyDisabledReason.ACTIVE_PARTY_EXISTS) {
+      const Conflict =
+        input.gameConflict?.hostUserId === input.hostUserId
+          ? HostAlreadyHasActivePartyForGameError
+          : GameAlreadyHasActivePartyError;
+      throw new Conflict({ ...context, activePartyId: input.gameConflict?.partyId });
+    }
+    throw new ActivePartyExistsError({
+      ...context,
+      conflictingPartyIds: input.hostConflicts.map((party) => party.partyId),
+    });
+  }
+
   resolve({
     hasActiveParty,
     hasHostConflictForAnotherGame,

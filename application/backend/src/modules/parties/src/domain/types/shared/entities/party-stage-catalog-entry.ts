@@ -8,6 +8,7 @@ interface PartyStageActionCatalogEntry {
 }
 interface PartyStageMediaCatalogEntry {
   readonly id?: string;
+  readonly legacyId?: string;
   readonly mimeType: string;
   readonly uri: string;
 }

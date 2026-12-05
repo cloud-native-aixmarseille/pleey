@@ -1,7 +1,7 @@
 import { backendTestIdentifiers } from '@pleey/backend-primitives/testing';
 import { QuizQuestionType } from '../../../domain/types/quiz/entities/quiz-question.js';
 
-export type QuizQuestionRecordFixtureParams = {
+type QuizQuestionRecordFixtureParams = {
   id?: string;
   quizId?: string;
   position?: number;

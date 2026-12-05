@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { type Prisma } from '@pleey/backend-database/client';
+import type { mediaAssets } from '@pleey/backend-database/schema';
 
 export function createMediaAssetRecordFixture(
-  overrides: Partial<Prisma.MediaAssetCreateInput> = {},
-): Prisma.MediaAssetCreateInput {
+  overrides: Partial<typeof mediaAssets.$inferInsert> = {},
+): typeof mediaAssets.$inferInsert {
   const id = randomUUID();
   return {
     id,

@@ -1,3 +1,4 @@
+import { PartyRole, PartyStatus } from '@pleey/domain/party';
 import 'reflect-metadata';
 import { GameIdentifier } from '@pleey/backend-games/application';
 import { CreatePartyUseCase, ListPartiesUseCase } from '@pleey/backend-parties/application';
@@ -17,8 +18,8 @@ describe('PartyManagementResolver', () => {
         partyId: backendTestIdentifiers.party(14),
         gameId: backendTestIdentifiers.game(11),
         pin: '123456',
-        status: 'WAITING',
-        role: 'HOST',
+        status: PartyStatus.WAITING,
+        role: PartyRole.HOST,
         createdAt: new Date('2026-03-12T00:00:00.000Z'),
       }),
     };
@@ -29,8 +30,8 @@ describe('PartyManagementResolver', () => {
             partyId: backendTestIdentifiers.party(14),
             gameId: backendTestIdentifiers.game(11),
             pin: '123456',
-            status: 'WAITING',
-            role: 'HOST',
+            status: PartyStatus.WAITING,
+            role: PartyRole.HOST,
             createdAt: new Date('2026-03-12T00:00:00.000Z'),
           },
         ],
@@ -61,6 +62,7 @@ describe('PartyManagementResolver', () => {
     // Act
     const result = await resolver.createParty(input, {
       req: {
+        session: { session: { id: 'synthetic-current-session' } },
         user: {
           id: HOST_USER_ID,
         },
@@ -71,6 +73,7 @@ describe('PartyManagementResolver', () => {
     expect(createPartyUseCase.execute).toHaveBeenCalledWith({
       gameId: backendTestIdentifiers.game(11),
       hostUserId: HOST_USER_ID,
+      sessionId: 'synthetic-current-session',
       privatePartyPassword: 'secret42',
       themeIdOverride: 'solar-grid',
     });
@@ -87,6 +90,7 @@ describe('PartyManagementResolver', () => {
     // Act
     const result = await resolver.listParties(input, {
       req: {
+        session: { session: { id: 'synthetic-current-session' } },
         user: {
           id: HOST_USER_ID,
         },
@@ -105,8 +109,8 @@ describe('PartyManagementResolver', () => {
           partyId: backendTestIdentifiers.party(14),
           gameId: backendTestIdentifiers.game(11),
           pin: '123456',
-          status: 'WAITING',
-          role: 'HOST',
+          status: PartyStatus.WAITING,
+          role: PartyRole.HOST,
           createdAt: new Date('2026-03-12T00:00:00.000Z'),
         },
       ],

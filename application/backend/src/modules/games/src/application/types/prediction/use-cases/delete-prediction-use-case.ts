@@ -3,7 +3,7 @@ import { ProjectAccessService } from '@pleey/backend-workspaces/api';
 import type { GameTypeId } from '@pleey/domain/game';
 import { type UserId } from '@pleey/domain/identity';
 import {
-  PredictionHasActivePartyError,
+  PredictionHasPartiesError,
   PredictionNotFoundError,
 } from '../../../../domain/types/prediction/errors/index.js';
 import type { PredictionManagementRepository } from '../../../../domain/types/prediction/ports/prediction-management.repository.js';
@@ -25,8 +25,8 @@ export class DeletePredictionUseCase {
 
     await this.accessGuard.assertCanManageProject(prediction.projectId, userId);
 
-    if (await this.predictionRepository.hasActiveParty(prediction.gameId)) {
-      throw new PredictionHasActivePartyError({
+    if (await this.predictionRepository.hasParties(prediction.gameId)) {
+      throw new PredictionHasPartiesError({
         gameId: prediction.gameId,
         predictionId: prediction.id,
       });

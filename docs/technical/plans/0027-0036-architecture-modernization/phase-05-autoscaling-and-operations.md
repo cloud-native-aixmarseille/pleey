@@ -44,13 +44,13 @@ Keep domain/application code independent of Prometheus and Kubernetes. Expose bo
 
 ### 2. Add optional ordinary-worker scaling
 
-Add schema-validated Helm configuration per worker pool. Use ordinary Deployments and HPA/Prometheus Adapter, retaining fixed-count mode without those optional metrics resources. Enabling this autoscaling requires PostgreSQL and separate worker processes; reject it for PGlite's combined exclusive owner.
+Add schema-validated Helm configuration per worker pool. Use ordinary Deployments and HPA/Prometheus Adapter, retaining fixed-count mode without those optional metrics resources. Enabling this autoscaling requires PostgreSQL and separate worker processes; reject incompatible colocated role selections.
 
 Apply [P05-P's pool configuration boundary](../../architecture/adr/0035-operate-game-workers-with-safe-drain-and-recovery.md#ordinary-worker-pool-configuration-review), validated on 2026-12-01: extend `backend.roles.worker.pools` with optional autoscaling while preserving the names, bindings and fixed execution settings introduced with Phase 03. Each PostgreSQL pool has one Deployment using the same worker artifact; replicas run the same registered handlers. Validate known capability-compatible queues, one pool definition per queue, complete enabled-queue coverage and one replica-count mode. Keep pool settings in startup composition and native queue adapters, outside business handlers.
 
 Require at least one consumer for every enabled pool. Set maximum replicas and per-process concurrency from tested CPU/memory, storage, downstream delivery and total database connection budgets. Preserve reserved short delivery capacity so media jobs cannot starve lifecycle starts or identity maintenance. Do not transfer running functions, wait for the full queue to empty or add Temporal/OpenKruise to ordinary workers.
 
-Include simultaneous pool maxima and temporary rollout overlap in the connection/resource budget, alongside HTTP, realtime, coordination and shared database-service demand. Do not infer sufficient database capacity from each pool being valid in isolation. Keep Compose fixed counts and PGlite's single combined owner on the same queue/handler configuration boundary; autoscaling does not introduce another provider or runtime package.
+Include simultaneous pool maxima and temporary rollout overlap in the connection/resource budget, alongside HTTP, realtime, coordination and shared database-service demand. Do not infer sufficient database capacity from each pool being valid in isolation. Keep Compose fixed counts and colocated consumers on the same queue/handler configuration boundary; autoscaling does not introduce another provider or runtime package.
 
 HPA owns replicas only when enabled. Preserve stable resources when switching between fixed and HPA modes; Helm/GitOps must not race the selected count owner. Reuse compatible cluster metrics facilities and provide exact installation requirements without deleting shared resources on uninstall. Compose remains fixed-count with the existing automatic lifecycle behavior.
 

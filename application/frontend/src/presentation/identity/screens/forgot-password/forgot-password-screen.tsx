@@ -1,3 +1,4 @@
+import { useCapabilities } from '../../../shared/contexts/capabilities-context';
 import { FormSection } from '../../../shared/forms/form-section';
 import { PresentationForm } from '../../../shared/forms/presentation-form';
 import { SubmitButton } from '../../../shared/forms/submit-button';
@@ -14,6 +15,7 @@ import { useForgotPasswordScreenState } from './use-forgot-password-screen-state
 
 export function ForgotPasswordScreen() {
   const { t } = usePresentationTranslation();
+  const { email } = useCapabilities();
   const { captcha, form, isSubmitted, errorMessage } = useForgotPasswordScreenState();
 
   return (
@@ -23,7 +25,9 @@ export function ForgotPasswordScreen() {
         title={isSubmitted ? t('auth.forgotPassword.success.title') : t('auth.forgotPassword.title')}
         subtitle={isSubmitted ? undefined : t('auth.forgotPassword.subtitle')}
       >
-        {isSubmitted ? (
+        {!email ? (
+          <StatusBanner>{t('auth.forgotPassword.manualRecovery')}</StatusBanner>
+        ) : isSubmitted ? (
           <ContentStack>
             <StatusBanner tone="success">{t('auth.forgotPassword.success.message')}</StatusBanner>
             <InlineTextLink to="/identity/sign-in">{t('auth.forgotPassword.success.cta')}</InlineTextLink>

@@ -3,6 +3,38 @@ import { checkStaticModuleLoading } from "./check-static-module-loading.mjs";
 import { createArchitectureFixture } from "./test-utils/architecture-fixture.ts";
 
 describe("architecture enforcement", () => {
+  it("recognizes consumed namespace exports while still reporting unrelated dead exports", () => {
+    // Arrange
+    const fixture = createArchitectureFixture();
+    onTestFinished(() => fixture.close());
+    fixture.write("exports-check/relations.ts", "export const relation = {}; export const anotherRelation = {};");
+    fixture.write("exports-check/runtime.ts", "export function startRuntime() {}");
+    fixture.write("exports-check/screen.tsx", "export function Screen() { return null; }");
+    fixture.write(
+      "exports-check/main.ts",
+      "import * as relations from './relations.js'; async function start() { const { startRuntime } = await import('./runtime.js'); startRuntime({ ...relations }); } const Screen = lazy(() => import('./screen').then(module => ({ default: module.Screen })));",
+    );
+    fixture.write(
+      "exports-check/runtime.spec.ts",
+      "import { startRuntime } from './runtime.js'; import { relation } from './relations.js'; import { Screen } from './screen';",
+    );
+    // Act + Assert
+    const consumed = fixture.checkExports();
+    expect(consumed.status, consumed.stdout + consumed.stderr).toBe(0);
+    const production = fixture.checkTestOnlyExports();
+    expect(production.status, production.stdout + production.stderr).toBe(0);
+    fixture.write("exports-check/unused.ts", "export const obsolete = 1;");
+    fixture.write(
+      "exports-check/screen.tsx",
+      "export function Screen() { return null; } export const unusedScreenHelper = 1;",
+    );
+    const unused = fixture.checkExports();
+    expect(unused.status).toBe(1);
+    expect(unused.stdout).toContain("obsolete");
+    expect(unused.stdout).toContain("unusedScreenHelper");
+    expect(unused.stdout).not.toContain("relation (never imported)");
+  });
+
   it("accepts public workspace imports, including types and literal dynamic imports", () => {
     // Arrange
     const fixture = createArchitectureFixture();
@@ -124,6 +156,10 @@ describe("architecture enforcement", () => {
   it.each([
     ["import('@pleey/backend-identity/public')", false],
     ["require.resolve('@pleey/backend-identity/public')", false],
+    [
+      "interface Capabilities { require(capability: string): void; } class Flags { require(capability: string) {} }",
+      false,
+    ],
     ["import(moduleName)", true],
     ["require(moduleName)", true],
     ["require.resolve(moduleName)", true],

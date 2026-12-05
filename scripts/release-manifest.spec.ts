@@ -9,7 +9,15 @@ const input = {
   repository: "pleey/project",
   migrations: [{ name: "20261201000000_schema", checksum: "c".repeat(64) }],
   metadata: Object.fromEntries(
-    ["backend-http", "backend-migrate", "frontend-web"].map((role) => [
+    [
+      "backend-http",
+      "backend-realtime",
+      "backend-worker",
+      "backend-bundle",
+      "backend-migrate",
+      "backend-admin",
+      "frontend-web",
+    ].map((role) => [
       role,
       {
         registry: "ghcr.io",
@@ -33,7 +41,7 @@ describe("coordinated release artifacts", () => {
       const image =
         role === "frontend-web"
           ? deployment.helm["frontend-web"].image
-          : deployment.helm.backend.roles[role === "backend-http" ? "http" : "migrate"].image;
+          : deployment.helm.backend.roles[role.slice("backend-".length)].image;
       expect(`${image.repository}@${image.digest}`).toBe((value as { reference: string }).reference);
     }
     expect(manifest.schema.minimum).toBe(manifest.schema.maximum);

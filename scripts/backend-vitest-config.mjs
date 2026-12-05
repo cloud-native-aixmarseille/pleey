@@ -7,6 +7,8 @@ export function createBackendVitestConfig(configUrl) {
     ssr: { resolve: { conditions: ["pleey-source", "node", "development"] } },
     test: {
       globals: true,
+      // Bound concurrent WASM/database fixtures; CPU saturation must not masquerade as a protocol timeout.
+      maxWorkers: 2,
       environment: "node",
       setupFiles: [fileURLToPath(new URL("./backend-vitest-setup.mjs", import.meta.url))],
       include: ["src/**/*.spec.ts", "test/**/*.spec.ts"],

@@ -32,6 +32,14 @@ Use one application mutation boundary for answers, admission, host actions, time
 
 A command carries semantic ID, relevant execution ID, controller context and validated business input. Derive actor/permission on the server. Receipt uniqueness is party plus actor scope plus command ID; hash business fields, excluding transport/session IDs, runtime epoch and controller generation.
 
+Password commands retain the native salted scrypt verifier as their private
+receipt comparison value. Never include a password or fast password fingerprint
+in a generic semantic digest. Compare retries through the existing password
+service outside the party lane and transaction, then recheck current authority
+and the unchanged receipt before returning its safe outcome. Concurrent duplicate
+commands reconcile against the committed verifier; a retry never reinstates an
+old password after a later replacement.
+
 Within one short transaction:
 
 1. Obtain the needed locks in a consistent order; validate authority against database time after locking.
@@ -105,3 +113,98 @@ Declare hardware, network, package versions, storage, replicas and connection bu
 ## Consequences and implementation gates
 
 This preserves durable effects with explicit authority and recovery, at the cost of write-path transactions, lease maintenance, retained history and measured scheduling. Phase 02 delivers revocation/takeover/close ordering, receipt cleanup, stale-writer/publication rejection, bounded queues, immutable content, deletion/relocation integrity and local crash scoring. Use the upstream lock-store contract and actual PostgreSQL/PGlite integration. Phase 04 extends the same implementation to distributed ownership, safe drain and handover, proving both load profiles without deferring core correctness.
+
+## Password receipt hardening (2026-12-04)
+
+Review of CodeQL findings 33 and 34 exposed a cheaper password-guessing path in
+the initial implementation: the command receipt hashed a password-derived HMAC,
+while admission used salted scrypt. HKDF purpose separation did not change that
+cost if both the database and authentication secret were exposed.
+[HKDF does not supply password stretching](https://www.rfc-editor.org/rfc/rfc5869.html#section-4).
+
+The receipt now retains the existing native password verifier with a command-kind
+tag, bypassing the generic SHA-256 digest. The application uses the existing
+bounded password service for hashing and retry comparison. The first transaction
+either commits the replacement or returns a private verifier from an authorized
+existing receipt. After a successful comparison outside the party lane, a second
+transaction rechecks authority and that exact receipt without applying another
+password change. Missing receipts fail closed. No verifier reaches the browser.
+
+This removes the weaker comparison value without adding cryptographic primitives
+or changing native password parameters. A retry requires an additional scrypt
+comparison and short transaction; unrelated gameplay remains outside that work.
+PostgreSQL regressions cover concurrent duplicate commands, old-command replay
+after a later replacement, revocation or receipt removal during verification,
+and conflicts with non-password commands. The six focused unit/integration cases
+passed locally in 3.26 seconds; this is regression evidence, not a load benchmark
+or a substitute for the subsequent CodeQL scan.
+
+## Phase 02 answer-burst qualification (2026-12-03)
+
+The first single-worker implementation used one transaction per answer. A native
+SDK load generator in a separate Node process measured p95 1,191 ms and p99
+1,271 ms for three simultaneous 200-player bursts. This failed the approved
+250/500 ms limits, although the individual persistence operations averaged about
+6 ms. Serial transaction overhead accumulated within the authoritative party.
+
+The implementation now uses the bounded ordered batches allowed above: at most
+64 adjacent answers, coalesced for one event-loop turn inside the same `p-queue`
+lane. Host, timer, controller and identity operations seal the pending batch.
+Each answer retains current session/membership checks, its semantic fingerprint,
+receipt, revision and deadline decision. SQL commits the accepted effects and
+receipts together; invalid commands receive individual failures. A transaction
+failure rolls back the complete batch. Replies and projection follow commit.
+
+| Measured workload                             | Durable confirmations | p95    | p99    |
+| --------------------------------------------- | --------------------- | ------ | ------ |
+| Three simultaneous 200-player bursts          | 600                   | 132 ms | 172 ms |
+| Same bursts with native pg-boss guest cleanup | 600                   | 91 ms  | 127 ms |
+
+These are independent local samples, not evidence that background work improves
+latency. Both retained all 600 results. The cleanup run queued 400 unused guests,
+used two consumers and completed four retirements during play. It shared the
+serving process's ten-connection pool. Environment: Node 26.14.0, PostgreSQL 19.0
+in a local container, Intel Core i7-10750H at 2.60 GHz, 12 available hardware
+threads, 32.4 GB RAM and loopback TCP. The room used the production 50 ms patch
+interval, 10-second lease, 512-connection limit and 1,024-command admission budget.
+Event-loop p99 was 315.6 ms in the cleanup sample, including round transitions.
+
+A later run of the same cleanup workload retained all 600 answers with p95
+77.3 ms, p99 113.5 ms and maximum 113.6 ms. Two retirements completed during play;
+event-loop p99 was 211.8 ms. The scenario took 13.58 seconds on the same declared
+hardware and network. These are local samples, not a capacity claim for a shared
+production host or the distributed profiles.
+
+The [CI qualification run](https://github.com/cloud-native-aixmarseille/pleey/actions/runs/47199644628)
+repeated all 600 answers with p95 62.3 ms, p99 88.6 ms and maximum 88.7 ms.
+Its runner exposed four AMD EPYC 9V74 CPUs and 16.76 GB RAM, with Node 26.14.0,
+PostgreSQL in a local container and loopback TCP from the separate client process.
+It retained the ten-connection pool and two cleanup consumers; two retirements
+completed during play. Event-loop p99 was 194.0 ms. This remains a measured
+single-worker workload, with no claim about physical mobile networks.
+
+The opt-in scenario is maintained in `party-load.int.spec.ts` in the realtime
+runtime (`PLEEY_RUN_LOAD_TESTS=true`, `PLEEY_TEST_DATABASE_URL` set). It includes
+failed commands in its outcome and asserts the latency bounds. Existing database
+checks cover replay, changed credentials/controllers, deadlines and rollback;
+additional lane checks cover batch admission, host barriers and shutdown.
+
+This evidence qualifies this measured answer workload. Browser feedback, impaired
+networks, production-image resource limits, CPU-heavy media contention and the
+Phase 04 distributed profiles still require their own measurements.
+
+## Packaged crash recovery qualification (2026-12-03)
+
+The Kind lifecycle rehearsal killed the Node process inside the minimal bundle
+image with `SIGKILL`, bypassing shutdown hooks. Two native clients had joined a
+party and one had received a durable answer acknowledgement while the round was
+still open. All clients disconnected before the kill. Kubernetes restarted the
+container with a new process incarnation; pg-boss startup activation reconstructed
+the party without a browser request and acquired a higher ownership generation.
+The party waited paused for the host, the open round became interrupted and
+excluded from scoring, and its accepted answer and receipt remained unchanged.
+
+This verifies the packaged single-owner crash boundary. Native integration tests
+separately exercise stale writes/publication, delayed lease grants and local
+deadlines. It does not qualify Phase 04's cross-worker handover or recovery-time
+targets. The maintained check is in `check-kubernetes-lifecycle.mjs`.

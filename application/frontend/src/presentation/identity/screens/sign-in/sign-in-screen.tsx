@@ -9,13 +9,24 @@ import { SupportingText } from '../../../shared/ui/layout/typography';
 import { InlineTextLink } from '../../../shared/ui/navigation/links';
 import { AuthFormCard } from '../shared/components/auth-form-card';
 import { AuthLayout } from '../shared/components/auth-layout';
+import { GuestLinkChoice } from '../shared/components/guest-link-choice';
+import { IdentityLinkingStatus } from '../shared/components/identity-linking-status';
 import { ActiveSessionPanel } from './active-session-panel';
 import { useSignInScreenState } from './use-sign-in-screen-state';
 
 export function SignInScreen() {
   const { t } = usePresentationTranslation();
-  const { errorMessage, form, handleNavigateDashboard, handleSignOut, hasRestoredSession, user } =
-    useSignInScreenState();
+  const {
+    errorMessage,
+    linkGuest,
+    setLinkGuest,
+    form,
+    handleNavigateDashboard,
+    handleSignOut,
+    hasRestoredSession,
+    identityBusy,
+    user,
+  } = useSignInScreenState();
 
   return (
     <AuthLayout>
@@ -71,10 +82,12 @@ export function SignInScreen() {
                 </ContentStack>
               </FormSection>
 
+              <GuestLinkChoice value={linkGuest} onChange={setLinkGuest} />
+              <IdentityLinkingStatus />
               <StatusBanner tone="error">{errorMessage}</StatusBanner>
 
               <SubmitButton
-                disabled={!hasRestoredSession}
+                disabled={!hasRestoredSession || identityBusy}
                 label={t('auth.signIn.submitCta')}
                 submittingLabel={t('auth.signIn.submittingCta')}
               />

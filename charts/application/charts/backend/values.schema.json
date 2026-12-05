@@ -21,9 +21,7 @@
             "minLength": 1
           }
         },
-        "required": [
-          "name"
-        ]
+        "required": ["name"]
       }
     },
     "global": {
@@ -40,12 +38,6 @@
             "NODE_ENV": {
               "type": "string"
             },
-            "JWT_ACCESS_EXPIRES_IN_SECONDS": {
-              "type": "string"
-            },
-            "JWT_REFRESH_EXPIRES_IN_SECONDS": {
-              "type": "string"
-            },
             "MEDIA_STORAGE_ENDPOINT": {
               "type": "string"
             },
@@ -56,19 +48,13 @@
               "type": "string"
             },
             "MEDIA_STORAGE_FORCE_PATH_STYLE": {
-              "enum": [
-                "true",
-                "false"
-              ]
+              "enum": ["true", "false"]
             },
             "MEDIA_PUBLIC_BASE_URL": {
               "type": "string"
             },
             "MEDIA_REQUIRE_HTTPS": {
-              "enum": [
-                "true",
-                "false"
-              ]
+              "enum": ["true", "false"]
             },
             "MEDIA_ACCESS_TTL_SECONDS": {
               "type": "string"
@@ -86,10 +72,7 @@
               "type": "string"
             },
             "FRONTEND_REQUIRE_HTTPS": {
-              "enum": [
-                "true",
-                "false"
-              ]
+              "enum": ["true", "false"]
             },
             "SMTP_HOST": {
               "type": "string"
@@ -101,64 +84,37 @@
               "type": "string"
             },
             "SMTP_SECURE": {
-              "enum": [
-                "true",
-                "false"
-              ]
+              "enum": ["true", "false"]
             },
             "SMTP_REQUIRE_TLS": {
-              "enum": [
-                "true",
-                "false"
-              ]
+              "enum": ["true", "false"]
             },
             "PASSWORD_RESET_TOKEN_LIFETIME_MINUTES": {
-              "type": "string"
-            },
-            "CORS_ORIGIN": {
               "type": "string"
             },
             "TRUSTED_PROXY_CIDRS": {
               "type": "string"
             },
             "PORT": {
-              "type": "string"
-            },
-            "PARTY_SESSION_RECOVERY_WINDOW_MS": {
-              "type": "string"
+              "const": "3000"
             },
             "PLAYABLE_CONTENT_IMPORT_MAX_FILE_SIZE_BYTES": {
               "type": "string"
             },
             "GRAPHQL_GRAPHIQL_ENABLED": {
-              "enum": [
-                "true",
-                "false"
-              ]
+              "enum": ["true", "false"]
             },
             "GRAPHQL_INTROSPECTION_ENABLED": {
-              "enum": [
-                "true",
-                "false"
-              ]
+              "enum": ["true", "false"]
             },
             "OTEL_CONSOLE_DIAGNOSTICS_ENABLED": {
-              "enum": [
-                "true",
-                "false"
-              ]
+              "enum": ["true", "false"]
             },
             "OTEL_CONSOLE_EXPORTERS_ENABLED": {
-              "enum": [
-                "true",
-                "false"
-              ]
+              "enum": ["true", "false"]
             },
             "OTEL_CONSOLE_LOGS_ENABLED": {
-              "enum": [
-                "true",
-                "false"
-              ]
+              "enum": ["true", "false"]
             },
             "FEEDBACK_URL": {
               "type": "string"
@@ -171,15 +127,61 @@
             },
             "I18N_WATCH_ENABLED": {
               "type": "string",
-              "enum": [
-                "false"
-              ]
+              "enum": ["false"]
+            },
+            "REALTIME_PORT": {
+              "const": "3001"
+            },
+            "PLEEY_CAPABILITY_EMAIL": {
+              "enum": ["true", "false"]
+            },
+            "PLEEY_CAPABILITY_MEDIA": {
+              "enum": ["true", "false"]
+            },
+            "PLEEY_CAPABILITY_IMPORTS": {
+              "enum": ["true", "false"]
+            },
+            "PLEEY_CAPABILITY_CAPTCHA": {
+              "enum": ["true", "false"]
+            },
+            "PLEEY_CAPABILITY_DISTRIBUTED_PARTIES": {
+              "const": "false"
+            },
+            "REALTIME_LEASE_DURATION_MS": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "REALTIME_LOCK_TIMEOUT_MS": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "REALTIME_MAXIMUM_PENDING_COMMANDS": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "REALTIME_PATCH_INTERVAL_MS": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "REALTIME_RECONNECTION_SECONDS": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "REALTIME_MAX_CONNECTIONS_PER_PARTY": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "REALTIME_MAX_MESSAGES_PER_SECOND": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "MAIL_CONCURRENCY": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
             }
           },
           "required": [
             "NODE_ENV",
-            "JWT_ACCESS_EXPIRES_IN_SECONDS",
-            "JWT_REFRESH_EXPIRES_IN_SECONDS",
             "MEDIA_STORAGE_ENDPOINT",
             "MEDIA_STORAGE_REGION",
             "MEDIA_STORAGE_BUCKET",
@@ -198,10 +200,8 @@
             "SMTP_SECURE",
             "SMTP_REQUIRE_TLS",
             "PASSWORD_RESET_TOKEN_LIFETIME_MINUTES",
-            "CORS_ORIGIN",
             "TRUSTED_PROXY_CIDRS",
             "PORT",
-            "PARTY_SESSION_RECOVERY_WINDOW_MS",
             "PLAYABLE_CONTENT_IMPORT_MAX_FILE_SIZE_BYTES",
             "GRAPHQL_GRAPHIQL_ENABLED",
             "GRAPHQL_INTROSPECTION_ENABLED",
@@ -228,48 +228,7 @@
                   "minLength": 1
                 }
               },
-              "required": [
-                "name",
-                "key"
-              ]
-            },
-            "JWT_SECRET": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "name": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 253
-                },
-                "key": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              },
-              "required": [
-                "name",
-                "key"
-              ]
-            },
-            "JWT_REFRESH_SECRET": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "name": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 253
-                },
-                "key": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              },
-              "required": [
-                "name",
-                "key"
-              ]
+              "required": ["name", "key"]
             },
             "CAP_SECRET": {
               "type": "object",
@@ -285,10 +244,7 @@
                   "minLength": 1
                 }
               },
-              "required": [
-                "name",
-                "key"
-              ]
+              "required": ["name", "key"]
             },
             "VALKEY_URL": {
               "type": "object",
@@ -304,10 +260,7 @@
                   "minLength": 1
                 }
               },
-              "required": [
-                "name",
-                "key"
-              ]
+              "required": ["name", "key"]
             },
             "MEDIA_STORAGE_ACCESS_KEY_ID": {
               "type": "object",
@@ -323,10 +276,7 @@
                   "minLength": 1
                 }
               },
-              "required": [
-                "name",
-                "key"
-              ]
+              "required": ["name", "key"]
             },
             "MEDIA_STORAGE_SECRET_ACCESS_KEY": {
               "type": "object",
@@ -342,10 +292,7 @@
                   "minLength": 1
                 }
               },
-              "required": [
-                "name",
-                "key"
-              ]
+              "required": ["name", "key"]
             },
             "SMTP_USER": {
               "type": "object",
@@ -361,10 +308,7 @@
                   "minLength": 1
                 }
               },
-              "required": [
-                "name",
-                "key"
-              ]
+              "required": ["name", "key"]
             },
             "SMTP_PASSWORD": {
               "type": "object",
@@ -380,10 +324,7 @@
                   "minLength": 1
                 }
               },
-              "required": [
-                "name",
-                "key"
-              ]
+              "required": ["name", "key"]
             },
             "OTEL_EXPORTER_OTLP_HEADERS": {
               "type": "object",
@@ -399,21 +340,26 @@
                   "minLength": 1
                 }
               },
-              "required": [
-                "name",
-                "key"
-              ]
+              "required": ["name", "key"]
+            },
+            "BETTER_AUTH_SECRET": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["name", "key"]
             }
           },
-          "required": [
-            "DATABASE_URL",
-            "JWT_SECRET",
-            "JWT_REFRESH_SECRET",
-            "CAP_SECRET",
-            "VALKEY_URL",
-            "MEDIA_STORAGE_ACCESS_KEY_ID",
-            "MEDIA_STORAGE_SECRET_ACCESS_KEY"
-          ]
+          "required": ["DATABASE_URL"]
         },
         "secretRevision": {
           "type": "string"
@@ -436,147 +382,19 @@
                   "minLength": 1
                 }
               },
-              "required": [
-                "name",
-                "key"
-              ]
+              "required": ["name", "key"]
             }
           ]
         }
       },
-      "required": [
-        "environment",
-        "secrets",
-        "secretRevision"
-      ]
+      "required": ["environment", "secrets", "secretRevision"]
     },
     "roles": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "http": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "enabled": {
-              "type": "boolean"
-            },
-            "image": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "repository": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "tag": {
-                  "type": "string"
-                },
-                "digest": {
-                  "type": "string",
-                  "pattern": "^(sha256:[a-f0-9]{64})?$"
-                },
-                "pullPolicy": {
-                  "enum": [
-                    "IfNotPresent",
-                    "Always",
-                    "Never"
-                  ]
-                }
-              },
-              "required": [
-                "repository",
-                "tag",
-                "digest",
-                "pullPolicy"
-              ],
-              "anyOf": [
-                {
-                  "properties": {
-                    "tag": {
-                      "minLength": 1
-                    }
-                  }
-                },
-                {
-                  "properties": {
-                    "digest": {
-                      "minLength": 1
-                    }
-                  }
-                }
-              ]
-            },
-            "replicas": {
-              "const": 1
-            },
-            "resources": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "requests": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "string"
-                  }
-                },
-                "limits": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "string"
-                  }
-                }
-              },
-              "required": [
-                "requests",
-                "limits"
-              ]
-            },
-            "podAnnotations": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "string"
-              }
-            },
-            "nodeSelector": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "string"
-              }
-            },
-            "tolerations": {
-              "type": "array",
-              "items": {
-                "type": "object"
-              }
-            },
-            "affinity": {
-              "type": "object"
-            },
-            "topologySpreadConstraints": {
-              "type": "array",
-              "items": {
-                "type": "object"
-              }
-            },
-            "terminationGracePeriodSeconds": {
-              "type": "integer",
-              "minimum": 15,
-              "maximum": 300
-            }
-          },
-          "required": [
-            "enabled",
-            "image",
-            "replicas",
-            "resources",
-            "podAnnotations",
-            "nodeSelector",
-            "tolerations",
-            "affinity",
-            "topologySpreadConstraints",
-            "terminationGracePeriodSeconds"
-          ]
+          "$ref": "#/$defs/servingRole"
         },
         "migrate": {
           "type": "object",
@@ -601,19 +419,10 @@
                   "pattern": "^(sha256:[a-f0-9]{64})?$"
                 },
                 "pullPolicy": {
-                  "enum": [
-                    "IfNotPresent",
-                    "Always",
-                    "Never"
-                  ]
+                  "enum": ["IfNotPresent", "Always", "Never"]
                 }
               },
-              "required": [
-                "repository",
-                "tag",
-                "digest",
-                "pullPolicy"
-              ],
+              "required": ["repository", "tag", "digest", "pullPolicy"],
               "anyOf": [
                 {
                   "properties": {
@@ -648,10 +457,7 @@
                   }
                 }
               },
-              "required": [
-                "requests",
-                "limits"
-              ]
+              "required": ["requests", "limits"]
             },
             "podAnnotations": {
               "type": "object",
@@ -696,12 +502,62 @@
             "backoffLimit",
             "activeDeadlineSeconds"
           ]
+        },
+        "worker": {
+          "$ref": "#/$defs/servingRole"
+        },
+        "realtime": {
+          "$ref": "#/$defs/singleRealtimeRole"
+        },
+        "bundle": {
+          "$ref": "#/$defs/singleRealtimeRole"
+        },
+        "admin": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "image": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tag": {
+                  "type": "string"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^(sha256:[a-f0-9]{64})?$"
+                },
+                "pullPolicy": {
+                  "enum": ["IfNotPresent", "Always", "Never"]
+                }
+              },
+              "required": ["repository", "tag", "digest", "pullPolicy"],
+              "anyOf": [
+                {
+                  "properties": {
+                    "tag": {
+                      "minLength": 1
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "digest": {
+                      "minLength": 1
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "required": ["image"]
         }
       },
-      "required": [
-        "http",
-        "migrate"
-      ]
+      "required": ["http", "realtime", "worker", "bundle", "migrate", "admin"]
     },
     "tests": {
       "type": "object",
@@ -711,18 +567,145 @@
           "type": "boolean"
         }
       },
-      "required": [
-        "enabled"
-      ]
+      "required": ["enabled"]
     }
   },
-  "required": [
-    "enabled",
-    "nameOverride",
-    "imagePullSecrets",
-    "config",
-    "roles",
-    "tests"
-  ],
-  "$schema": "https://json-schema.org/draft-07/schema#"
+  "required": ["enabled", "nameOverride", "imagePullSecrets", "config", "roles", "tests"],
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "$defs": {
+    "servingRole": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tag": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^(sha256:[a-f0-9]{64})?$"
+            },
+            "pullPolicy": {
+              "enum": ["IfNotPresent", "Always", "Never"]
+            }
+          },
+          "required": ["repository", "tag", "digest", "pullPolicy"],
+          "anyOf": [
+            {
+              "properties": {
+                "tag": {
+                  "minLength": 1
+                }
+              }
+            },
+            {
+              "properties": {
+                "digest": {
+                  "minLength": 1
+                }
+              }
+            }
+          ]
+        },
+        "replicas": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "resources": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "requests": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["requests", "limits"]
+        },
+        "podAnnotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "nodeSelector": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "tolerations": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "affinity": {
+          "type": "object"
+        },
+        "topologySpreadConstraints": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "terminationGracePeriodSeconds": {
+          "type": "integer",
+          "minimum": 15,
+          "maximum": 300
+        },
+        "databaseMaxConnections": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "enabled",
+        "image",
+        "replicas",
+        "resources",
+        "podAnnotations",
+        "nodeSelector",
+        "tolerations",
+        "affinity",
+        "topologySpreadConstraints",
+        "terminationGracePeriodSeconds",
+        "databaseMaxConnections"
+      ]
+    },
+    "singleRealtimeRole": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/servingRole"
+        },
+        {
+          "properties": {
+            "replicas": {
+              "const": 1
+            }
+          }
+        }
+      ]
+    }
+  }
 }

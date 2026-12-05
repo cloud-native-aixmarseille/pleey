@@ -1,16 +1,11 @@
 import { backendTestIdentifiers } from '@pleey/backend-primitives/testing';
 import { OrganizationRole } from '@pleey/domain/organization';
 import { OrganizationErrorCode } from '../../../domain/organizations/enums/organization-error-code.enum.js';
-import { OrganizationMembershipPolicy } from '../../../domain/organizations/services/organization-membership-policy.js';
 import { createOrganizationMemberFixture } from '../../../test-utils/fixtures/unit/organization-member.fixture.js';
-import {
-  createOrganizationMemberRepositoryMock,
-  createOrganizationRepositoryMock,
-} from '../../../test-utils/mock-factories/organization.mock-factory.js';
-import { OrganizationMembershipAccessService } from '../services/organization-membership-access.service.js';
+import { createWorkspacePermissionServices } from '../../../test-utils/fixtures/workspace-permission-fixture-factory.js';
+import { createOrganizationMemberRepositoryMock } from '../../../test-utils/mock-factories/organization.mock-factory.js';
 import { RemoveMemberFromOrganizationUseCase } from './remove-member-from-organization-use-case.js';
 
-const membershipPolicy = new OrganizationMembershipPolicy();
 const organizationId = backendTestIdentifiers.organization(1);
 const memberId = backendTestIdentifiers.organizationMember(1);
 const requesterUserId = backendTestIdentifiers.user(10);
@@ -19,12 +14,8 @@ describe('RemoveMemberFromOrganizationUseCase', () => {
   it('throws MEMBER_NOT_FOUND when member does not exist', async () => {
     // Arrange
     const memberRepository = createOrganizationMemberRepositoryMock({ findById: null });
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      createOrganizationRepositoryMock() as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
-    const useCase = new RemoveMemberFromOrganizationUseCase(organizationMembershipAccess, memberRepository as never);
+    const organizationMembershipAccess = createWorkspacePermissionServices(memberRepository).membershipAccess;
+    const useCase = new RemoveMemberFromOrganizationUseCase(organizationMembershipAccess, memberRepository);
     // Act + Assert
     await expect(useCase.execute(memberId, requesterUserId)).rejects.toThrow(OrganizationErrorCode.MEMBER_NOT_FOUND);
   });
@@ -39,12 +30,8 @@ describe('RemoveMemberFromOrganizationUseCase', () => {
       }) as never,
       findByOrganizationAndUser: createOrganizationMemberFixture({ role: OrganizationRole.MEMBER }) as never,
     });
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      createOrganizationRepositoryMock() as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
-    const useCase = new RemoveMemberFromOrganizationUseCase(organizationMembershipAccess, memberRepository as never);
+    const organizationMembershipAccess = createWorkspacePermissionServices(memberRepository).membershipAccess;
+    const useCase = new RemoveMemberFromOrganizationUseCase(organizationMembershipAccess, memberRepository);
     // Act + Assert
     await expect(useCase.execute(memberId, requesterUserId)).rejects.toThrow(
       OrganizationErrorCode.INSUFFICIENT_PERMISSIONS,
@@ -59,12 +46,8 @@ describe('RemoveMemberFromOrganizationUseCase', () => {
       findByOrganizationAndUser: createOrganizationMemberFixture({ role: OrganizationRole.OWNER }) as never,
       countOwnersByOrganization: 1,
     });
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      createOrganizationRepositoryMock() as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
-    const useCase = new RemoveMemberFromOrganizationUseCase(organizationMembershipAccess, memberRepository as never);
+    const organizationMembershipAccess = createWorkspacePermissionServices(memberRepository).membershipAccess;
+    const useCase = new RemoveMemberFromOrganizationUseCase(organizationMembershipAccess, memberRepository);
     // Act + Assert
     await expect(useCase.execute(memberId, requesterUserId)).rejects.toThrow(
       OrganizationErrorCode.CANNOT_REMOVE_LAST_OWNER,
@@ -78,12 +61,8 @@ describe('RemoveMemberFromOrganizationUseCase', () => {
       findById: ownerMember as never,
       findByOrganizationAndUser: createOrganizationMemberFixture({ role: OrganizationRole.MANAGER }) as never,
     });
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      createOrganizationRepositoryMock() as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
-    const useCase = new RemoveMemberFromOrganizationUseCase(organizationMembershipAccess, memberRepository as never);
+    const organizationMembershipAccess = createWorkspacePermissionServices(memberRepository).membershipAccess;
+    const useCase = new RemoveMemberFromOrganizationUseCase(organizationMembershipAccess, memberRepository);
 
     // Act + Assert
     await expect(useCase.execute(memberId, requesterUserId)).rejects.toThrow(
@@ -103,12 +82,8 @@ describe('RemoveMemberFromOrganizationUseCase', () => {
       findByOrganizationAndUser: createOrganizationMemberFixture({ role: OrganizationRole.MANAGER }) as never,
       delete: undefined,
     });
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      createOrganizationRepositoryMock() as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
-    const useCase = new RemoveMemberFromOrganizationUseCase(organizationMembershipAccess, memberRepository as never);
+    const organizationMembershipAccess = createWorkspacePermissionServices(memberRepository).membershipAccess;
+    const useCase = new RemoveMemberFromOrganizationUseCase(organizationMembershipAccess, memberRepository);
     // Act
     await useCase.execute(memberId, requesterUserId);
     // Assert

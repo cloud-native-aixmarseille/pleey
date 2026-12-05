@@ -1032,6 +1032,14 @@ package adds one real workspace/build boundary while retaining one helper
 implementation and an acyclic graph. This is a package-ownership decision,
 not a new library or a rewrite of the helpers. B01-B16 remain validated.
 
+Phase 02 implementation clarification (2026-12-03): keep technical failures
+separate from translated business rejection. `OperationalError` in the same
+`./errors` entry point describes infrastructure uncertainty, including an
+unsettled write or failed worker publication. It carries no domain error code
+or user-facing message. Transport adapters map that uncertainty without
+claiming the operation failed or inventing a business rule. No SDK types or
+resource lifecycle enter this primitive package.
+
 ### B18: Source roots and shared domain naming, validated 2026-12-02
 
 The owner requested `application/backend/src/{modules,platform,runtimes}` and

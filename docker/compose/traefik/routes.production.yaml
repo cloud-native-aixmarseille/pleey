@@ -1,31 +1,53 @@
----
 http:
   routers:
     api:
-      rule: 'Host(`{{ env "PLEEY_HOST" }}`) && (PathPrefix(`/api`) || PathPrefix(`/graphql`) || PathPrefix(`/socket.io`))'
-      entryPoints: [websecure]
+      rule: Host(`{{ env "PLEEY_HOST" }}`) && (PathPrefix(`/api`) || PathPrefix(`/graphql`))
+      entryPoints:
+        - websecure
       service: backend
       tls: {}
     media:
-      rule: 'Host(`{{ env "PLEEY_HOST" }}`) && PathPrefix(`/pleey-media/`)'
-      entryPoints: [websecure]
+      rule: Host(`{{ env "PLEEY_HOST" }}`) && PathPrefix(`/pleey-media/`)
+      entryPoints:
+        - websecure
       service: media
       tls: {}
     frontend:
-      rule: 'Host(`{{ env "PLEEY_HOST" }}`)'
-      entryPoints: [websecure]
+      rule: Host(`{{ env "PLEEY_HOST" }}`)
+      entryPoints:
+        - websecure
       service: frontend
       tls: {}
+    realtime:
+      rule: Host(`{{ env "PLEEY_HOST" }}`) && PathPrefix(`/realtime`)
+      entryPoints:
+        - websecure
+      service: realtime
+      tls: {}
+      middlewares:
+        - realtime-prefix
   services:
     backend:
       loadBalancer:
-        servers: [{ url: "http://backend-http:3001" }]
+        servers:
+          - url: http://backend-http:3000
     frontend:
       loadBalancer:
-        servers: [{ url: "http://frontend-web:8080" }]
+        servers:
+          - url: http://frontend-web:8080
     media:
       loadBalancer:
-        servers: [{ url: "http://media-delivery:8080" }]
+        servers:
+          - url: http://media-delivery:8080
+    realtime:
+      loadBalancer:
+        servers:
+          - url: http://backend-realtime:3001
+  middlewares:
+    realtime-prefix:
+      stripPrefix:
+        prefixes:
+          - /realtime
 tls:
   options:
     default:

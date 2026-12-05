@@ -16,7 +16,7 @@ import {
 } from '@pleey/backend-themes/application';
 import { ThemeDocumentNormalizer, ThemePermissionPolicy, ThemeRepository } from '@pleey/backend-themes/domain';
 import {
-  PrismaThemeRepository,
+  DrizzleThemeRepository,
   SharpThemeImageProcessor,
   THEME_ORGANIZATION_IDENTIFIER,
 } from '@pleey/backend-themes/infrastructure';
@@ -25,12 +25,11 @@ import { ThemeAssetUploadReader } from '../../../presentation/theme/graphql/them
 import { ThemeDocumentScalar } from '../../../presentation/theme/graphql/theme-document-scalar.js';
 import { ThemeResolver } from '../../../presentation/theme/graphql/theme-resolver.js';
 import { ThemeAssetController } from '../../../presentation/theme/http/theme-asset-controller.js';
-import { DatabaseModule } from '../database/database-module.js';
 import { IdentityModule } from '../identity/identity-module.js';
 import { OrganizationAccessModule } from '../organization/organization-access-module.js';
 import { SharedServicesModule } from '../shared/shared-services.module.js';
 @Module({
-  imports: [OrganizationAccessModule, DatabaseModule, IdentityModule, SharedServicesModule],
+  imports: [OrganizationAccessModule, IdentityModule, SharedServicesModule],
   providers: [
     ThemeIdentifier,
     OrganizationIdentifier,
@@ -39,8 +38,8 @@ import { SharedServicesModule } from '../shared/shared-services.module.js';
     ThemeAssetIdentifier,
     { provide: ThemeDocumentNormalizer, useValue: new ThemeDocumentNormalizer() },
     ThemeDocumentValidator,
-    PrismaThemeRepository,
-    { provide: ThemeRepository, useExisting: PrismaThemeRepository },
+    DrizzleThemeRepository,
+    { provide: ThemeRepository, useExisting: DrizzleThemeRepository },
     ThemeSelectionService,
     ThemePermissionService,
     { provide: ThemePermissionPolicy, useValue: new ThemePermissionPolicy() },

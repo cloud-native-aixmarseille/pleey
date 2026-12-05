@@ -4,7 +4,7 @@ import { ListProjectGamesUseCase } from '@pleey/backend-games/application';
 import { ProjectIdentifier } from '@pleey/backend-workspaces/application';
 import { IdentityErrorCode } from '@pleey/domain/errors';
 import { type UserId } from '@pleey/domain/identity';
-import { GqlJwtAuthGuard } from '../../../identity/shared/guards/gql-jwt-auth-guard.js';
+import { RegisteredAccountGuard } from '../../../identity/shared/guards/registered-account-guard.js';
 import { ProjectGamesInput } from './types/project-games-input.js';
 import { ProjectGamesType } from './types/project-games-type.js';
 
@@ -27,7 +27,7 @@ export class GameManagementResolver {
   ) {}
 
   @Query(() => ProjectGamesType)
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   async projectGames(
     @Args('input') input: ProjectGamesInput,
     @Context() context: GraphqlAuthContext,

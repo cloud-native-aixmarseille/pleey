@@ -1,5 +1,6 @@
 import { Field, ID, InputType } from '@nestjs/graphql';
-import { ArrayUnique, IsArray, IsIn, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { GameSortDirection, GameSortField } from '@pleey/domain/game';
+import { ArrayUnique, IsArray, IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { PaginationInput } from '../../../../shared/graphql/types/pagination-input.js';
 
 @InputType()
@@ -20,11 +21,11 @@ export class ProjectGamesInput extends PaginationInput {
   @ArrayUnique()
   types?: string[];
 
-  @Field(() => String, { defaultValue: 'createdAt' })
-  @IsIn(['title', 'createdAt'])
-  sortField: 'title' | 'createdAt' = 'createdAt';
+  @Field(() => String, { defaultValue: GameSortField.CreatedAt })
+  @IsEnum(GameSortField)
+  sortField: GameSortField = GameSortField.CreatedAt;
 
-  @Field(() => String, { defaultValue: 'desc' })
-  @IsIn(['asc', 'desc'])
-  sortDirection: 'asc' | 'desc' = 'desc';
+  @Field(() => String, { defaultValue: GameSortDirection.Desc })
+  @IsEnum(GameSortDirection)
+  sortDirection: GameSortDirection = GameSortDirection.Desc;
 }

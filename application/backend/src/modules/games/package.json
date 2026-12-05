@@ -65,12 +65,14 @@
   },
   "dependencies": {
     "@nestjs/common": "^12.5.1",
+    "@pleey/backend-capabilities": "workspace:*",
     "@pleey/backend-configuration": "workspace:*",
     "@pleey/backend-database": "workspace:*",
     "@pleey/backend-media": "workspace:*",
     "@pleey/backend-primitives": "workspace:*",
     "@pleey/backend-workspaces": "workspace:*",
     "@pleey/domain": "workspace:*",
+    "drizzle-orm": "^0.45.4",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },

@@ -1,3 +1,10 @@
+export {
+  IdentityTransferChoice,
+  IdentityTransferConflictKind,
+  IdentityTransferEffectKind,
+  IdentityTransferState,
+} from "./identity-transfer.ts";
+
 export type GuestId = string & { readonly __identifierBrand: "GuestId" };
 export type UserId = string & { readonly __identifierBrand: "UserId" };
 export type AuthToken = string;

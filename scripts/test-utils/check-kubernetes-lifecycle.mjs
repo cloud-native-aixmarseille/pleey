@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { resolve4 } from "node:dns/promises";
 import { closeSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 const directory = resolve(process.argv[2]);
 const archive = resolve(process.argv[3]);
@@ -45,6 +46,19 @@ function upgrade() {
     ["upgrade", "pleey", archive, "-n", "pleey", "-f", valuesFile, "--wait", "--wait-for-jobs", "--timeout", "5m"],
     { stdio: "inherit" },
   );
+}
+function stopServingRoles(roles) {
+  for (const role of roles) {
+    kubectl(["scale", `deployment/pleey-backend-${role}`, "--replicas=0"]);
+    kubectl([
+      "wait",
+      "pod",
+      "-l",
+      `app.kubernetes.io/name=backend-${role},pod-template-hash`,
+      "--for=delete",
+      "--timeout=60s",
+    ]);
+  }
 }
 function job(
   name,
@@ -177,6 +191,7 @@ apply({
 kubectl(["rollout", "status", "deployment/mailpit", "--timeout=120s"]);
 values.backend.config.caBundleSecret = { name: "pleey-test-ca", key: "ca.crt" };
 Object.assign(values.backend.config.environment, {
+  PLEEY_CAPABILITY_EMAIL: "true",
   SMTP_HOST: "mailpit.pleey.svc.cluster.local",
   SMTP_PORT: "1025",
   SMTP_FROM: "noreply@pleey.test",
@@ -214,9 +229,94 @@ waitJob(
   ),
 );
 waitJob(
-  job("fixture-seed", "e2e", ["node", "/workspace/application/backend/src/runtimes/migrate/dist/seed/prisma/seed.js"], {
-    environment: [secretEnv("DATABASE_URL"), env("NODE_OPTIONS", "")],
+  job("fixture-seed", "e2e", ["node", "/workspace/application/backend/src/runtimes/migrate/dist/seed/seed.js"], {
+    environment: [
+      secretEnv("DATABASE_URL"),
+      env("NODE_OPTIONS", ""),
+      env("NODE_ENV", "development"),
+      env("PLEEY_ALLOW_DEVELOPMENT_SEED", "true"),
+    ],
   }),
+);
+console.log("Qualify the packaged administration command and safe development seed reruns.");
+apply({
+  apiVersion: "v1",
+  kind: "Secret",
+  metadata: { name: "admin-test" },
+  stringData: { password: "admin123" }, // Synthetic development fixture, never installation credentials.
+});
+waitJob(
+  job(
+    "admin-command",
+    "backend-admin",
+    [
+      "node",
+      "-e",
+      `
+  const assert = require('node:assert/strict');
+  const { writeFileSync, rmSync } = require('node:fs');
+  const { execFileSync } = require('node:child_process');
+  const passwordFile = '/tmp/admin-password';
+  writeFileSync(passwordFile, process.env.TEST_ADMIN_PASSWORD, { mode: 0o600 });
+  try {
+    const output = execFileSync(process.execPath, ['dist/main.js', 'list', '--admin-email', 'admin@pleey.com',
+      '--password-file', passwordFile], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']});
+    const result = JSON.parse(output);
+    assert.equal(result.kind, 'accounts');
+    assert(result.accounts.some(account => account.email === 'admin@pleey.com'));
+    assert(!output.includes(process.env.TEST_ADMIN_PASSWORD));
+  } finally { rmSync(passwordFile, {force:true}); }
+`,
+    ],
+    {
+      label: "backend-admin",
+      environment: [
+        secretEnv("DATABASE_URL"),
+        secretEnv("BETTER_AUTH_SECRET"),
+        env("FRONTEND_URL", "https://pleey.test"),
+        secretEnv("TEST_ADMIN_PASSWORD", "admin-test", "password"),
+      ],
+    },
+  ),
+);
+kubectl(["delete", "secret/admin-test"]);
+const seededAccounts = sql("SELECT id, password FROM auth_accounts ORDER BY id;");
+const seededParties = sql("SELECT id, status, settings FROM parties ORDER BY id;");
+waitJob(
+  job("fixture-seed-rerun", "e2e", ["node", "/workspace/application/backend/src/runtimes/migrate/dist/seed/seed.js"], {
+    environment: [
+      secretEnv("DATABASE_URL"),
+      env("NODE_OPTIONS", ""),
+      env("NODE_ENV", "development"),
+      env("PLEEY_ALLOW_DEVELOPMENT_SEED", "true"),
+    ],
+  }),
+);
+assert.equal(sql("SELECT id, password FROM auth_accounts ORDER BY id;"), seededAccounts);
+assert.equal(sql("SELECT id, status, settings FROM parties ORDER BY id;"), seededParties);
+waitJob(
+  job(
+    "fixture-seed-production-refusal",
+    "e2e",
+    [
+      "node",
+      "-e",
+      `
+  const assert = require('node:assert/strict');
+  const result = require('node:child_process').spawnSync(process.execPath,
+    ['/workspace/application/backend/src/runtimes/migrate/dist/seed/seed.js'], {encoding:'utf8'});
+  assert.equal(result.status, 1);
+  assert(result.stderr.includes('Development seeding requires'));
+`,
+    ],
+    {
+      environment: [
+        env("NODE_OPTIONS", ""),
+        env("NODE_ENV", "production"),
+        env("PLEEY_ALLOW_DEVELOPMENT_SEED", "true"),
+      ],
+    },
+  ),
 );
 const gatewayIp = run("kubectl", ["-n", "traefik", "get", "service/traefik", "-o", "jsonpath={.spec.clusterIP}"]);
 // The current frontend loads Google Fonts. Model an external browser while
@@ -257,10 +357,10 @@ waitJob(
     label: "pleey-test",
     environment: [
       env("BASE_URL", "https://pleey.test"),
-      env("API_BASE_URL", "http://pleey-backend-http:3001/api"),
+      env("API_BASE_URL", "http://pleey-backend-http:3000/api"),
       env("MAILPIT_API_URL", "http://mailpit:8025"),
-      env("LIVENESS_ENDPOINT", "http://pleey-backend-http:3001/healthz"),
-      env("READINESS_ENDPOINT", "http://pleey-backend-http:3001/ready"),
+      env("LIVENESS_ENDPOINT", "http://pleey-backend-http:3000/healthz"),
+      env("READINESS_ENDPOINT", "http://pleey-backend-http:3000/ready"),
       env("E2E_IGNORE_HTTPS_ERRORS", "true"),
       env("NODE_OPTIONS", "--conditions=pleey-source"),
       env("CI", "true"),
@@ -279,7 +379,8 @@ waitJob(
   }),
 );
 for (const [name, label, target, port] of [
-  ["deny-untrusted-http", "untrusted", "pleey-backend-http", 3001],
+  ["deny-untrusted-http", "untrusted", "pleey-backend-http", 3000],
+  ["deny-untrusted-realtime", "untrusted", "pleey-backend-realtime", 3001],
   ["deny-untrusted-frontend", "untrusted", "pleey-frontend-web", 8080],
   ["deny-frontend-database", "frontend-web", "pleey-postgresql-rw", 5432],
 ]) {
@@ -304,6 +405,189 @@ for (const [name, label, target, port] of [
   );
 }
 
+console.log("Qualify a minimal colocated installation with optional services disabled.");
+stopServingRoles(["http", "realtime", "worker"]);
+for (const role of ["http", "realtime", "worker"]) values.backend.roles[role].enabled = false;
+values.backend.roles.bundle.enabled = true;
+values.backend.config.environment = {
+  FRONTEND_URL: "https://pleey.test",
+  TRUSTED_PROXY_CIDRS: "10.244.0.0/16",
+};
+values.backend.config.secrets = {};
+values.valkey.enabled = false;
+values.seaweedfs.enabled = false;
+values.routing.media.enabled = false;
+values.networkPolicy = {};
+upgrade();
+kubectl(["scale", "deployment/mailpit", "--replicas=0"]);
+waitJob(
+  job(
+    "minimal-runtime",
+    "backend-http",
+    [
+      "node",
+      "-e",
+      `
+  const assert = require('node:assert/strict');
+  (async () => {
+    const config = await fetch('http://pleey-backend-http:3000/api/runtime-config').then(r => r.json());
+    assert.deepEqual(config.capabilities, {email:false, media:false, imports:false, captcha:false, 'distributed-parties':false});
+    assert.equal((await fetch('http://pleey-backend-http:3000/ready')).status, 200);
+    // Nest owns health routes; the separate Colyseus port owns matchmaking/WebSockets.
+    const matchmaking = await fetch('http://pleey-backend-realtime:3001/matchmake/joinOrCreate/party', {
+      method:'POST', headers:{'content-type':'application/json', origin:'https://pleey.test'}, body:'{}'
+    });
+    assert.equal(matchmaking.status, 400);
+    assert.equal((await matchmaking.json()).error, 'VALIDATION_FAILED');
+  })().catch(error => { console.error(error); process.exitCode = 1; });
+`,
+    ],
+    { label: "pleey-test" },
+  ),
+);
+const serving = json(["get", "deployments"]).items.filter(
+  (deployment) =>
+    deployment.metadata.labels?.["app.kubernetes.io/instance"] === "pleey" &&
+    deployment.metadata.labels?.["app.kubernetes.io/name"]?.startsWith("backend-"),
+);
+assert.deepEqual(
+  serving.map((deployment) => deployment.metadata.name),
+  ["pleey-backend-bundle"],
+);
+
+console.log("Qualify an abrupt realtime process crash and recovery without connected browsers.");
+apply({
+  apiVersion: "v1",
+  kind: "ConfigMap",
+  metadata: { name: "realtime-crash-fixture" },
+  data: { "prepare.mjs": readFileSync("scripts/test-utils/prepare-realtime-crash.mjs", "utf8") },
+});
+waitJob(
+  job("prepare-realtime-crash", "e2e", ["node", "/fixture/prepare.mjs"], {
+    label: "pleey-test",
+    environment: [env("NODE_OPTIONS", "")],
+    mounts: [{ name: "fixture", mountPath: "/fixture", readOnly: true }],
+    volumes: [{ name: "fixture", configMap: { name: "realtime-crash-fixture" } }],
+  }),
+);
+const crash = JSON.parse(readFileSync(join(directory, "prepare-realtime-crash.log"), "utf8").trim());
+for (const value of Object.values(crash)) assert.match(value, /^[0-9a-f-]{36}$/);
+const receiptBeforeCrash = sql(`SELECT outcome FROM party_command_receipts WHERE command_id = '${crash.commandId}';`);
+assert.notEqual(receiptBeforeCrash.trim(), "");
+const ownerBeforeCrash = sql(`SELECT generation FROM party_ownership WHERE party_id = '${crash.partyId}';`).trim();
+const bundlePod = json(["get", "pods", "-l", "app.kubernetes.io/name=backend-bundle,pod-template-hash"]).items[0];
+const restartsBeforeCrash = bundlePod.status.containerStatuses[0].restartCount;
+// The runtime is dumb-init's sole child. Kill that exact process without executing shutdown hooks.
+try {
+  kubectl([
+    "exec",
+    bundlePod.metadata.name,
+    "--",
+    "node",
+    "-e",
+    `const fs=require('node:fs');const assert=require('node:assert/strict');
+const children=fs.readFileSync('/proc/1/task/1/children','utf8').trim().split(/\\s+/);
+assert.equal(children.length,1);const pid=Number(children[0]);
+assert(fs.readFileSync('/proc/'+pid+'/cmdline','utf8').includes('dist/main.js'));process.kill(pid,'SIGKILL');`,
+  ]);
+} catch (error) {
+  // A killed container may close exec before it reports success; the restart and exit reason below are authoritative.
+  if (error.status !== 137) throw error;
+}
+const recoveryDeadline = AbortSignal.timeout(60_000);
+for (;;) {
+  const state = json(["get", `pod/${bundlePod.metadata.name}`]).status.containerStatuses[0];
+  const recovered = sql(
+    `SELECT status = 'paused' AND phase = 'result' FROM parties WHERE id = '${crash.partyId}';`,
+  ).trim();
+  if (state.restartCount > restartsBeforeCrash && state.ready && recovered === "t") {
+    assert.equal(state.lastState.terminated.exitCode, 137);
+    break;
+  }
+  await delay(500, undefined, { signal: recoveryDeadline });
+}
+assert(
+  Number(sql(`SELECT generation FROM party_ownership WHERE party_id = '${crash.partyId}';`)) > Number(ownerBeforeCrash),
+);
+assert.equal(
+  sql(`SELECT state, scoring_excluded FROM round_executions WHERE id = '${crash.roundExecutionId}';`).trim(),
+  "INTERRUPTED|t",
+);
+assert.equal(
+  sql(`SELECT outcome FROM party_command_receipts WHERE command_id = '${crash.commandId}';`),
+  receiptBeforeCrash,
+);
+assert.equal(
+  Number(
+    sql(
+      `SELECT count(*) FROM scores WHERE round_execution_id = '${crash.roundExecutionId}' AND selected_action_id = '${crash.selectedActionId}';`,
+    ),
+  ),
+  1,
+);
+
+console.log("Qualify two 100-guest retirement cohorts through the packaged worker.");
+const preservedScores = sql(`SELECT row_to_json(s) FROM scores s WHERE party_id = '${crash.partyId}' ORDER BY id;`);
+for (const cohort of [1, 2]) {
+  const prefix = `qualification-retirement-${cohort}-`;
+  const startedAt = Date.now();
+  waitJob(
+    job(
+      `retirement-cohort-${cohort}`,
+      "backend-worker",
+      [
+        "node",
+        "-e",
+        `
+const {createRequire}=require('node:module');const {randomUUID}=require('node:crypto');
+const load=createRequire(require.resolve('@pleey/backend-worker/runtime'));
+const {createDatabase}=load('@pleey/backend-database/runtime');
+const {users}=load('@pleey/backend-database/schema');
+const {createJobClient}=load('@pleey/backend-jobs/runtime');
+const {IDENTITY_MAINTENANCE_QUEUE}=load('@pleey/backend-identity/infrastructure');
+const database=createDatabase({connectionString:process.env.DATABASE_URL,maxConnections:1,connectionTimeoutMs:2000,statementTimeoutMs:5000});
+const jobs=createJobClient(database,{mode:'producer',instanceName:'qualification-retirement'});
+(async()=>{try{
+  await jobs.start();
+  await database.insert(users).values(Array.from({length:100},()=>{
+    const id=randomUUID();return {id,username:${JSON.stringify(prefix)}+id,email:id+'@anonymous.test',
+      isAnonymous:true,createdAt:new Date(Date.now()-105*60_000)};
+  }));
+  // Invoke the same native job as the scheduled sweep, without waiting fifteen minutes in CI.
+  await jobs.send(IDENTITY_MAINTENANCE_QUEUE,{version:1},{singletonKey:'sweep'});
+}finally{await jobs.stop();await database.$client.end();}})().catch(error=>{console.error(error);process.exitCode=1;});
+`,
+      ],
+      { environment: [secretEnv("DATABASE_URL")] },
+    ),
+  );
+  const cleanupDeadline = AbortSignal.timeout(300_000);
+  for (;;) {
+    const backlog = Number(sql(`SELECT count(*) FROM users WHERE username LIKE '${prefix}%';`));
+    if (backlog === 0) break;
+    const oldestEligibleSeconds = Number(
+      sql(
+        `SELECT extract(epoch FROM clock_timestamp()-min(created_at)-interval '1 hour') FROM users WHERE username LIKE '${prefix}%';`,
+      ),
+    );
+    assert(oldestEligibleSeconds < 3600, "Guest retirement exceeded the one-hour backlog gate");
+    await delay(1000, undefined, { signal: cleanupDeadline });
+  }
+  console.log(
+    JSON.stringify({
+      scenario: "guest-retirement-cohort",
+      cohort,
+      arrivals: 100,
+      backlog: 0,
+      milliseconds: Date.now() - startedAt,
+    }),
+  );
+}
+assert.equal(
+  sql(`SELECT row_to_json(s) FROM scores s WHERE party_id = '${crash.partyId}' ORDER BY id;`),
+  preservedScores,
+);
+
 console.log("Qualify native migration serialization, failure, schema gate and explicit retry.");
 sql("CREATE DATABASE qualification_migrations OWNER pleey;");
 const testUrl = new URL(databaseUrl);
@@ -319,13 +603,20 @@ for (const name of ["concurrent-migrate-a", "concurrent-migrate-b"])
   job(name, "backend-migrate", ["node", "dist/main.js"], { environment: migrationEnvironment });
 for (const name of ["concurrent-migrate-a", "concurrent-migrate-b"]) waitJob(name);
 const history = sql(
-  "SELECT migration_name, checksum, finished_at, applied_steps_count FROM _prisma_migrations ORDER BY migration_name;",
+  "SELECT hash, created_at FROM drizzle.__drizzle_migrations ORDER BY created_at;",
   "qualification_migrations",
 );
-assert.equal(history.trim().split("\n").length, 6);
+assert(history.trim().split("\n").length > 0);
+const migrationRecord = JSON.parse(
+  sql(
+    "SELECT row_to_json(m) FROM (SELECT id, hash FROM drizzle.__drizzle_migrations ORDER BY created_at DESC LIMIT 1) m;",
+    "qualification_migrations",
+  ),
+);
+assert(Number.isSafeInteger(migrationRecord.id) && /^[a-f0-9]{64}$/.test(migrationRecord.hash));
+// Deliberate corruption must stop both migration and serving. Restore only this known synthetic corruption.
 sql(
-  `INSERT INTO _prisma_migrations (id, checksum, migration_name, started_at, applied_steps_count)
-  VALUES ('${randomUUID()}', '${"0".repeat(64)}', 'qualification_interrupted', now(), 0);`,
+  `UPDATE drizzle.__drizzle_migrations SET hash = repeat('0',64) WHERE id = ${migrationRecord.id};`,
   "qualification_migrations",
 );
 waitJob(
@@ -342,50 +633,39 @@ waitJob(
       `
   const load = require('node:module').createRequire(require.resolve('@pleey/backend-http/runtime'));
   const { DatabaseReadiness } = load('@pleey/backend-database/readiness');
-  const { readBundledMigrations } = load('@pleey/backend-database/migrations');
-  new DatabaseReadiness().wait({connectionString:process.env.DATABASE_URL, timeoutMs:1500, expectedMigrations:readBundledMigrations()})
-    .then(() => {process.exitCode=1;}, error => {if(error.message !== 'DATABASE_READINESS_TIMEOUT') throw error;});
+  const { createDatabase } = load('@pleey/backend-database/runtime');
+  const database = createDatabase({connectionString:process.env.DATABASE_URL,maxConnections:1,connectionTimeoutMs:1000,statementTimeoutMs:1000});
+  new DatabaseReadiness(database).wait({timeoutMs:1500})
+    .then(() => {process.exitCode=1;}, error => {if(error.message !== 'DATABASE_READINESS_TIMEOUT') throw error;})
+    .finally(() => database.$client.end());
 `,
     ],
     { environment: migrationEnvironment },
   ),
 );
-waitJob(
-  job(
-    "resolve-interrupted-migration",
-    "backend-migrate",
-    ["node", "dist/main.js", "resolve", "--rolled-back", "qualification_interrupted"],
-    { environment: migrationEnvironment },
-  ),
+sql(
+  `UPDATE drizzle.__drizzle_migrations SET hash = '${migrationRecord.hash}' WHERE id = ${migrationRecord.id};`,
+  "qualification_migrations",
 );
 waitJob(job("retry-migration", "backend-migrate", ["node", "dist/main.js"], { environment: migrationEnvironment }));
 assert.equal(
-  sql(
-    "SELECT migration_name, checksum, finished_at, applied_steps_count FROM _prisma_migrations WHERE rolled_back_at IS NULL ORDER BY migration_name;",
-    "qualification_migrations",
-  ),
+  sql("SELECT hash, created_at FROM drizzle.__drizzle_migrations ORDER BY created_at;", "qualification_migrations"),
   history,
 );
 
 console.log("Qualify atomic logical backup, restore, artifact reuse and retained uninstall/reinstall.");
-kubectl(["scale", "deployment/pleey-backend-http", "--replicas=0"]);
-kubectl([
-  "wait",
-  "pod",
-  "-l",
-  "app.kubernetes.io/name=backend-http,pod-template-hash",
-  "--for=delete",
-  "--timeout=60s",
-]);
+stopServingRoles(["bundle"]);
 const snapshot = (name = "pleey") =>
   sql(
     `SELECT json_build_object('users',(SELECT count(*) FROM users), 'parties',(SELECT count(*) FROM parties),
   'scores',(SELECT count(*) FROM scores), 'migrations',(SELECT json_agg(row_to_json(m)) FROM
-  (SELECT id, checksum, finished_at, migration_name, rolled_back_at, applied_steps_count FROM _prisma_migrations ORDER BY id) m));`,
+  (SELECT id, hash, created_at FROM drizzle.__drizzle_migrations ORDER BY id) m));`,
     name,
   );
 const before = snapshot();
 assert(JSON.parse(before).users >= 2);
+const previousEpoch = sql("SELECT authority_epoch FROM installation_state WHERE id = 1;").trim();
+assert(Number(sql("SELECT count(*) FROM auth_sessions;")) > 0);
 const backup = join(directory, "qualification.dump");
 function backupDatabase(name) {
   const partial = `${backup}.partial`;
@@ -434,12 +714,23 @@ const restoredUrl = new URL(databaseUrl);
 restoredUrl.pathname = "/qualification_restored";
 credentials.DATABASE_URL = Buffer.from(restoredUrl.href).toString("base64");
 apply({ apiVersion: "v1", kind: "Secret", metadata: { name: "pleey-runtime" }, data: credentials });
+waitJob(
+  job("restore-authority", "backend-migrate", ["node", "dist/main.js", "restore"], {
+    environment: [secretEnv("DATABASE_URL")],
+  }),
+);
+assert.equal(Number(sql("SELECT count(*) FROM auth_sessions;", "qualification_restored")), 0);
+assert.equal(Number(sql("SELECT count(*) FROM auth_verifications;", "qualification_restored")), 0);
+assert.notEqual(
+  sql("SELECT authority_epoch FROM installation_state WHERE id = 1;", "qualification_restored").trim(),
+  previousEpoch,
+);
 values.backend.config.secretRevision = "restored-database";
 upgrade();
 const restored = sql(
   `SELECT json_build_object('users',(SELECT count(*) FROM users), 'parties',(SELECT count(*) FROM parties),
   'scores',(SELECT count(*) FROM scores), 'migrations',(SELECT json_agg(row_to_json(m)) FROM
-  (SELECT id, checksum, finished_at, migration_name, rolled_back_at, applied_steps_count FROM _prisma_migrations ORDER BY id) m));`,
+  (SELECT id, hash, created_at FROM drizzle.__drizzle_migrations ORDER BY id) m));`,
   "qualification_restored",
 );
 assert.equal(restored, before);

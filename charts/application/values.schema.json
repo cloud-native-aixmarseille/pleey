@@ -38,11 +38,7 @@
               "type": "string"
             }
           },
-          "required": [
-            "name",
-            "namespace",
-            "sectionName"
-          ]
+          "required": ["name", "namespace", "sectionName"]
         },
         "media": {
           "type": "object",
@@ -64,20 +60,10 @@
               "pattern": "^[a-z0-9][a-z0-9.-]+$"
             }
           },
-          "required": [
-            "enabled",
-            "serviceName",
-            "port",
-            "bucket"
-          ]
+          "required": ["enabled", "serviceName", "port", "bucket"]
         }
       },
-      "required": [
-        "enabled",
-        "hostname",
-        "parentRef",
-        "media"
-      ]
+      "required": ["enabled", "hostname", "parentRef", "media"]
     },
     "networkPolicy": {
       "type": "object",
@@ -112,13 +98,7 @@
           }
         }
       },
-      "required": [
-        "enabled",
-        "gatewayPeers",
-        "backendEgress",
-        "externalEgress",
-        "databaseEgress"
-      ]
+      "required": ["enabled", "gatewayPeers", "backendEgress", "externalEgress", "databaseEgress"]
     },
     "postgresql": {
       "type": "object"
@@ -130,15 +110,7 @@
       "type": "object"
     }
   },
-  "required": [
-    "backend",
-    "frontend-web",
-    "routing",
-    "networkPolicy",
-    "postgresql",
-    "valkey",
-    "seaweedfs"
-  ],
+  "required": ["backend", "frontend-web", "routing", "networkPolicy", "postgresql", "valkey", "seaweedfs"],
   "$schema": "https://json-schema.org/draft-07/schema#",
   "definitions": {
     "networkPeer": {
@@ -167,14 +139,10 @@
           },
           "anyOf": [
             {
-              "required": [
-                "matchLabels"
-              ]
+              "required": ["matchLabels"]
             },
             {
-              "required": [
-                "matchExpressions"
-              ]
+              "required": ["matchExpressions"]
             }
           ]
         },
@@ -199,23 +167,17 @@
           },
           "anyOf": [
             {
-              "required": [
-                "matchLabels"
-              ]
+              "required": ["matchLabels"]
             },
             {
-              "required": [
-                "matchExpressions"
-              ]
+              "required": ["matchExpressions"]
             }
           ]
         },
         "ipBlock": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "cidr"
-          ],
+          "required": ["cidr"],
           "properties": {
             "cidr": {
               "type": "string",
@@ -233,21 +195,15 @@
       "not": {
         "allOf": [
           {
-            "required": [
-              "ipBlock"
-            ]
+            "required": ["ipBlock"]
           },
           {
             "anyOf": [
               {
-                "required": [
-                  "podSelector"
-                ]
+                "required": ["podSelector"]
               },
               {
-                "required": [
-                  "namespaceSelector"
-                ]
+                "required": ["namespaceSelector"]
               }
             ]
           }
@@ -257,10 +213,7 @@
     "egressRule": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "to",
-        "ports"
-      ],
+      "required": ["to", "ports"],
       "properties": {
         "to": {
           "type": "array",
@@ -275,17 +228,10 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "port",
-              "protocol"
-            ],
+            "required": ["port", "protocol"],
             "properties": {
               "protocol": {
-                "enum": [
-                  "TCP",
-                  "UDP",
-                  "SCTP"
-                ]
+                "enum": ["TCP", "UDP", "SCTP"]
               },
               "port": {
                 "oneOf": [

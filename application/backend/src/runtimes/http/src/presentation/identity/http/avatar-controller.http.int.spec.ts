@@ -1,3 +1,4 @@
+import { NodeAdapter } from '@nestjs/platform-node';
 import 'reflect-metadata';
 import { type INestApplication, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -60,7 +61,7 @@ describe('AvatarController', () => {
       imports: [TestAvatarHttpModule],
     }).compile();
 
-    app = moduleRef.createNestApplication();
+    app = moduleRef.createNestApplication(new NodeAdapter());
     await app.init();
   });
 

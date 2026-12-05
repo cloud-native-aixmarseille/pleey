@@ -1,3 +1,7 @@
+import { NodeAdapter } from '@nestjs/platform-node';
+import { CapabilitiesProvider } from '@pleey/backend-capabilities/contracts';
+import { createStartupCapabilitiesFixture } from '@pleey/backend-capabilities/testing';
+import { Capability } from '@pleey/domain/capabilities';
 import 'reflect-metadata';
 import { type INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -12,10 +16,15 @@ export class CaptchaHttpFixture extends CaptchaFixture {
   async start(trustedProxyCidrs: string[] = []): Promise<void> {
     const module = await Test.createTestingModule({
       controllers: [CaptchaController],
-      providers: [{ provide: CaptchaPortProvider, useValue: this.adapter }],
+      providers: [
+        { provide: CaptchaPortProvider, useValue: this.adapter },
+        {
+          provide: CapabilitiesProvider,
+          useValue: createStartupCapabilitiesFixture({ [Capability.CAPTCHA]: true }),
+        },
+      ],
     }).compile();
-    this.app = module.createNestApplication({ logger: false });
-    this.app.getHttpAdapter().getInstance().set('trust proxy', trustedProxyCidrs);
+    this.app = module.createNestApplication(new NodeAdapter({ trustProxy: trustedProxyCidrs }), { logger: false });
     this.app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
     await this.app.init();
   }

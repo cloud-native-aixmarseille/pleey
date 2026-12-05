@@ -17,9 +17,9 @@ export const QUIZ_ERROR_DEFINITIONS: Readonly<Record<QuizErrorCode, DomainErrorD
     code: QuizErrorCode.QUESTION_NOT_FOUND,
     messageKey: SHARED_ERROR_TRANSLATION_KEYS[QuizErrorCode.QUESTION_NOT_FOUND],
   },
-  [QuizErrorCode.QUIZ_HAS_ACTIVE_PARTY]: {
-    code: QuizErrorCode.QUIZ_HAS_ACTIVE_PARTY,
-    messageKey: SHARED_ERROR_TRANSLATION_KEYS[QuizErrorCode.QUIZ_HAS_ACTIVE_PARTY],
+  [QuizErrorCode.QUIZ_HAS_PARTIES]: {
+    code: QuizErrorCode.QUIZ_HAS_PARTIES,
+    messageKey: SHARED_ERROR_TRANSLATION_KEYS[QuizErrorCode.QUIZ_HAS_PARTIES],
   },
   [QuizErrorCode.INVALID_CORRECT_ANSWER]: {
     code: QuizErrorCode.INVALID_CORRECT_ANSWER,

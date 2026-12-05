@@ -2,6 +2,9 @@
   "errors": {
     "identifier": {
       "invalidValue": "Valeur invalide."
-    }
+    },
+    "capabilityDisabled": "Cette fonctionnalité est désactivée sur cette installation.",
+    "rateLimited": "Trop de requêtes. Patientez un instant et réessayez.",
+    "requestLimitUnavailable": "La protection des requêtes est temporairement indisponible. Réessayez dans un instant."
   }
 }

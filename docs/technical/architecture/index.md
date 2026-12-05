@@ -71,38 +71,46 @@ Architecture Decision Records are mandatory for architecture, technology, and de
 
 Exact supported versions belong to the [database manifest](../../../application/backend/src/platform/database/package.json), [HTTP manifest](../../../application/backend/src/runtimes/http/package.json), [frontend manifest](../../../application/frontend/package.json) and frozen workspace lockfile.
 
-| Concern       | Backend                                      | Frontend                                   |
-| ------------- | -------------------------------------------- | ------------------------------------------ |
-| Language      | TypeScript                                   | TypeScript                                 |
-| Framework     | NestJS                                       | React                                      |
-| Build         | TypeScript and Nest CLI                      | Vite                                       |
-| API           | GraphQL (Apollo, code-first)                 | Apollo Client                              |
-| Realtime      | Socket.IO (via `@nestjs/platform-socket.io`) | socket.io-client                           |
-| DI            | NestJS built-in                              | Inversify                                  |
-| ORM / DB      | Prisma + PostgreSQL                          | —                                          |
-| Auth          | Passport JWT                                 | Context-based session                      |
-| i18n          | nestjs-i18n                                  | react-i18next                              |
-| UI            | —                                            | Mantine (behind port abstraction)          |
-| Forms         | —                                            | TanStack Form (behind port abstraction)    |
-| Routing       | —                                            | react-router-dom (behind port abstraction) |
-| Observability | OpenTelemetry with optional OTLP export      | —                                          |
-| Cache         | Valkey                                       | —                                          |
-| Tests         | Vitest                                       | Vitest + Testing Library                   |
-| Lint          | Biome and dependency-cruiser                 | Biome and dependency-cruiser               |
+| Concern              | Backend                                 | Frontend                                |
+| -------------------- | --------------------------------------- | --------------------------------------- |
+| Language             | TypeScript                              | TypeScript                              |
+| Framework            | NestJS with NodeAdapter                 | React                                   |
+| Build                | TypeScript                              | Vite                                    |
+| Management API       | GraphQL (Apollo, code-first)            | Apollo Client                           |
+| Realtime             | Colyseus rooms, schema and StateView    | Colyseus SDK and native React hooks     |
+| DI                   | NestJS built-in                         | Inversify                               |
+| Persistence          | Drizzle and PostgreSQL                  | -                                       |
+| Identity             | Better Auth                             | Native Better Auth client               |
+| Durable jobs         | pg-boss                                 | -                                       |
+| Client workflows     | -                                       | XState                                  |
+| i18n                 | nestjs-i18n                             | react-i18next                           |
+| UI                   | -                                       | Mantine behind presentation ports       |
+| Forms                | -                                       | TanStack Form behind presentation ports |
+| Routing              | -                                       | React Router behind presentation ports  |
+| Observability        | OpenTelemetry with optional OTLP export | -                                       |
+| CAPTCHA coordination | Optional Valkey                         | Optional Cap widget                     |
+| Tests                | Vitest                                  | Vitest and Testing Library              |
+| Lint                 | Biome and dependency-cruiser            | Biome and dependency-cruiser            |
 
-### Data Model (Prisma)
+### Data model
 
-Core entities:
+The [Drizzle schema](../../../application/backend/src/platform/database/src/schema.ts)
+is the persistence source of truth. Native authentication tables belong to
+Better Auth; durable job tables belong to pg-boss.
 
 ```text
-User ─┬─ avatar → Media
-      ├─ OrganizationMember → Organization
-      └─ hosts → Party
-
-Organization → Project → Game ─┬─ Quiz → Question → QuestionAnswer
-                                ├─ Prediction → PredictionPrompt → PredictionOption
-                                └─ Party ─┬─ Guest
-                                          └─ Score (User or Guest)
+User -> OrganizationMember -> Organization -> Project -> Game
+User -> hosted Party                                    |-> Quiz -> Question -> Answer
+                                                        |-> Prediction -> Prompt -> Option
+                                                        |-> Party
+                                                            |-> immutable played content
+                                                            |-> PartyParticipant -> optional User
+                                                            |-> RoundExecution -> Score
+                                                            |-> PartyCommandReceipt
+                                                            |-> PartyOwnership
 ```
 
-All tables: `snake_case` mapping, soft-delete via `deletedAt`, `createdAt`/`updatedAt` timestamps.
+A guest is a native anonymous identity. `PartyParticipant` remains stable after
+that identity is retired or linked to an account, preserving scores and played
+history. Database constraints and explicit transactions protect these relations;
+soft deletion applies only where the corresponding business model defines it.

@@ -2,16 +2,14 @@ import { PaginationQueryNormalizer } from '@pleey/backend-primitives/pagination'
 import { backendTestIdentifiers } from '@pleey/backend-primitives/testing';
 import { OrganizationRole } from '@pleey/domain/organization';
 import { OrganizationErrorCode } from '../../../domain/organizations/enums/organization-error-code.enum.js';
-import { OrganizationMembershipPolicy } from '../../../domain/organizations/services/organization-membership-policy.js';
 import { createOrganizationMemberFixture } from '../../../test-utils/fixtures/unit/organization-member.fixture.js';
+import { createWorkspacePermissionServices } from '../../../test-utils/fixtures/workspace-permission-fixture-factory.js';
 import {
   createOrganizationMemberRepositoryMock,
   createOrganizationRepositoryMock,
 } from '../../../test-utils/mock-factories/organization.mock-factory.js';
-import { OrganizationMembershipAccessService } from '../services/organization-membership-access.service.js';
 import { ListOrganizationMembersUseCase } from './list-organization-members-use-case.js';
 
-const membershipPolicy = new OrganizationMembershipPolicy();
 const paginationQueryNormalizer = new PaginationQueryNormalizer();
 const organizationId = backendTestIdentifiers.organization(1);
 const requesterUserId = backendTestIdentifiers.user(10);
@@ -21,14 +19,13 @@ describe('ListOrganizationMembersUseCase', () => {
     // Arrange
     const organizationRepository = createOrganizationRepositoryMock({ findById: null });
     const memberRepository = createOrganizationMemberRepositoryMock();
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      organizationRepository as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
+    const organizationMembershipAccess = createWorkspacePermissionServices(
+      memberRepository,
+      organizationRepository,
+    ).membershipAccess;
     const useCase = new ListOrganizationMembersUseCase(
       organizationMembershipAccess,
-      memberRepository as never,
+      memberRepository,
       paginationQueryNormalizer,
     );
 
@@ -46,14 +43,13 @@ describe('ListOrganizationMembersUseCase', () => {
     const memberRepository = createOrganizationMemberRepositoryMock({
       findByOrganizationAndUser: null,
     });
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      organizationRepository as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
+    const organizationMembershipAccess = createWorkspacePermissionServices(
+      memberRepository,
+      organizationRepository,
+    ).membershipAccess;
     const useCase = new ListOrganizationMembersUseCase(
       organizationMembershipAccess,
-      memberRepository as never,
+      memberRepository,
       paginationQueryNormalizer,
     );
 
@@ -94,14 +90,13 @@ describe('ListOrganizationMembersUseCase', () => {
       findByOrganizationAndUser: createOrganizationMemberFixture({ id: backendTestIdentifiers.organizationMember(4) }),
       findPageByOrganization: page as never,
     });
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      organizationRepository as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
+    const organizationMembershipAccess = createWorkspacePermissionServices(
+      memberRepository,
+      organizationRepository,
+    ).membershipAccess;
     const useCase = new ListOrganizationMembersUseCase(
       organizationMembershipAccess,
-      memberRepository as never,
+      memberRepository,
       paginationQueryNormalizer,
     );
 
@@ -129,14 +124,13 @@ describe('ListOrganizationMembersUseCase', () => {
         totalPages: 1,
       } as never,
     });
-    const organizationMembershipAccess = new OrganizationMembershipAccessService(
-      organizationRepository as never,
-      memberRepository as never,
-      membershipPolicy,
-    );
+    const organizationMembershipAccess = createWorkspacePermissionServices(
+      memberRepository,
+      organizationRepository,
+    ).membershipAccess;
     const useCase = new ListOrganizationMembersUseCase(
       organizationMembershipAccess,
-      memberRepository as never,
+      memberRepository,
       paginationQueryNormalizer,
     );
 

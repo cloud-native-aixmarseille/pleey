@@ -1,5 +1,6 @@
-export { PrismaOrganizationMemberRepository } from '../infrastructure/organizations/repositories/prisma-organization-member-repository.js';
-export { PrismaOrganizationRepository } from '../infrastructure/organizations/repositories/prisma-organization-repository.js';
-export { PrismaOrganizationDashboardReader } from '../infrastructure/prisma-organization-dashboard-reader.js';
-export { PrismaWorkspaceGameManagementAdapter } from '../infrastructure/prisma-workspace-game-management.adapter.js';
-export { PrismaProjectRepository } from '../infrastructure/projects/repositories/prisma-project-repository.js';
+export { DrizzleDefaultWorkspacePersistence } from '../infrastructure/drizzle-default-workspace-persistence.js';
+export { DrizzleOrganizationDashboardReader } from '../infrastructure/drizzle-organization-dashboard-reader.js';
+export { DrizzleWorkspaceGameManagementAdapter } from '../infrastructure/drizzle-workspace-game-management.adapter.js';
+export { DrizzleOrganizationMemberRepository } from '../infrastructure/organizations/repositories/drizzle-organization-member-repository.js';
+export { DrizzleOrganizationRepository } from '../infrastructure/organizations/repositories/drizzle-organization-repository.js';
+export { DrizzleProjectRepository } from '../infrastructure/projects/repositories/drizzle-project-repository.js';

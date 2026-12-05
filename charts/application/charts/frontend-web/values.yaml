@@ -1,10 +1,10 @@
 enabled: true
-nameOverride: ''
+nameOverride: ""
 imagePullSecrets: []
 image:
   repository: ghcr.io/cloud-native-aixmarseille/pleey/frontend-web
   tag: 2.0.0
-  digest: ''
+  digest: ""
   pullPolicy: IfNotPresent
 replicas: 1
 resources:

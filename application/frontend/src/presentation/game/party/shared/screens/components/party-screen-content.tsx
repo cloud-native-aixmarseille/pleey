@@ -1,10 +1,7 @@
 import type { PartyPin } from '@pleey/domain/party';
-import { useEffect } from 'react';
 import type { PartyObservation } from '../../../../../../domains/game/party/shared/entities/party-observation';
-import { type PartyRuntimeNoticeKind } from '../../../../../../domains/game/party/shared/ports/party-observation.port';
 import { usePresentationTranslation } from '../../../../../shared/i18n/use-presentation-translation';
 import { FeedbackState, FeedbackStateGate } from '../../../../../shared/ui/feedback/feedback-state-gate';
-import { usePresentationToast } from '../../../../../shared/ui/feedback/presentation-toast';
 import { StatusBanner } from '../../../../../shared/ui/feedback/status-banner';
 import { ContentStack, SectionContainer } from '../../../../../shared/ui/layout/containers';
 import { usePresentationMediaQuery } from '../../../../../shared/ui/layout/use-presentation-media-query';
@@ -24,6 +21,7 @@ import {
 import { PartyLobbyRouteKind, PartyScreenSection } from '../party-lobby-screen-route-utils.js';
 import { type PartyLobbyScreenState } from '../use-party-lobby-screen-state';
 import { usePartyScreenWakeLock } from '../use-party-screen-wake-lock';
+import { PartyConnectionControls } from './party-connection-controls';
 import { PartyFinalSummaryPanel } from './party-final-summary-panel';
 import { mobilePlayerSurfaceBackdropStyle } from './party-screen-content.styles';
 
@@ -35,8 +33,7 @@ interface PartyScreenContentProps {
 
 export function PartyScreenContent({ resolvePartyAbsoluteUrl, screenSection, state }: PartyScreenContentProps) {
   const { t } = usePresentationTranslation();
-  const toast = usePresentationToast();
-  const { hostPartyRuntimeControlsResolver, playerRuntimeNoticeMessageResolver } = usePartyDependencies();
+  const { hostPartyRuntimeControlsResolver } = usePartyDependencies();
   const partyGameTypeRuntimeRegistry = usePartyGameTypeRuntimeRegistry();
   const isMobile = usePresentationMediaQuery();
   const {
@@ -73,7 +70,6 @@ export function PartyScreenContent({ resolvePartyAbsoluteUrl, screenSection, sta
     revealStageResult,
     rewindParty,
     rewindStage,
-    runtimeNoticeKind,
     setGuestName,
     setJoinPartyPassword,
     startParty,
@@ -126,10 +122,6 @@ export function PartyScreenContent({ resolvePartyAbsoluteUrl, screenSection, sta
   const isHostSurface = !!party && party.isObserverHost;
   const isPlayerSurface = !!party && !isHostSurface && hasCurrentPlayer;
   const pageErrorMessage = errorMessage === joinErrorMessage ? null : errorMessage;
-  const playerRuntimeNoticeMessage = resolvePlayerRuntimeNoticeMessage(
-    runtimeNoticeKind,
-    playerRuntimeNoticeMessageResolver,
-  );
   const runtimeLoadingState = (
     <FeedbackStateGate
       loadingLabel={t('game.party.route.loading')}
@@ -137,18 +129,6 @@ export function PartyScreenContent({ resolvePartyAbsoluteUrl, screenSection, sta
       state={FeedbackState.LOADING}
     />
   );
-
-  useEffect(() => {
-    if (!isPlayerSurface || !playerRuntimeNoticeMessage) {
-      return;
-    }
-
-    toast.warning({
-      durationMs: 4000,
-      id: 'party-runtime-notice-toast',
-      message: t(playerRuntimeNoticeMessage),
-    });
-  }, [isPlayerSurface, playerRuntimeNoticeMessage, t, toast]);
 
   let surface = null;
 
@@ -230,6 +210,7 @@ export function PartyScreenContent({ resolvePartyAbsoluteUrl, screenSection, sta
     <SectionContainer maxWidth={isHostSurface || isPlayerSurface ? '100%' : '80rem'}>
       {showMobilePlayerSurfaceBackdrop ? <div aria-hidden style={mobilePlayerSurfaceBackdropStyle} /> : null}
       <ContentStack gap="lg">
+        <PartyConnectionControls />
         {pageErrorMessage && !party ? <StatusBanner tone="error">{t(pageErrorMessage)}</StatusBanner> : null}
 
         {hostRuntimeErrorMessage && isHostSurface ? (
@@ -278,15 +259,4 @@ function renderHostRuntimePanel(
   }
 
   return null;
-}
-
-function resolvePlayerRuntimeNoticeMessage(
-  runtimeNoticeKind: PartyRuntimeNoticeKind | null,
-  playerRuntimeNoticeMessageResolver: ReturnType<typeof usePartyDependencies>['playerRuntimeNoticeMessageResolver'],
-): string | null {
-  if (runtimeNoticeKind === null) {
-    return null;
-  }
-
-  return playerRuntimeNoticeMessageResolver.resolve(runtimeNoticeKind);
 }
