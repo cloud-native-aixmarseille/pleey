@@ -42,10 +42,10 @@
     "@pleey/backend-media": "workspace:*"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
+    "@biomejs/biome": "^2.6.9",
     "@pleey/backend-themes": "workspace:*",
     "@pleey/domain": "workspace:*",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "typescript": "^6.0.3",
     "vitest": "^5.1.1",
     "@vitest/coverage-v8": "^5.1.1",
