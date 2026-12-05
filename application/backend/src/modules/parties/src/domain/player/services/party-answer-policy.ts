@@ -32,7 +32,7 @@ export class PartyAnswerPolicy {
     const selected = stage.actions.find((action) => action.id === selectedActionId);
     if (!selected) throw new GameValidationFailedError({ reason: 'actionNotFoundInPlayedStage' });
     const maximum = stage.points;
-    const durationMs = stage.timeLimitSeconds * 1000;
+    const durationMs = (stage.timeLimitSeconds ?? 0) * 1000;
     const remainingMs = facts.closesAtMs === null ? null : Math.max(0, facts.closesAtMs - facts.nowMs);
     const speedBonusCap = Math.round(maximum * 0.2);
     const points =

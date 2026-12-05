@@ -11,32 +11,13 @@ import {
   IsString,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { ImportPlayableContentInputBase } from '../../../shared/graphql/import-playable-content-inputs.js';
 import { SelectableOptionInput } from '../../../shared/graphql/selectable-option-types.js';
 
 @InputType()
 export class CreatePredictionInput {
-  @Field(() => ID)
-  @IsString()
-  @IsNotEmpty()
-  projectId!: string;
-
-  @Field()
-  @IsString()
-  @MaxLength(160)
-  title!: string;
-
-  @Field(() => String, { nullable: true })
-  @IsOptional()
-  @IsString()
-  @MaxLength(500)
-  description?: string | null;
-}
-
-@InputType()
-export class CreatePredictionFromImportInput extends ImportPlayableContentInputBase {
   @Field(() => ID)
   @IsString()
   @IsNotEmpty()
@@ -86,10 +67,11 @@ export class CreatePredictionPromptInput {
   @MaxLength(500)
   promptText!: string;
 
-  @Field(() => Int)
+  @Field(() => Int, { nullable: true })
+  @ValidateIf((_object, value) => value !== null)
   @IsInt()
-  @Min(5)
-  timeLimit!: number;
+  @Min(PLAYABLE_CONTENT_LIMITS.minTimeLimitSeconds)
+  timeLimit!: number | null;
 
   @Field(() => Int)
   @IsInt()
@@ -118,10 +100,11 @@ export class UpdatePredictionPromptInput {
   @MaxLength(500)
   promptText!: string;
 
-  @Field(() => Int)
+  @Field(() => Int, { nullable: true })
+  @ValidateIf((_object, value) => value !== null)
   @IsInt()
-  @Min(5)
-  timeLimit!: number;
+  @Min(PLAYABLE_CONTENT_LIMITS.minTimeLimitSeconds)
+  timeLimit!: number | null;
 
   @Field(() => Int)
   @IsInt()

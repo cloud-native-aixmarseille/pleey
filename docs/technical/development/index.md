@@ -103,7 +103,7 @@ naming, module-export, pagination and DI guards remain blocking checks.
 test and production stages. DHI Node references are pinned by version and
 multi-platform digest. Maintainer CI uses `vars.DHI_USERNAME` and
 `secrets.DHI_TOKEN`; tokens never enter build arguments or image layers.
-Published HTTP, migration and frontend images are separate artifacts.
+Serving roles, the upgrade command and frontend have separate published images.
 
 The [shared workflow](../../../.github/workflows/__shared-ci.yml) runs the shared
 repository linter, workspace checks, CodeQL, dependency review, native AMD64 and
@@ -164,6 +164,31 @@ Development docs under `docs/technical/development/**` describe the current appr
 - Update the relevant development docs in the same change as any tooling, behavior, contract, workflow, or deployment change.
 - Do not keep superseded, transitional, compatibility, rollout, or upgrade-only guidance in these reference pages.
 - Put decision history in ADRs and put time-bounded operational procedures in dedicated runbooks instead of preserving them in long-lived reference docs.
+
+## Release upgrade code
+
+Follow [ADR 0044](../architecture/adr/0044-isolate-release-migrations-from-serving-code.md)
+for release migration ownership. `@pleey/upgrade` lives at
+`application/upgrade/` and ships as the release's `upgrade` image.
+
+Put release-specific historical schema/data/file/configuration conversion and
+its fixtures in that package. Keep current schema types, clients, business
+rules, ordinary jobs and restore primitives with their current owners. Do not
+add old-format branches to current readers or run upgrade consumers in normal
+workers. Supported previous data belongs in upgrade tests; current behavior
+tests use the current representation.
+
+Enforce one-way production dependencies through architecture lint and image
+qualification: backend, frontend and shared domain cannot depend on the upgrade
+package. The upgrade package consumes explicit reusable contracts/adapters
+without importing serving startup. Keep orchestration and ports separate from
+database/storage adapters and CLI presentation.
+
+For each persistent-state change, identify the supported source state and add
+the required upgrade step and verification in the same PR. Preserve published
+SQL checksums, restartability and the activation gate from ADR 0044. Keep
+release-specific procedures in the release runbook; a breaking release never
+implies permission to discard existing data. Verify the dependency graph and packaged image contents with each release.
 
 ## Application Guides
 

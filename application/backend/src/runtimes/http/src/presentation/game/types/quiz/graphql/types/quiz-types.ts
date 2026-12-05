@@ -62,8 +62,8 @@ export class QuizQuestionTypeObject {
   @Field(() => QuizQuestionType)
   type!: QuizQuestionType;
 
-  @Field(() => Int)
-  timeLimit!: number;
+  @Field(() => Int, { nullable: true })
+  timeLimit!: number | null;
 
   @Field(() => Int)
   points!: number;

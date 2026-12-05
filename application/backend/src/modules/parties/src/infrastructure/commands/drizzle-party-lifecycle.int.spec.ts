@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { DatabasePartySettingsMapper } from '@pleey/backend-database/mapping';
 import {
+  DatabaseMediaAssetStatus,
   DatabasePartyStatus,
   mediaAssets,
   parties,
@@ -61,7 +62,7 @@ describe('PostgreSQL authoritative party lifecycle', () => {
             objectKey: 'played-image',
             uri: '/media/played-image',
             mimeType: 'image/png',
-            status: 'ready',
+            status: DatabaseMediaAssetStatus.READY,
             byteSize: 1,
           })
           .returning();

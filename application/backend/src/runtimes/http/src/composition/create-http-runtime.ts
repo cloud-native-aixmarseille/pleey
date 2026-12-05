@@ -1,6 +1,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NodeAdapter } from '@nestjs/platform-node';
 import type { RuntimeDefinition } from '@pleey/backend-bootstrap/contracts';
+import { IMPORT_FAILURE_QUEUE, IMPORT_QUEUE } from '@pleey/backend-games/infrastructure';
 import { identityJobQueues } from '@pleey/backend-identity/infrastructure';
 import { PARTY_RUNTIME_QUEUE } from '@pleey/backend-parties/infrastructure';
 import type { AppRuntimeConfiguration } from '../configuration/app-runtime-configuration.token.js';
@@ -17,7 +18,15 @@ export function createHttpRuntime(
   const runtimeModule = HttpRuntimeModule.register(configuration);
   return {
     module: runtimeModule,
-    jobs: { requiredQueues: [...identityJobQueues.map((queue) => queue.name), PARTY_RUNTIME_QUEUE], consume: false },
+    jobs: {
+      requiredQueues: [
+        ...identityJobQueues.map((queue) => queue.name),
+        PARTY_RUNTIME_QUEUE,
+        IMPORT_QUEUE,
+        IMPORT_FAILURE_QUEUE,
+      ],
+      consume: false,
+    },
     http: {
       adapter,
       bodyParser: false,

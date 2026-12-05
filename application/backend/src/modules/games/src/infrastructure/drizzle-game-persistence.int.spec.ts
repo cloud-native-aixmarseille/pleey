@@ -1,4 +1,5 @@
 import {
+  DatabaseMediaAssetStatus,
   DatabasePartyStatus,
   games,
   mediaAssets,
@@ -176,27 +177,20 @@ describe.each([
   );
 
   it.skipIf(!enabled)(
-    'rolls back expired media replacement and retains media referenced by played content',
+    'clears pending replacement and retires only media without played references',
     async () => {
-      // Arrange
       const fixture = await GamePersistenceFixture.open(url);
       try {
         const quiz = await fixture.quizzes.create({ projectId: fixture.projectId, title: 'Media', description: null });
-        const first = await fixture.asset('first');
-        const second = await fixture.asset('second');
-        const expired = await fixture.asset('expired', new Date(0));
-        const question = await fixture.questions.create(quiz.id, fixture.question({ media: first }));
-        // Act + Assert: failure cannot erase the previous question or asset.
-        await expect(
-          fixture.questions.update(
-            question.id,
-            fixture.question({ questionText: 'Invalid replacement', media: expired }),
-          ),
-        ).rejects.toThrow('MEDIA_UNAVAILABLE');
-        expect(await fixture.questions.findById(question.id)).toMatchObject({
-          questionText: 'Question',
-          media: { id: first.id },
-        });
+        const played = await fixture.asset('played');
+        const unplayed = await fixture.asset('unplayed');
+        const first = await fixture.questions.create(quiz.id, fixture.question());
+        const second = await fixture.questions.create(quiz.id, fixture.question());
+        await fixture.database
+          .update(questions)
+          .set({ mediaAssetId: played.id, mediaProcessingSubmissionId: played.id })
+          .where(eq(questions.id, first.id));
+        await fixture.database.update(questions).set({ mediaAssetId: unplayed.id }).where(eq(questions.id, second.id));
         const [party] = await fixture.database
           .insert(parties)
           .values({
@@ -208,55 +202,31 @@ describe.each([
             themeDocument: {},
           })
           .returning();
-        await fixture.database.insert(partyMediaAssets).values({ partyId: party.id, mediaAssetId: first.id });
-        await fixture.questions.update(question.id, fixture.question({ media: second }));
-        expect(
-          await fixture.database
-            .select({ status: mediaAssets.status })
-            .from(mediaAssets)
-            .where(eq(mediaAssets.id, first.id)),
-        ).toEqual([{ status: 'ready' }]);
-        await fixture.questions.update(question.id, fixture.question({ media: null }));
-        expect(
-          await fixture.database
-            .select({ asset: questions.mediaAssetId })
-            .from(questions)
-            .where(eq(questions.id, question.id)),
-        ).toEqual([{ asset: null }]);
-        expect(
-          await fixture.database
-            .select({ status: mediaAssets.status })
-            .from(mediaAssets)
-            .where(eq(mediaAssets.id, second.id)),
-        ).toEqual([{ status: 'retired' }]);
-      } finally {
-        await fixture.close();
-      }
-    },
-    30_000,
-  );
+        await fixture.database.insert(partyMediaAssets).values({ partyId: party.id, mediaAssetId: played.id });
 
-  it.skipIf(!enabled)(
-    'serializes competing media replacements and retires only the superseded asset',
-    async () => {
-      const fixture = await GamePersistenceFixture.open(url);
-      try {
-        const quiz = await fixture.quizzes.create({
-          projectId: fixture.projectId,
-          title: 'Concurrent media',
-          description: null,
-        });
-        const question = await fixture.questions.create(quiz.id, fixture.question());
-        const first = await fixture.asset('first');
-        const second = await fixture.asset('second');
-        await Promise.all([
-          fixture.questions.update(question.id, fixture.question({ media: first })),
-          fixture.questions.update(question.id, fixture.question({ media: second })),
+        await fixture.questions.update(first.id, fixture.question({ clearMedia: true }));
+        await fixture.questions.update(second.id, fixture.question({ clearMedia: true }));
+
+        expect(
+          await fixture.database
+            .select({ asset: questions.mediaAssetId, pending: questions.mediaProcessingSubmissionId })
+            .from(questions),
+        ).toEqual([
+          { asset: null, pending: null },
+          { asset: null, pending: null },
         ]);
-        const saved = await fixture.questions.findById(question.id);
-        const assets = await fixture.database.select().from(mediaAssets);
-        expect(assets.filter((asset) => asset.status === 'ready').map((asset) => asset.id)).toEqual([saved?.media?.id]);
-        expect(assets.filter((asset) => asset.status === 'retired')).toHaveLength(1);
+        expect(
+          await fixture.database
+            .select({ status: mediaAssets.status })
+            .from(mediaAssets)
+            .where(eq(mediaAssets.id, played.id)),
+        ).toEqual([{ status: DatabaseMediaAssetStatus.READY }]);
+        expect(
+          await fixture.database
+            .select({ status: mediaAssets.status })
+            .from(mediaAssets)
+            .where(eq(mediaAssets.id, unplayed.id)),
+        ).toEqual([{ status: DatabaseMediaAssetStatus.RETIRED }]);
       } finally {
         await fixture.close();
       }

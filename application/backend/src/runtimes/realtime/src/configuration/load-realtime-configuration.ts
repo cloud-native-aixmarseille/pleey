@@ -2,14 +2,13 @@ import { AppEnvironment } from '@pleey/backend-configuration';
 import { IdentityConfiguration } from '@pleey/backend-identity/configuration';
 import type { AuthenticationModuleConfiguration } from '@pleey/backend-identity/infrastructure';
 import { MediaConfiguration } from '@pleey/backend-media/configuration';
-import type { MediaStorageConfig } from '@pleey/backend-media/infrastructure';
 import { Capability, type CapabilityValues } from '@pleey/domain/capabilities';
 import type { RealtimeRuntimeConfiguration } from './realtime-runtime-configuration.js';
 
 export interface RealtimeApplicationConfiguration {
   readonly realtime: RealtimeRuntimeConfiguration;
   readonly identity: AuthenticationModuleConfiguration;
-  readonly mediaStorage: MediaStorageConfig | null;
+  readonly mediaAccessTtlSeconds: number | null;
 }
 
 export function loadRealtimeConfiguration(
@@ -22,7 +21,7 @@ export function loadRealtimeConfiguration(
     environment.has(name) ? environment.getBoundedInteger(name, minimum, maximum) : fallback;
   return {
     identity,
-    mediaStorage: capabilities[Capability.MEDIA] ? new MediaConfiguration(environment).readStorage() : null,
+    mediaAccessTtlSeconds: capabilities[Capability.MEDIA] ? new MediaConfiguration(environment).readAccessTtl() : null,
     realtime: {
       port: environment.has('REALTIME_PORT') ? environment.getPort('REALTIME_PORT') : 3001,
       hostname: '0.0.0.0',

@@ -1,5 +1,5 @@
-import type { Database } from '@pleey/backend-database/runtime';
-import { mediaAssets, organizations, projects, users } from '@pleey/backend-database/schema';
+import { DatabaseMediaAssetStatus, mediaAssets, organizations, projects, users } from '@pleey/backend-database/schema';
+import type { TestDatabase } from '@pleey/backend-database/testing';
 import { NativeDatabaseFixture } from '@pleey/backend-database/testing';
 import { DrizzleMediaAssetLifecycle } from '@pleey/backend-media/persistence';
 import { PaginationQueryNormalizer } from '@pleey/backend-primitives/pagination';
@@ -32,7 +32,7 @@ export class GamePersistenceFixture {
 
   private constructor(
     private readonly native: NativeDatabaseFixture,
-    readonly database: Database,
+    readonly database: TestDatabase,
     readonly projectId: ProjectId,
     readonly hostId: UserId,
   ) {
@@ -101,7 +101,7 @@ export class GamePersistenceFixture {
     };
   }
 
-  async asset(name: string, expiresAt = new Date(Date.now() + 60_000)) {
+  async asset(name: string) {
     const [asset] = await this.database
       .insert(mediaAssets)
       .values({
@@ -109,8 +109,7 @@ export class GamePersistenceFixture {
         uri: `s3://assets/${name}`,
         mimeType: 'image/png',
         byteSize: 1,
-        status: 'pending',
-        deleteAfter: expiresAt,
+        status: DatabaseMediaAssetStatus.READY,
       })
       .returning();
     return asset;

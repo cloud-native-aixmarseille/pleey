@@ -40,9 +40,9 @@ If a change can alter how the system is structured, operated, or extended, it ne
 
 ## Registry
 
-Modernization ADRs 0028-0039 are owner-validated and remain formally Proposed pending repository adoption. ADR 0040 records the approved revised delivery sequence; owner validation of all six detailed phase plans completed on 2026-12-01. See the [implementation plan](../../plans/0027-0036-architecture-modernization/index.md) for phase files and validation status. Phase 01 implementation and release qualification are tracked in [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616); later phases have not started.
+Modernization ADRs 0028-0039 are owner-validated and remain formally Proposed pending repository adoption. ADR 0040 records the approved revised delivery sequence; owner validation of all six detailed phase plans completed on 2026-12-01. See the [implementation plan](../../plans/0027-0036-architecture-modernization/index.md) for phase files and validation status. Phases 01 and 02 merged in [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616) and [PR #623](https://github.com/cloud-native-aixmarseille/pleey/pull/623); Phase 03 implementation and qualification are tracked in [PR #633](https://github.com/cloud-native-aixmarseille/pleey/pull/633). Phases 04-06 have not started.
 
-ADR 0041 records the subsequently requested Helm chart rebuild and its verified audit. P01-H/V/C/S/L/Q were validated on 2026-12-01, completing Phase 01 design review. The selected verification pipeline follows shared lint, native Helm/chart-testing/Kind and helm-docs. Its implementation is part of PR #616, awaiting merge.
+ADR 0041 records the subsequently requested Helm chart rebuild and its verified audit. P01-H/V/C/S/L/Q were validated on 2026-12-01, completing Phase 01 design review. The selected verification pipeline follows shared lint, native Helm/chart-testing/Kind and helm-docs. Its implementation merged in PR #616.
 
 - 0001: [Adopt the current application stack](./0001-adopt-the-current-application-stack.md) - Accepted - 2026-08-15
 - 0002: [Use Clean Architecture with strict boundaries](./0002-use-clean-architecture-with-strict-boundaries.md) - Accepted - 2026-08-15
@@ -83,3 +83,4 @@ ADR 0041 records the subsequently requested Helm chart rebuild and its verified 
 - 0041: [Rebuild Helm delivery with explicit ownership and tested contracts](./0041-rebuild-helm-delivery-with-explicit-ownership.md) - Proposed - 2026-12-01 - Owner-validated; implementation in PR #616, awaiting merge
 - 0042: [Review backend feature and runtime boundaries](./0042-review-backend-feature-and-runtime-boundaries.md) - Proposed - 2026-12-02 - All B01-B17 owner validated, including Nest injection decorators and backend primitives; Phase 01 structure implemented in PR #616, qualification/adoption tracked there
 - 0043: [Require PostgreSQL for production persistence](./0043-require-postgresql-for-production-persistence.md) - Proposed - 2026-12-03 - Owner-validated; Phase 02 implementation in progress
+- 0044: [Isolate release migrations from serving code](./0044-isolate-release-migrations-from-serving-code.md) - Proposed - 2026-12-05 - P03-M owner-validated: standalone `@pleey/upgrade`, dedicated image and upgrade activation contract; implementation pending

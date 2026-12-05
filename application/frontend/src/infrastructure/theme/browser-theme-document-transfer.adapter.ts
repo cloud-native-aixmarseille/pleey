@@ -44,15 +44,39 @@ export class BrowserThemeDocumentTransferAdapter
     if (!['http:', 'https:'].includes(url.protocol)) {
       throw new ThemeError(ThemeErrorCode.INVALID_ASSET, { field: 'uri' });
     }
-    const response = await fetch(url);
+    if (url.username || url.password) throw new ThemeError(ThemeErrorCode.INVALID_ASSET, { field: 'uri' });
+    const response = await fetch(url, { signal: AbortSignal.timeout(30000), credentials: 'same-origin' });
     if (!response.ok) {
       throw new ThemeError(ThemeErrorCode.INVALID_ASSET, { field: 'uri', status: response.status });
     }
-    const blob = await response.blob();
-    if (blob.size > THEME_ASSET_POLICY.maxFileSizeBytes || !THEME_ASSET_POLICY.acceptedMimeTypes.includes(blob.type)) {
+    const mimeType = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? '';
+    const announcedSize = Number(response.headers.get('content-length'));
+    if (
+      !response.body ||
+      announcedSize > THEME_ASSET_POLICY.maxFileSizeBytes ||
+      !THEME_ASSET_POLICY.acceptedMimeTypes.includes(mimeType)
+    ) {
+      await response.body?.cancel();
       throw new ThemeError(ThemeErrorCode.INVALID_ASSET, { field: 'uri' });
     }
-    return new File([blob], this.fileName(url, blob.type), { type: blob.type });
+    const reader = response.body.getReader();
+    const chunks: ArrayBuffer[] = [];
+    let size = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > THEME_ASSET_POLICY.maxFileSizeBytes)
+          throw new ThemeError(ThemeErrorCode.INVALID_ASSET, { field: 'uri' });
+        chunks.push(new Uint8Array(value).buffer);
+      }
+      if (size === 0) throw new ThemeError(ThemeErrorCode.INVALID_ASSET, { field: 'uri' });
+      return new File(chunks, this.fileName(url, mimeType), { type: mimeType });
+    } finally {
+      await reader.cancel().catch(() => undefined);
+      reader.releaseLock();
+    }
   }
 
   private fileName(url: URL, mimeType: string): string {

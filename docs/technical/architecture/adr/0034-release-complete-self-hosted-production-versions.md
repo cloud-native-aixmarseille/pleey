@@ -14,6 +14,14 @@ Pleey must remain usable throughout modernization, from a small installation to 
 
 ### Release artifacts
 
+[ADR 0044](./0044-isolate-release-migrations-from-serving-code.md), validated
+on 2026-12-05, replaces the historical `backend-migrate` artifact named below
+with `upgrade`, assembled from `@pleey/upgrade` at
+`application/upgrade/`. Phase 03 updates all active release/image references
+without publishing compatibility aliases. Preserve the same Pleey release
+version, immutable manifest, native-architecture qualification and recovery
+artifacts; the earlier artifact choices below record their introducing phases.
+
 Deliver the [six-phase plan](../../plans/0027-0036-architecture-modernization/phase-map.md) as complete production releases. Replace superseded implementations in the phase that introduces their replacement. Do not defer a release's working dependencies to a later phase or retain permanent parallel implementations.
 
 Keep the existing application roots and one pnpm workspace with a frozen lockfile. Build once and promote the same image digests. Publish a release manifest identifying the source/release, schema requirements, role images, entrypoints and compatible identity, management, gameplay and job contracts.
@@ -49,6 +57,13 @@ Compose and Helm implement the same [capability configuration](./0037-separate-p
 Use Gateway API with Traefik as the reference Kubernetes routing integration. Phase 01 replaces Pleey-owned Ingress routing while preserving the current HTTP, GraphQL and Socket.IO behavior until its replacing phase. Reuse compatible cluster-owned controllers, Gateways and certificates; remove only obsolete Pleey-owned resources. Document controller/CRD prerequisites, versions and responsibility for provisioning them. Phase 04 adds the per-worker routing and lifecycle integration in [ADRs 0031](./0031-use-colyseus-for-authoritative-gameplay.md#coordination-and-routing) and [0035](./0035-operate-game-workers-with-safe-drain-and-recovery.md).
 
 ### Migration ownership
+
+Follow [ADR 0044](./0044-isolate-release-migrations-from-serving-code.md) for
+the validated release-upgrade owner and activation contract. The dedicated task
+now targets the `upgrade` executable, covering required schema, data and file
+conversions before activation. Historical conversion does not run in serving
+startup or ordinary workers. Native library-owned schema tooling and the
+deployment serialization/recovery requirements below still apply.
 
 Use a dedicated migration task in Compose and a dedicated Job in Kubernetes for both PostgreSQL and PGlite. Package it with the matching release. Generate and review application SQL before release; do not synchronize production schemas directly from code or migrate from every application replica's startup.
 
@@ -106,7 +121,7 @@ existing deployment scenarios. Docker documents this shared responsibility in
 - Schema/protocol compatibility, safe replacement and recovery with the exact published artifacts.
 - Documented prerequisites and checks for the selected Node, Kubernetes, database, routing and image versions.
 
-The implementation has not started under this ADR. Owner validation approves the design; it does not certify these checks as passed.
+Implementation and qualification are tracked in the [phase plans](../../plans/0027-0036-architecture-modernization/index.md). Phases 01 and 02 have merged; Phase 03 includes the standalone upgrade artifact. Owner validation approves the design; each release must pass these checks with its actual artifacts.
 
 ## References
 

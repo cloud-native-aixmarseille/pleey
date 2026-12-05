@@ -4,3 +4,12 @@
 {{- fail "CloudNativePG requires a Cluster name of at most 50 characters; set postgresql.fullnameOverride and matching database Secret/egress references" -}}
 {{- end -}}
 {{- end -}}
+{{- if .Values.seaweedfs.enabled -}}
+{{- if not .Values.backend.enabled -}}{{- fail "bundled SeaweedFS requires the backend component" -}}{{- end -}}
+{{- $env := .Values.backend.config.environment -}}
+{{- if not (or (eq $env.PLEEY_CAPABILITY_MEDIA "true") (eq $env.PLEEY_CAPABILITY_IMPORTS "true") .Values.backend.roles.upgrade.enabled) -}}
+{{- fail "bundled SeaweedFS requires media, imports or an upgrade task" -}}
+{{- end -}}
+{{- if ne $env.FILE_STORAGE_PROVIDER "s3" -}}{{- fail "bundled SeaweedFS requires the S3 provider; disable it for another provider" -}}{{- end -}}
+{{- if not (contains .Values.routing.media.serviceName $env.FILE_STORAGE_S3_ENDPOINT) -}}{{- fail "bundled SeaweedFS and FILE_STORAGE_S3_ENDPOINT must identify the same service; disable SeaweedFS for external storage" -}}{{- end -}}
+{{- end -}}

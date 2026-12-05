@@ -36,7 +36,7 @@ follow the component scopes:
 
 - `backend.config`: shared typed runtime settings, Secret references, optional
   CA bundle and `secretRevision`.
-- `backend.roles`: HTTP, realtime, ordinary worker, bundle, migration and admin
+- `backend.roles`: HTTP, realtime, ordinary worker, bundle, upgrade and admin
   image settings. HTTP and ordinary workers may use multiple replicas. Realtime
   permits exactly one replica. Enable `bundle` and disable HTTP/realtime/worker
   to colocate those roles in one process. Both arrangements use PostgreSQL.
@@ -64,8 +64,9 @@ Before installation, provision the Secrets named by those values. Defaults use:
 
 The minimal chart disables email, media, imports and CAPTCHA. Enable each through
 `backend.config.environment.PLEEY_CAPABILITY_<NAME>` and configure its provider.
-CAPTCHA needs `CAP_SECRET` and `VALKEY_URL`; media needs both storage credential
-references. Enable the corresponding upstream chart only when using its bundled
+CAPTCHA needs `CAP_SECRET` and `VALKEY_URL`; media or imports needs a storage
+provider. S3 requires its two credential references; filesystem requires a
+persistent volume accessible to HTTP and workers. Enable the corresponding upstream chart only when using its bundled
 service. An external provider uses the same application settings. Disabled
 capabilities do not require unused Secrets or services.
 
@@ -81,10 +82,31 @@ CloudNativePG supplies that CA after provisioning the database. For external
 providers, reference a bundle containing their trusted CA certificates, including
 private SMTP certificates where relevant. Do not disable certificate validation.
 
-Provision the private S3 bucket before accepting uploads, using a native S3
-client and the configured credentials. The standard bundled SeaweedFS services
-use persistent data volumes; bucket creation is an explicit setup action rather
-than a Helm hook with hidden credentials. Keep anonymous reads disabled.
+Bundled SeaweedFS uses persistent data volumes and a normal release-owned
+`storage-initialize` Job to create the private bucket idempotently. Its native
+shell talks only to internal master/filer services. The job has no Kubernetes
+API token and does not embed credentials. Keep anonymous reads disabled.
+External S3 buckets must exist before accepting uploads.
+
+For filesystem storage, set `backend.config.environment.FILE_STORAGE_PROVIDER`
+to `filesystem`, configure `FILE_STORAGE_FILESYSTEM_ROOT`, and set
+`backend.config.fileStorageVolume.existingClaim` plus its matching `mountPath`.
+Use an externally provisioned persistent claim with access modes matching all
+readers/writers. Keep `seaweedfs.enabled=false` and `routing.media.enabled=false`.
+Independent pods on multiple nodes require shared durable storage.
+
+Configure fixed ordinary-worker pools under `backend.roles.worker.pools`.
+Each entry has `queues`, `replicas`, optional per-binding `concurrency`,
+resources and a database connection budget. Supported logical bindings are
+`maintenance`, `email`, `imports` and `media`; each includes its native failure
+and reconciliation consumers. Every enabled binding belongs to exactly one
+pool definition. Pools use separate Deployments and one worker image. The
+[capability example](../../../charts/application/ci/capabilities-values.yaml)
+reserves maintenance/email capacity. This release uses fixed counts; autoscaling
+comes in its separately planned phase.
+
+See [storage and processing](../development/backend/storage-and-processing.md)
+for provider settings, connection budgeting and retention.
 
 ## Installation and changes
 
@@ -96,14 +118,16 @@ helm test pleey --namespace pleey \
   --filter name=pleey-test-backend,name=pleey-test-frontend
 ```
 
-The release-owned migration Job starts after its database and Secret are
-available. All serving roles wait for a compatible committed schema and data-ready marker. These are
+The release-owned `upgrade` Job uses explicit Secret references and waits for
+the database before running schema and data conversions. Configure durable
+storage when retained media needs conversion, even if media delivery is disabled.
+All serving roles wait for a compatible committed schema and data-ready marker. These are
 normal resources, without install/upgrade hook ordering. GitOps reconciliation
 must preserve that readiness behavior and report failed Jobs.
 
 ConfigMap changes roll the HTTP workload. After changing Secret contents,
 advance `backend.config.secretRevision` and upgrade with the complete values
-and release image settings. This recreates the migration identity and rolls
+and release image settings. This recreates the upgrade Job identity and rolls
 all enabled serving roles so they read the new values. The public runtime endpoint serves only its
 allowlisted settings with `no-store`; the same frontend image works across
 installations. Browser tabs read changed settings on their next normal reload.

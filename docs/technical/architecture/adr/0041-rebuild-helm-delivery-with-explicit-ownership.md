@@ -5,7 +5,7 @@
 - Accepted date: N/A
 - Owner direction: Full chart rebuild requested on 2026-12-01.
 - Owner validation: P01-H/V/C/S/L/Q validated on 2026-12-01; P01-Q aligns with the shared linter and native Helm pipeline.
-- Implementation: Phase 01 implementation and qualification in [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616), awaiting merge; later phases extend the same chart foundation.
+- Implementation: Phase 01 implementation and qualification merged in [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616) on 2026-12-03; later phases extend the same chart foundation.
 
 ## Context
 
@@ -92,6 +92,14 @@ P01-S, validated on 2026-12-01, requires explicit Secret names/keys for sensitiv
 Keep random generation, certificate creation, secret discovery and implicit cluster-dependent defaults out of chart rendering. Identical release identity, capabilities and values must render identical resources offline. Define configuration change and external Secret rotation behavior explicitly: a supported rollout or application reload must actually consume the new value. Never log rendered credentials in CI artifacts.
 
 ### Lifecycle and production behavior
+
+[ADR 0044](./0044-isolate-release-migrations-from-serving-code.md), validated
+on 2026-12-05, assigns the executable to `@pleey/upgrade` and replaces the
+`backend-migrate` image with `upgrade`. Keep P01-L's ordinary release-owned
+Job and application activation gate below. Phase 03 must update artifact,
+configuration/schema, generated chart documentation and qualification references
+together, preserving retained resource/data identities. The upgrade package
+owns conversions; Helm/Compose own deployment resources.
 
 P01-L, validated on 2026-12-01, selects an ordinary, release-owned Kubernetes migration Job using the dedicated migration artifact and a single logical migration owner. Database resources and the Job can be created in the same installation; the Job waits for its required database/credentials, while application processes wait for a compatible committed schema before starting business work or becoming ready. Application replicas never perform migrations themselves. Keep schema checks behind the existing application/configuration boundary; they do not depend on reading Kubernetes Job state. Compose uses its dedicated migration task with the same activation contract.
 

@@ -69,6 +69,12 @@ Route native unexpected failures through the existing Nest error boundary and co
 
 ### Account and private-party migration
 
+The retained-account conversion below belongs to `@pleey/upgrade` under
+[ADR 0044](./0044-isolate-release-migrations-from-serving-code.md), validated
+on 2026-12-05. Phase 03 extracts the Phase 02 conversion from normal identity
+code, keeping its preservation/reset guarantees and historical fixtures.
+Current authentication, administration and recovery remain with identity.
+
 In the Phase 02 cutover, preserve registered IDs, permissions and resource ownership. Give imported accounts independently generated, unexposed random credentials hashed by native Better Auth, discard plaintext and require reset. Every retained account needs working email or independently authorized manual recovery. Invalidate old sessions, guest credentials and reset tokens. Historical-only guests become detached participants, not new auth users.
 
 Require hosts to reset existing protected-party passwords before new admissions. Preserve party identity, private classification, content, history and results; missing replacement hashes must not make parties public. Already admitted users follow current-session/membership reconnect rules. Migration reruns preserve account passwords already reset and party passwords already replaced.

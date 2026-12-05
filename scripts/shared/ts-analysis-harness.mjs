@@ -25,6 +25,14 @@ function defaultShouldCheckAppFile(relativePath, compositionPaths) {
 }
 
 const DEFAULT_APP_PROJECT_DEFINITIONS = {
+  upgrade: {
+    kind: "backend",
+    rootCandidates: [path.join(workspaceRoot, "application/upgrade")],
+    sourceRootRelativePath: "src",
+    label: "@pleey/upgrade",
+    shouldCheckFile: (relativePath) =>
+      defaultShouldCheckAppFile(relativePath, ["src/composition/", "src/configuration/"]),
+  },
   frontend: {
     kind: "frontend",
     rootCandidates: [path.join(workspaceRoot, "application/frontend"), "/usr/src/app"],

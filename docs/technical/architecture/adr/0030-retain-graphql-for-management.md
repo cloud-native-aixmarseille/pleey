@@ -54,6 +54,10 @@ Omitted optional import fields retain existing defaults. Explicit null duration 
 
 Update schema, generated contracts, editors, importers, current gameplay consumers and guides together. Preserve historical answers/scores and active-party timing; authoring normalization does not recalculate played games.
 
+#### Implementation correction, 2026-12-05
+
+The Phase 03 source audit found that the merged Phase 02 code still accepted non-positive authored durations and negative points; the migration described above had not shipped. Phase 03 implements this already accepted rule consistently in authoring, imports and consumers, with migration `0010_authored_content_values.sql`. It converts non-positive authored durations to null and negative authored points to zero. Values from one to four seconds stop the migration for explicit correction. Existing played-content snapshots, answers and stored scores are preserved. This closes an implementation gap rather than selecting new scoring behavior.
+
 ### Authorization and retained history
 
 Enforce [ADR 0032's game deletion, source-edit and atomic project-relocation policies](./0032-persist-game-commands-and-fence-runtime-ownership.md#content-and-deletion) in every authoring entrypoint. Better Auth owns authentication fields; management mutations own only application fields. Preserve cookie/Origin/CSRF protections for GraphQL mutations and multipart uploads, stable public error codes and safe correlation without raw errors or secrets.

@@ -34,10 +34,10 @@
     },
     "./i18n/fr/game.json": "./src/i18n/fr/game.json",
     "./i18n/en/game.json": "./src/i18n/en/game.json",
-    "./migration": {
-      "pleey-source": "./src/exports/migration.ts",
-      "types": "./dist/exports/migration.d.ts",
-      "default": "./dist/exports/migration.js"
+    "./deployment": {
+      "pleey-source": "./src/exports/deployment.ts",
+      "types": "./dist/exports/deployment.d.ts",
+      "default": "./dist/exports/deployment.js"
     }
   },
   "scripts": {

@@ -73,8 +73,8 @@ secret("pleey", "pleey-runtime", {
   VALKEY_URL: `redis://default:${valkeyPassword}@pleey-valkey:6379`,
   BETTER_AUTH_SECRET: generate(),
   CAP_SECRET: generate(),
-  MEDIA_STORAGE_ACCESS_KEY_ID: accessKey,
-  MEDIA_STORAGE_SECRET_ACCESS_KEY: secretKey,
+  FILE_STORAGE_S3_ACCESS_KEY_ID: accessKey,
+  FILE_STORAGE_S3_SECRET_ACCESS_KEY: secretKey,
 });
 const certificate = join(directory, "tls.crt");
 const key = join(directory, "tls.key");
@@ -161,21 +161,40 @@ writeFileSync(
             PLEEY_CAPABILITY_MEDIA: "true",
             PLEEY_CAPABILITY_IMPORTS: "true",
             PLEEY_CAPABILITY_CAPTCHA: "true",
-            MEDIA_PUBLIC_BASE_URL: "https://pleey.test/pleey-media",
+            FILE_STORAGE_S3_PUBLIC_ENDPOINT: "https://pleey.test",
             TRUSTED_PROXY_CIDRS: "10.244.0.0/16",
             FEEDBACK_URL: "https://example.com/feedback",
           },
           secrets: Object.fromEntries(
-            ["CAP_SECRET", "VALKEY_URL", "MEDIA_STORAGE_ACCESS_KEY_ID", "MEDIA_STORAGE_SECRET_ACCESS_KEY"].map(
+            ["CAP_SECRET", "VALKEY_URL", "FILE_STORAGE_S3_ACCESS_KEY_ID", "FILE_STORAGE_S3_SECRET_ACCESS_KEY"].map(
               (key) => [key, { name: "pleey-runtime", key }],
             ),
           ),
           caBundleSecret: { name: "pleey-postgresql-ca", key: "ca.crt" },
         },
         roles: Object.fromEntries(
-          ["http", "realtime", "worker", "bundle", "admin", "migrate"].map((role) => [
+          ["http", "realtime", "worker", "bundle", "admin", "upgrade"].map((role) => [
             role,
-            { image: image(`backend-${role}`) },
+            {
+              image: image(role === "upgrade" ? role : `backend-${role}`),
+              ...(role === "worker"
+                ? {
+                    pools: {
+                      email: { queues: ["email"], replicas: 1, concurrency: { email: 2 } },
+                      imports: { queues: ["imports"], replicas: 1, concurrency: { imports: 1 } },
+                      media: {
+                        queues: ["media"],
+                        replicas: 1,
+                        concurrency: { media: 1 },
+                        resources: {
+                          requests: { cpu: "100m", memory: "256Mi" },
+                          limits: { cpu: "2", memory: "2Gi" },
+                        },
+                      },
+                    },
+                  }
+                : {}),
+            },
           ]),
         ),
       },

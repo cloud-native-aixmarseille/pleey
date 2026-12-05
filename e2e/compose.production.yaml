@@ -33,6 +33,7 @@ services:
       NODE_OPTIONS: --conditions=pleey-source
       NODE_EXTRA_CA_CERTS: /run/secrets/tls.crt
       CI: "true"
+      FILE_STORAGE_TEST_PROVIDER: ${PLEEY_TEST_STORAGE_PROVIDER:-s3}
       USAGE_CAPTURE: ${USAGE_CAPTURE:-0}
     secrets: [tls.crt]
     networks: [proxy, application]

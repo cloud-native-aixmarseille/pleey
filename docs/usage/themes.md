@@ -20,7 +20,7 @@ Choose a starting theme from the library. Name your theme and save when ready. S
 
 ## Theme controls
 
-Adjust brand colors, style and assets. Preview your changes before saving. On a phone, switch between editing and preview.
+Adjust colors, style and assets. Upload an image, wait for processing, then use the processed asset and save. You can reopen this editor to check progress. On a phone, switch between editing and preview.
 
 [Show guide](http://pleey.localhost/workspace/organizations/:organizationId/themes/new?guide=theme-studio)
 

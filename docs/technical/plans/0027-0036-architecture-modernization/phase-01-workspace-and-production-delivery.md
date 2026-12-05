@@ -6,6 +6,12 @@
 - Implementation PR: `build(workspace)!: deliver coordinated production artifacts`.
 - Next release: [Phase 02](phase-02-core-runtime-cutover.md).
 
+Subsequent ownership refinement:
+[ADR 0044](../../architecture/adr/0044-isolate-release-migrations-from-serving-code.md),
+validated on 2026-12-05, replaces the migration package/image described in this
+Phase 01 record with `@pleey/upgrade` in Phase 03. Preserve this phase's
+release-gate and recovery guarantees; do not recreate the old owner in later work.
+
 Read the [shared execution contract](index.md#implementation-review-and-execution). This PR must install, upgrade and run the complete current product. It establishes lasting delivery infrastructure without porting Prisma, authentication or Socket.IO to temporary replacements.
 
 ## Owner validation
@@ -46,7 +52,7 @@ The [official Nest module audit](../../architecture/adr/0039-separate-management
 | [Backend Dockerfile](../../../../docker/images/Dockerfile), [frontend Dockerfile](../../../../docker/images/Dockerfile), [root Dockerfile](../../../../Dockerfile)                                                                                                                                                                                                    | Replace active npm installation/build paths; preserve development, CI and production consumers               |
 | [Compose](../../../../docker/compose/development.yaml), [Makefile](../../../../Makefile), [test runner](../../../../scripts/test-runner.sh)                                                                                                                                                                                                                           | One package-manager path; separate development from production without losing existing commands              |
 | [Shared CI](../../../../.github/workflows/__shared-ci.yml), [main CI](../../../../.github/workflows/main-ci.yml), [release](../../../../.github/workflows/release.yml), [routing action](../../../../.github/actions/determine-pr-checks/action.yml)                                                                                                                  | Update cache inputs, artifact identities, dependency installation and routing tests together                 |
-| [Helm chart](../../../../charts/application/Chart.yaml), [migration Job](../../../../charts/application/charts/backend/templates/migration-job.yaml), [temporary chart packager](../../../../scripts/test-chart.sh)                                                                                                                                                   | Rebuild chart delivery, preserving installation data/ownership and replacing obsolete packaging consumers    |
+| [Helm chart](../../../../charts/application/Chart.yaml), [current upgrade Job](../../../../charts/application/charts/backend/templates/upgrade-job.yaml), [temporary chart packager](../../../../scripts/test-chart.sh)                                                                                                                                               | Rebuild chart delivery, preserving installation data/ownership and replacing obsolete packaging consumers    |
 | [Bootstrap](../../../../docker/images/backend-http/src/main.ts), [configuration](../../../../application/backend/src/runtimes/http/src/configuration/app-configuration.ts), [telemetry](../../../../application/backend/src/platform/telemetry/src/otel.config.ts)                                                                                                    | Keep the current application working; separate startup concerns and make external diagnostic export optional |
 
 ## Ordered implementation

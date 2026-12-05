@@ -1,4 +1,7 @@
+import { PlayableContentValuePolicy } from '@pleey/domain/game';
 import { ContainerModule, injectable } from 'inversify';
+import { ImportRecoveryService } from '../../../../application/game/imports/import-recovery.service';
+import { ImportSubmissionIdentifier } from '../../../../application/game/imports/import-submission-identifier';
 import {
   type GameCatalogPort,
   GameCatalogPortToken,
@@ -23,6 +26,8 @@ import {
 import { GameTypeIdentifier } from '../../../../application/game/types/shared/services/game-type-identifier';
 import { GameTypeRegistry } from '../../../../application/game/types/shared/services/game-type-registry';
 import { PlayableContentImportAcceptedTypesResolver } from '../../../../application/game/types/shared/services/playable-content-import-accepted-types-resolver';
+import { MediaProcessingFacade } from '../../../../application/media/facades/media-processing.facade';
+import { MediaSubmissionIdentifier } from '../../../../application/media/media-submission-identifier';
 import { ROUTE_FACTORY, type RouteFactory } from '../../../../application/shared/ports/routing.port';
 import { DashboardHomeActionsFacade } from '../../../../application/workspace/dashboard/facades/dashboard-home-actions.facade';
 import { DashboardWorkspaceFacade } from '../../../../application/workspace/dashboard/facades/dashboard-workspace.facade';
@@ -58,10 +63,13 @@ import { ThemeDraftPortToken } from '../../../../application/workspace/themes/po
 import { ThemeDocumentImportService } from '../../../../application/workspace/themes/services/theme-document-import.service';
 import { ThemeDocumentTemplateFactory } from '../../../../application/workspace/themes/services/theme-document-template.factory';
 import { ThemeIdentifier } from '../../../../application/workspace/themes/services/theme-identifier';
+import { ImportSubmissionsToken } from '../../../../domains/game/imports/import-submission';
 import { PredictionManagementRepositoryToken } from '../../../../domains/game/types/prediction/ports/prediction-management.repository';
 import { QuizManagementRepositoryToken } from '../../../../domains/game/types/quiz/ports/quiz-management.repository';
 import { type GameTypeCatalog, type GameTypeDescriptor } from '../../../../domains/game/types/shared/game-type-catalog';
 import { StaticGameTypeCatalog } from '../../../../domains/game/types/shared/static-game-type-catalog';
+import { MediaUploadPolicy } from '../../../../domains/media/media-upload-policy';
+import { MediaSubmissionsToken } from '../../../../domains/media/ports/media-submissions';
 import { OrganizationRepositoryToken } from '../../../../domains/organization/ports/organization-repository';
 import { OrganizationFormService } from '../../../../domains/organization/services/organization-form.service';
 import { ProjectRepositoryToken } from '../../../../domains/project/ports/project-repository';
@@ -69,10 +77,12 @@ import { ProjectFormService } from '../../../../domains/project/services/project
 import { ThemeRepositoryToken } from '../../../../domains/theme/ports/theme-repository';
 import { ThemeDocumentNormalizer } from '../../../../domains/theme/services/theme-document-normalizer';
 import { ThemePaletteGenerator } from '../../../../domains/theme/services/theme-palette-generator';
+import { GraphqlImportSubmissions } from '../../../../infrastructure/game/imports/graphql-import-submissions';
 import { GraphqlGameCatalogAdapter } from '../../../../infrastructure/game/management/graphql-game-catalog.adapter';
 import { GraphqlPredictionManagementRepository } from '../../../../infrastructure/game/types/prediction/graphql-prediction-management.repository';
 import { GraphqlQuizManagementRepository } from '../../../../infrastructure/game/types/quiz/graphql-quiz-management.repository';
 import { PlayableManagementGraphqlMapper } from '../../../../infrastructure/game/types/shared/playable-management-graphql.mapper';
+import { GraphqlMediaSubmissions } from '../../../../infrastructure/media/graphql-media-submissions';
 import { GraphqlOrganizationRepository } from '../../../../infrastructure/organization/graphql-organization.repository';
 import { GraphqlProjectRepository } from '../../../../infrastructure/project/graphql-project.repository';
 import { BrowserThemeDocumentTransferAdapter } from '../../../../infrastructure/theme/browser-theme-document-transfer.adapter';
@@ -96,6 +106,14 @@ export class StaticGameTypeCatalogFactory implements GameTypeCatalogFactory {
 }
 
 export const workspaceContainerModule = new ContainerModule(({ bind }) => {
+  bind(MediaUploadPolicy)
+    .toDynamicValue(() => new MediaUploadPolicy())
+    .inSingletonScope();
+  bind(MediaSubmissionIdentifier)
+    .toDynamicValue(() => new MediaSubmissionIdentifier())
+    .inSingletonScope();
+  bind(MediaProcessingFacade).toSelf().inSingletonScope();
+  bind(MediaSubmissionsToken).to(GraphqlMediaSubmissions).inSingletonScope();
   bind(ThemeIdentifier)
     .toDynamicValue(() => new ThemeIdentifier())
     .inSingletonScope();
@@ -143,6 +161,7 @@ export const workspaceContainerModule = new ContainerModule(({ bind }) => {
   bind(GraphqlPredictionManagementRepository).toSelf().inSingletonScope();
   bind(GraphqlQuizManagementRepository).toSelf().inSingletonScope();
   bind(PlayableManagementGraphqlMapper).toSelf().inSingletonScope();
+  bind(PlayableContentValuePolicy).toSelf().inSingletonScope();
   bind(PlayableItemEditorValidator).toSelf().inSingletonScope();
   bind(StaticGameTypeCatalogFactory).toSelf().inSingletonScope();
   bind(GameTypeRegistry).toSelf().inSingletonScope();
@@ -152,6 +171,11 @@ export const workspaceContainerModule = new ContainerModule(({ bind }) => {
   bind(QuizGameTypeContributor).toSelf().inSingletonScope();
   bind(QuizManagementFacade).toSelf().inSingletonScope();
   bind(QuizManagementRoutesFactory).toSelf().inSingletonScope();
+  bind(ImportSubmissionIdentifier)
+    .toDynamicValue(() => new ImportSubmissionIdentifier())
+    .inSingletonScope();
+  bind(ImportRecoveryService).toSelf().inSingletonScope();
+  bind(ImportSubmissionsToken).to(GraphqlImportSubmissions).inSingletonScope();
   bind(DashboardHomeActionsFacade).toSelf().inSingletonScope();
   bind(DashboardWorkspaceFacade).toSelf().inSingletonScope();
   bind(DashboardRoutesFactory).toSelf().inSingletonScope();

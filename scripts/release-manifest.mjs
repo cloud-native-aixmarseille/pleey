@@ -7,7 +7,7 @@ const roles = {
   "backend-realtime": ["/usr/bin/dumb-init", "--", "node", "dist/main.js"],
   "backend-worker": ["/usr/bin/dumb-init", "--", "node", "dist/main.js"],
   "backend-bundle": ["/usr/bin/dumb-init", "--", "node", "dist/main.js"],
-  "backend-migrate": ["node", "dist/main.js"],
+  upgrade: ["node", "dist/main.js"],
   "backend-admin": ["node", "dist/main.js"],
   "frontend-web": ["nginx", "-g", "daemon off;"],
 };
@@ -84,6 +84,7 @@ export function releaseDeploymentValues(manifest) {
       .filter((role) => role.startsWith("backend-"))
       .map((role) => [role.slice("backend-".length), { image: image(role) }]),
   );
+  backend.upgrade = { image: image("upgrade") };
   const frontend = image("frontend-web");
   return {
     helm: { backend: { roles: backend }, "frontend-web": { image: frontend } },

@@ -38,13 +38,6 @@ input CreatePartyInput {
   themeIdOverride: String
 }
 
-input CreatePredictionFromImportInput {
-  description: String
-  file: Upload!
-  projectId: ID!
-  title: String!
-}
-
 input CreatePredictionInput {
   description: String
   projectId: ID!
@@ -57,7 +50,7 @@ input CreatePredictionPromptInput {
   position: Int
   predictionId: ID!
   promptText: String!
-  timeLimit: Int!
+  timeLimit: Int
 }
 
 input CreateProjectInput {
@@ -65,13 +58,6 @@ input CreateProjectInput {
   defaultThemeId: String
   description: String
   name: String!
-}
-
-input CreateQuizFromImportInput {
-  description: String
-  file: Upload!
-  projectId: ID!
-  title: String!
 }
 
 input CreateQuizInput {
@@ -82,12 +68,11 @@ input CreateQuizInput {
 
 input CreateQuizQuestionInput {
   answers: [SelectableOptionInput!]!
-  mediaFile: Upload
   points: Int!
   position: Int
   questionText: String!
   quizId: ID!
-  timeLimit: Int!
+  timeLimit: Int
   type: QuizQuestionType!
 }
 
@@ -103,6 +88,22 @@ input FindPartyEntryInput {
 type GamePermissionsType {
   createParty: ActionPermissionType!
   launchReadiness: LaunchReadinessPermissionType!
+}
+
+type ImportSubmissionType {
+  completedAt: DateTime
+  createdAt: DateTime!
+  description: String
+  failureCode: String
+  failureItemIndex: Int
+  fileName: String!
+  gameType: String!
+  id: ID!
+  projectId: ID!
+  resultDefinitionId: ID
+  resultGameId: ID
+  status: ProcessingStatus!
+  title: String!
 }
 
 enum LaunchReadinessDisabledReason {
@@ -138,16 +139,32 @@ input ListThemesInput {
   search: String
 }
 
+enum MediaProcessingPurpose {
+  QUESTION
+  THEME_ASSET
+}
+
+type MediaProcessingSubmissionType {
+  completedAt: DateTime
+  createdAt: DateTime!
+  failureCode: String
+  fileName: String!
+  id: ID!
+  organizationId: ID!
+  purpose: MediaProcessingPurpose!
+  questionId: ID
+  resultAssetId: ID
+  status: ProcessingStatus!
+}
+
 type Mutation {
   addOrganizationMember(input: AddOrganizationMemberInput!, organizationId: ID!): OrganizationMemberType!
   createOrganization(input: CreateOrganizationInput!): OrganizationType!
   createParty(input: CreatePartyInput!): PartyType!
   createPrediction(input: CreatePredictionInput!): PredictionType!
-  createPredictionFromImport(input: CreatePredictionFromImportInput!): PredictionType!
   createPredictionPrompt(input: CreatePredictionPromptInput!): PredictionPromptType!
   createProject(input: CreateProjectInput!, organizationId: ID!): ProjectType!
   createQuiz(input: CreateQuizInput!): QuizType!
-  createQuizFromImport(input: CreateQuizFromImportInput!): QuizType!
   createQuizQuestion(input: CreateQuizQuestionInput!): QuizQuestionTypeObject!
   deletePrediction(predictionId: ID!): Boolean!
   deletePredictionPrompt(promptId: ID!): Boolean!
@@ -157,6 +174,9 @@ type Mutation {
   regenerateAvatar: AuthUserProfileType!
   removeOrganizationMember(memberId: ID!): Boolean!
   saveTheme(input: SaveThemeInput!, organizationId: ID!): ThemeType!
+  submitImport(input: SubmitImportInput!): ImportSubmissionType!
+  submitQuestionMedia(input: SubmitQuestionMediaInput!): MediaProcessingSubmissionType!
+  submitThemeAsset(input: SubmitThemeAssetInput!): MediaProcessingSubmissionType!
   updateOrganization(input: UpdateOrganizationInput!, organizationId: ID!): OrganizationType!
   updateOrganizationMemberRole(input: UpdateOrganizationMemberRoleInput!, memberId: ID!): OrganizationMemberType!
   updatePrediction(input: UpdatePredictionInput!, predictionId: ID!): PredictionType!
@@ -164,7 +184,6 @@ type Mutation {
   updateProject(input: UpdateProjectInput!, projectId: ID!): ProjectType!
   updateQuiz(input: UpdateQuizInput!, quizId: ID!): QuizType!
   updateQuizQuestion(input: UpdateQuizQuestionInput!, questionId: ID!): QuizQuestionTypeObject!
-  uploadThemeAsset(file: Upload!, organizationId: ID!): ThemeAssetType!
 }
 
 type OrganizationActionPermission {
@@ -336,7 +355,7 @@ type PredictionPromptType {
   position: Int!
   predictionId: ID!
   promptText: String!
-  timeLimit: Int!
+  timeLimit: Int
 }
 
 type PredictionType {
@@ -347,6 +366,13 @@ type PredictionType {
   promptCount: Int!
   title: String!
   type: String!
+}
+
+enum ProcessingStatus {
+  FAILED
+  PROCESSING
+  QUEUED
+  SUCCEEDED
 }
 
 type ProjectActionPermission {
@@ -426,8 +452,10 @@ type ProjectType {
 }
 
 type Query {
+  importSubmission(submissionId: ID!): ImportSubmissionType!
   listParties(input: ListPartiesInput): PartyListType!
   listThemes(input: ListThemesInput, organizationId: ID!): ThemeListType!
+  mediaProcessingSubmission(submissionId: ID!): MediaProcessingSubmissionType!
   myGameHistory(input: UserGameHistoryInput!): UserGameHistoryType!
   myOrganizations(input: ListOrganizationsInput): OrganizationListType!
   organizationDashboard(organizationId: ID!): OrganizationDashboardType!
@@ -473,7 +501,7 @@ type QuizQuestionTypeObject {
   position: Int!
   questionText: String!
   quizId: ID!
-  timeLimit: Int!
+  timeLimit: Int
   type: QuizQuestionType!
 }
 
@@ -507,16 +535,30 @@ type SelectableOptionType {
   text: String
 }
 
+input SubmitImportInput {
+  description: String
+  file: Upload!
+  gameType: String!
+  projectId: ID!
+  submissionId: ID!
+  title: String!
+}
+
+input SubmitQuestionMediaInput {
+  file: Upload!
+  questionId: ID!
+  submissionId: ID!
+}
+
+input SubmitThemeAssetInput {
+  file: Upload!
+  organizationId: ID!
+  submissionId: ID!
+}
+
 type ThemeActionPermission {
   allowed: Boolean!
   reason: OrganizationPermissionReason
-}
-
-type ThemeAssetType {
-  height: Int!
-  id: ID!
-  url: String!
-  width: Int!
 }
 
 """A validated, versioned token-theme document."""
@@ -569,7 +611,7 @@ input UpdatePredictionPromptInput {
   points: Int!
   position: Int
   promptText: String!
-  timeLimit: Int!
+  timeLimit: Int
 }
 
 input UpdateProjectInput {
@@ -587,11 +629,10 @@ input UpdateQuizInput {
 input UpdateQuizQuestionInput {
   answers: [SelectableOptionInput!]!
   clearMedia: Boolean
-  mediaFile: Upload
   points: Int!
   position: Int
   questionText: String!
-  timeLimit: Int!
+  timeLimit: Int
   type: QuizQuestionType!
 }
 

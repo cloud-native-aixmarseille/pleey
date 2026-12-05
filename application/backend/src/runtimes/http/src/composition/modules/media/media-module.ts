@@ -1,24 +1,23 @@
 import { type DynamicModule, Module } from '@nestjs/common';
-import { MediaMutationService } from '@pleey/backend-media/application';
-import {
-  MediaAccessIssuer,
-  MediaAssetPublisher,
-  MediaObjectStorage,
-  MediaProcessor,
-} from '@pleey/backend-media/domain';
+import { QuizQuestionIdentifier } from '@pleey/backend-games/application';
+import { GetMediaProcessingUseCase, MediaFiles, SubmitMediaProcessingUseCase } from '@pleey/backend-media/application';
+import { MediaAccessIssuer } from '@pleey/backend-media/domain';
 import {
   DrizzleMediaAccessIssuer,
   DrizzleMediaAssetLifecycle,
-  DrizzleMediaAssetPublisher,
-  LegacyQuestionMediaMigrator,
-  MEDIA_PROCESSING_CONFIG,
-  MEDIA_STORAGE_CONFIG,
-  S3MediaObjectStorage,
-  SharpFfmpegMediaProcessor,
+  MEDIA_ACCESS_TTL_SECONDS,
+  MediaProcessingPersistenceModule,
+  StoredMediaFiles,
 } from '@pleey/backend-media/infrastructure';
 import { createDomainError } from '@pleey/backend-primitives/errors';
+import { OrganizationIdentifier } from '@pleey/backend-workspaces/api';
+import { WorkspaceMediaPermissionsModule } from '@pleey/backend-workspaces/infrastructure';
 import { Capability, CapabilityErrorCode } from '@pleey/domain/capabilities';
+import { MediaDeliveryUrls } from '@pleey/domain/media';
 import type { AppRuntimeConfiguration } from '../../../configuration/app-runtime-configuration.token.js';
+import { MediaProcessingResolver } from '../../../presentation/media/graphql/media-processing-resolver.js';
+import { MediaProcessingUploadReader } from '../../../presentation/media/graphql/media-processing-upload-reader.js';
+import { SharedServicesModule } from '../shared/shared-services.module.js';
 
 @Module({})
 export class MediaModule {
@@ -32,29 +31,30 @@ export class MediaModule {
     return {
       module: MediaModule,
       global: true,
+      imports: [SharedServicesModule, MediaProcessingPersistenceModule.register([WorkspaceMediaPermissionsModule])],
       providers: [
-        MediaMutationService,
+        GetMediaProcessingUseCase,
+        SubmitMediaProcessingUseCase,
+        QuizQuestionIdentifier,
+        OrganizationIdentifier,
+        MediaProcessingResolver,
+        MediaProcessingUploadReader,
         DrizzleMediaAssetLifecycle,
         ...(configuration.capabilities[Capability.MEDIA]
           ? [
-              { provide: MEDIA_STORAGE_CONFIG, useValue: configuration.mediaStorage },
-              { provide: MEDIA_PROCESSING_CONFIG, useValue: configuration.mediaProcessing },
+              { provide: MEDIA_ACCESS_TTL_SECONDS, useValue: configuration.mediaAccessTtlSeconds },
+              MediaDeliveryUrls,
               DrizzleMediaAccessIssuer,
-              DrizzleMediaAssetPublisher,
-              S3MediaObjectStorage,
-              SharpFfmpegMediaProcessor,
-              LegacyQuestionMediaMigrator,
+              StoredMediaFiles,
+              { provide: MediaFiles, useExisting: StoredMediaFiles },
               { provide: MediaAccessIssuer, useExisting: DrizzleMediaAccessIssuer },
-              { provide: MediaAssetPublisher, useExisting: DrizzleMediaAssetPublisher },
-              { provide: MediaObjectStorage, useExisting: S3MediaObjectStorage },
-              { provide: MediaProcessor, useExisting: SharpFfmpegMediaProcessor },
             ]
           : [
               { provide: MediaAccessIssuer, useValue: { issue: unavailable } },
-              { provide: MediaAssetPublisher, useValue: { publish: unavailable, discard: unavailable } },
+              { provide: MediaFiles, useValue: { open: unavailable } },
             ]),
       ],
-      exports: [MediaMutationService, DrizzleMediaAssetLifecycle, MediaAccessIssuer],
+      exports: [DrizzleMediaAssetLifecycle, MediaAccessIssuer, MediaFiles],
     };
   }
 }

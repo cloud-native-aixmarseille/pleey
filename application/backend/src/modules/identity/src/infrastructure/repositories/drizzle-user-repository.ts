@@ -54,7 +54,6 @@ export class DrizzleUserRepository implements UserRepository {
             and(
               eq(media.id, user.avatarMediaId),
               sql`NOT EXISTS (SELECT 1 FROM users WHERE avatar_media_id = ${user.avatarMediaId})`,
-              sql`NOT EXISTS (SELECT 1 FROM questions WHERE question_media_id = ${user.avatarMediaId})`,
             ),
           );
       return this.toDomain(user, replacement);

@@ -11,6 +11,7 @@ const packages = [
     : []),
   "application/frontend",
   "application/domain",
+  "application/upgrade",
   "e2e",
   ".github/actions/determine-pr-checks",
 ];
@@ -60,6 +61,7 @@ const backendOrder = [
   "primitives",
   "capabilities",
   "database",
+  "file-storage",
   "jobs",
   "telemetry",
   "media",
@@ -69,7 +71,6 @@ const backendOrder = [
   "games",
   "parties",
   "bootstrap",
-  "migrate",
   "admin",
   "http",
   "realtime",
@@ -96,6 +97,18 @@ const backendDependencyDirections = backendPackages.flatMap((source) =>
 
 module.exports = {
   forbidden: [
+    {
+      name: "application-cannot-import-upgrade",
+      severity: "error",
+      from: { path: "^application/(backend|frontend|domain)/" },
+      to: { path: "^application/upgrade/" },
+    },
+    {
+      name: "upgrade-cannot-import-serving-entrypoints",
+      severity: "error",
+      from: { path: "^application/upgrade/" },
+      to: { path: "^application/backend/src/runtimes/[^/]+/src/(?:exports/)?(?:main|runtime)\\.ts$" },
+    },
     ...workspaceImports,
     ...declaredWorkspaceImports,
     ...backendDependencyDirections,

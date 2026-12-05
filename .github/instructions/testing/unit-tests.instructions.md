@@ -1,6 +1,6 @@
 ---
 name: "Pleey Unit Test Rules"
-description: "Use when working on Pleey unit or integration Vitest files under application/backend or application/frontend."
+description: "Use when working on Pleey unit or integration Vitest files under application/, including the upgrade package."
 applyTo: "application/**/*.{spec,test}.{ts,tsx,js,jsx,mts,cts}"
 ---
 
@@ -15,6 +15,7 @@ Use `docs/technical/development/backend/tooling-and-testing.md`, `docs/technical
 - For backend error assertions, prefer a single `await expect(...).rejects.toThrow(ERROR_CODE)` because running the same logic twice can hide stateful defects.
 - Do not define inline `create*Fixture` or `create*Mock` helpers inside spec files. Shared setup belongs in `src/test-utils/` so defaults and doubles stay consistent across suites.
 - Prefer fixture defaults and override only the fields relevant to the scenario under test.
+- Follow [release upgrade test ownership](../../../docs/technical/development/index.md#release-upgrade-code): keep historical conversion fixtures and provenance/retry/data-preservation cases in `@pleey/upgrade`; current application fixtures use the current representation. Move sufficient existing coverage rather than duplicating it or dropping supported recovery cases.
 - Avoid overlapping assertions for the same execution path. Each test should prove one behavior, not re-prove the same failure with multiple async expectation chains.
 - Mock exact frontend import paths for auth, organization, and game contexts because route and provider tests depend on path identity.
 - Use the existing frontend provider wrappers for screen tests because presentation components rely on UI and DI context.

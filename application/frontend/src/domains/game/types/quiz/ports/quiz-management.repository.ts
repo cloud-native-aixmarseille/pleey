@@ -1,8 +1,6 @@
 import type { GameTypeId, QuizQuestionId } from '@pleey/domain/game';
 import type { ProjectId } from '../../../../project/entities/project';
 import type {
-  PlayableContentImportCreationInput,
-  PlayableContentImportCreationResult,
   PlayableGameMetadataInput,
   PlayableManagementItem,
   PlayableManagementItemInput,
@@ -11,10 +9,6 @@ import type {
 
 export interface QuizManagementRepository {
   createQuiz(projectId: ProjectId, input: PlayableGameMetadataInput): Promise<GameTypeId>;
-  createQuizFromImport(
-    projectId: ProjectId,
-    input: PlayableContentImportCreationInput,
-  ): Promise<PlayableContentImportCreationResult>;
   load(quizId: GameTypeId): Promise<PlayableManagementState<QuizQuestionId>>;
   updateMetadata(quizId: GameTypeId, input: PlayableGameMetadataInput): Promise<void>;
   deleteQuiz(quizId: GameTypeId): Promise<void>;

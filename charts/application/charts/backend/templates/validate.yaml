@@ -1,6 +1,36 @@
 {{- if and .Values.roles.bundle.enabled (or .Values.roles.http.enabled .Values.roles.realtime.enabled .Values.roles.worker.enabled) -}}
 {{- fail "backend.roles.bundle cannot run alongside separate HTTP, realtime or worker roles; select one process arrangement" -}}
 {{- end -}}
+{{- $env := .Values.config.environment -}}
+{{- if .Values.roles.worker.enabled -}}
+{{- $expected := list "maintenance" -}}
+{{- range $queue, $flag := dict "email" "PLEEY_CAPABILITY_EMAIL" "media" "PLEEY_CAPABILITY_MEDIA" "imports" "PLEEY_CAPABILITY_IMPORTS" -}}
+{{- if eq (index $env $flag) "true" }}{{- $expected = append $expected $queue -}}{{- end -}}
+{{- end -}}
+{{- $assigned := dict -}}
+{{- range $poolName, $pool := .Values.roles.worker.pools -}}
+{{- range $queue := $pool.queues -}}
+{{- if not (has $queue $expected) -}}{{- fail (printf "worker pool %s binds disabled or unknown queue %s" $poolName $queue) -}}{{- end -}}
+{{- if hasKey $assigned $queue -}}{{- fail (printf "worker queue %s must belong to exactly one pool definition" $queue) -}}{{- end -}}
+{{- $_ := set $assigned $queue $poolName -}}
+{{- end -}}
+{{- range $queue, $_ := $pool.concurrency -}}
+{{- if not (has $queue $pool.queues) -}}{{- fail (printf "worker pool %s sets concurrency for unbound queue %s" $poolName $queue) -}}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- range $queue := $expected -}}
+{{- if not (hasKey $assigned $queue) -}}{{- fail (printf "worker queue %s requires a backend.roles.worker.pools binding" $queue) -}}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $storage := or (eq $env.PLEEY_CAPABILITY_MEDIA "true") (eq $env.PLEEY_CAPABILITY_IMPORTS "true") -}}
+{{- if and (or $storage .Values.roles.upgrade.enabled) (eq $env.FILE_STORAGE_PROVIDER "filesystem") -}}
+{{- if not .Values.config.fileStorageVolume -}}{{- fail "filesystem storage requires backend.config.fileStorageVolume with a shared persistent claim" -}}{{- end -}}
+{{- if ne .Values.config.fileStorageVolume.mountPath $env.FILE_STORAGE_FILESYSTEM_ROOT -}}{{- fail "FILE_STORAGE_FILESYSTEM_ROOT must match fileStorageVolume.mountPath" -}}{{- end -}}
+{{- else if .Values.config.fileStorageVolume -}}{{- fail "fileStorageVolume requires filesystem storage with a capability or upgrade task enabled" -}}{{- end -}}
 {{- if ne (hasKey .Values.config.secrets "SMTP_USER") (hasKey .Values.config.secrets "SMTP_PASSWORD") -}}
 {{- fail "backend.config.secrets.SMTP_USER and SMTP_PASSWORD must be supplied together" -}}
+{{- end -}}
+
+{{- if ne (hasKey .Values.config.secrets "FILE_STORAGE_S3_ACCESS_KEY_ID") (hasKey .Values.config.secrets "FILE_STORAGE_S3_SECRET_ACCESS_KEY") -}}
+{{- fail "S3 storage credential references must be supplied together" -}}
 {{- end -}}

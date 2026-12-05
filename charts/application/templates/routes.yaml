@@ -43,6 +43,10 @@ spec:
           path: {type: PathPrefix, value: "/{{ .Values.routing.media.bucket }}/quiz/"}
         - method: HEAD
           path: {type: PathPrefix, value: "/{{ .Values.routing.media.bucket }}/quiz/"}
+        - method: GET
+          path: {type: PathPrefix, value: "/{{ .Values.routing.media.bucket }}/staging/"}
+        - method: HEAD
+          path: {type: PathPrefix, value: "/{{ .Values.routing.media.bucket }}/staging/"}
       filters:
         - type: ResponseHeaderModifier
           responseHeaderModifier:

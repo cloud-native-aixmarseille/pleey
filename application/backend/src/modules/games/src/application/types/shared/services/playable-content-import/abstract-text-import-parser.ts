@@ -64,8 +64,8 @@ export abstract class AbstractTextPlayableContentImportFormatParser
 
     let text = '';
     let kind: PlayableImportItemKind | undefined;
-    let timeLimit: number | undefined;
-    let points: number | undefined;
+    let timeLimit: number | null | undefined;
+    let points: number | null | undefined;
     const options: RawImportOption[] = [];
 
     for (const line of lines) {
@@ -118,8 +118,8 @@ export abstract class AbstractTextPlayableContentImportFormatParser
 
   private parseMetadataLine(line: string): {
     readonly kind?: PlayableImportItemKind;
-    readonly points?: number;
-    readonly timeLimit?: number;
+    readonly points?: number | null;
+    readonly timeLimit?: number | null;
   } | null {
     const normalizedLine = line.toLowerCase();
 
@@ -131,13 +131,13 @@ export abstract class AbstractTextPlayableContentImportFormatParser
 
     if (normalizedLine.startsWith('time:') || normalizedLine.startsWith('timelimit:')) {
       return {
-        timeLimit: this.parseOptionalNumber(line.split(':').slice(1).join(':')),
+        timeLimit: this.parseTextNumber(line.split(':').slice(1).join(':')),
       };
     }
 
     if (normalizedLine.startsWith('points:') || normalizedLine.startsWith('score:')) {
       return {
-        points: this.parseOptionalNumber(line.split(':').slice(1).join(':')),
+        points: this.parseTextNumber(line.split(':').slice(1).join(':')),
       };
     }
 

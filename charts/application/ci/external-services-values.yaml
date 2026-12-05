@@ -10,7 +10,7 @@ routing:
 backend:
   config:
     environment:
-      MEDIA_STORAGE_ENDPOINT: https://storage.example.com
-      MEDIA_PUBLIC_BASE_URL: https://storage.example.com/pleey-media
-      MEDIA_REQUIRE_HTTPS: "true"
+      FILE_STORAGE_S3_ENDPOINT: https://storage.example.com
+      FILE_STORAGE_S3_PUBLIC_ENDPOINT: https://storage.example.com
+      FILE_STORAGE_REQUIRE_HTTPS: "true"
   # Enable optional capabilities separately; their credentials also use Secret references.

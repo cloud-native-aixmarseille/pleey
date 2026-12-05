@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict';
+import { Global, Module } from '@nestjs/common';
+import { Test, type TestingModule } from '@nestjs/testing';
+import { type Database, getDrizzleToken } from '@pleey/backend-database/runtime';
+import {
+  importSubmissions,
+  mediaProcessingSubmissions,
+  organizationMembers,
+  organizations,
+  projects,
+  users,
+} from '@pleey/backend-database/schema';
+import { FileStorageModule, FileStorageProvider } from '@pleey/backend-file-storage/infrastructure';
+import { FileStorageFixture } from '@pleey/backend-file-storage/testing';
+import { ImportInputStore, ImportSubmissionIdentifier } from '@pleey/backend-games/application';
+import { importFailureQueue, importMaintenanceQueue, importQueue } from '@pleey/backend-games/infrastructure';
+import { ImportSubmissionStore } from '@pleey/backend-games/testing';
+import { createJobClient, JobClientMode, PgBoss } from '@pleey/backend-jobs/runtime';
+import {
+  MediaProcessingFiles,
+  MediaProcessingStore,
+  MediaProcessingSubmissionIdentifier,
+} from '@pleey/backend-media/application';
+import { mediaJobQueues } from '@pleey/backend-media/infrastructure';
+import { GameType } from '@pleey/domain/game';
+import type { UserId } from '@pleey/domain/identity';
+import { MediaProcessingPurpose } from '@pleey/domain/media';
+import { type OrganizationId, OrganizationRole } from '@pleey/domain/organization';
+import { ProcessingStatus } from '@pleey/domain/processing';
+import type { ProjectId } from '@pleey/domain/project';
+import { count, eq } from 'drizzle-orm';
+import sharp from 'sharp';
+import { v7 as uuidv7 } from 'uuid';
+import { ImportProcessingModule } from '../composition/import-processing-module.js';
+import { MediaProcessingModule } from '../composition/media-processing-module.js';
+
+@Global()
+@Module({})
+class ProcessingLoadResources {}
+
+/** Real bounded processing shares the game's pool/event loop, as in the bundle image. */
+export class ProcessingLoadFixture {
+  private module?: TestingModule;
+  private files?: FileStorageFixture;
+  private jobs?: PgBoss;
+  private database?: Database;
+  readonly failures: Error[] = [];
+
+  async prepare(database: Database): Promise<void> {
+    this.database = database;
+    this.files = await FileStorageFixture.create();
+    const files = this.files;
+    const migrator = createJobClient(database, {
+      mode: JobClientMode.MIGRATION,
+      instanceName: 'processing-load-migration',
+    });
+    migrator.on('error', (error) => {
+      this.failures.push(error);
+    });
+    try {
+      await migrator.start();
+      for (const queue of [importFailureQueue, importQueue, importMaintenanceQueue, ...mediaJobQueues]) {
+        await migrator.createQueue(queue.name, queue.options);
+      }
+    } finally {
+      await migrator.stop();
+    }
+    this.jobs = createJobClient(database, { mode: JobClientMode.WORKER, instanceName: 'processing-load' });
+    this.jobs.on('error', (error) => {
+      this.failures.push(error);
+    });
+    await this.jobs.start();
+    this.module = await Test.createTestingModule({
+      imports: [
+        {
+          module: ProcessingLoadResources,
+          global: true,
+          providers: [
+            { provide: getDrizzleToken(), useValue: database },
+            { provide: PgBoss, useValue: this.jobs },
+          ],
+          exports: [getDrizzleToken(), PgBoss],
+        },
+        FileStorageModule.register({
+          provider: FileStorageProvider.FILESYSTEM,
+          root: this.files.directory,
+          timeoutMs: 30000,
+        }),
+        ImportProcessingModule.register({ maximumBytes: 1024 * 1024, maximumItems: 1000, concurrency: 1 }),
+        MediaProcessingModule.register({ timeoutMs: 30000, concurrency: 1, memoryLimitMb: 512 }),
+      ],
+    }).compile();
+    const [organization] = await database.insert(organizations).values({ name: 'Processing load' }).returning();
+    const [user] = await database
+      .insert(users)
+      .values({ username: 'Load editor', email: 'processing-load@example.test' })
+      .returning();
+    await database
+      .insert(organizationMembers)
+      .values({ organizationId: organization.id, userId: user.id, role: OrganizationRole.OWNER });
+    const [project] = await database
+      .insert(projects)
+      .values({ name: 'Processing load', organizationId: organization.id })
+      .returning();
+    const text = Buffer.from(
+      Array.from(
+        { length: 500 },
+        (_, index) => `Prompt: Load question ${index + 1}\n- [x] Correct\n- [ ] Incorrect`,
+      ).join('\n\n'),
+    );
+    const image = await sharp({ create: { width: 3200, height: 1800, channels: 3, background: '#456789' } })
+      .png()
+      .toBuffer();
+    for (let index = 0; index < 20; index++) {
+      const input = await this.module
+        .get(ImportInputStore)
+        .stage({ fileName: 'load.txt', readChunks: () => files.source(text) });
+      await this.module.get(ImportSubmissionStore).accept(
+        {
+          id: new ImportSubmissionIdentifier().parse(uuidv7()),
+          userId: user.id as UserId,
+          projectId: project.id as ProjectId,
+          gameType: GameType.Quiz,
+          title: `Load ${index}`,
+          description: null,
+          fileName: 'load.txt',
+        },
+        input,
+      );
+      const media = await this.module
+        .get(MediaProcessingFiles)
+        .stage(this.files.source(image), 'image/png', 5 * 1024 * 1024);
+      await this.module.get(MediaProcessingStore).accept(
+        {
+          id: new MediaProcessingSubmissionIdentifier().parse(uuidv7()),
+          userId: user.id as UserId,
+          target: { purpose: MediaProcessingPurpose.THEME_ASSET, organizationId: organization.id as OrganizationId },
+        },
+        'load.png',
+        media,
+      );
+    }
+  }
+
+  async start(): Promise<void> {
+    assert(this.module);
+    await this.module.init();
+  }
+
+  async completed(): Promise<{ imports: number; media: number; failed: number }> {
+    assert(this.database);
+    const [[imports], [media], [failedImports], [failedMedia]] = await Promise.all([
+      this.database
+        .select({ value: count() })
+        .from(importSubmissions)
+        .where(eq(importSubmissions.status, ProcessingStatus.SUCCEEDED)),
+      this.database
+        .select({ value: count() })
+        .from(mediaProcessingSubmissions)
+        .where(eq(mediaProcessingSubmissions.status, ProcessingStatus.SUCCEEDED)),
+      this.database
+        .select({ value: count() })
+        .from(importSubmissions)
+        .where(eq(importSubmissions.status, ProcessingStatus.FAILED)),
+      this.database
+        .select({ value: count() })
+        .from(mediaProcessingSubmissions)
+        .where(eq(mediaProcessingSubmissions.status, ProcessingStatus.FAILED)),
+    ]);
+    return { imports: imports.value, media: media.value, failed: failedImports.value + failedMedia.value };
+  }
+
+  async close(): Promise<void> {
+    try {
+      await this.module?.close();
+    } finally {
+      try {
+        await this.jobs?.stop();
+      } finally {
+        await this.files?.dispose();
+      }
+    }
+  }
+}

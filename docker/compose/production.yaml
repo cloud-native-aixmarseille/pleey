@@ -51,12 +51,12 @@ services:
       - database-url
       - better-auth-secret
     depends_on:
-      backend-migrate:
+      upgrade:
         condition: service_completed_successfully
     mem_limit: 2g
     cpus: 2
     pids_limit: 256
-  backend-migrate:
+  upgrade:
     restart: "no"
     read_only: true
     cap_drop: *id001
@@ -64,7 +64,7 @@ services:
     stop_grace_period: 45s
     networks: *id004
     tmpfs: *id003
-    image: ${PLEEY_BACKEND_MIGRATE_IMAGE:?Use the release compose.images.env}
+    image: ${PLEEY_UPGRADE_IMAGE:?Use the release compose.images.env}
     environment:
       DATABASE_URL_FILE: /run/secrets/database-url
       DATABASE_MAX_CONNECTIONS: "2"
@@ -73,9 +73,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    mem_limit: 512m
-    cpus: 1
-    pids_limit: 64
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 128
   frontend-web:
     restart: unless-stopped
     read_only: true
@@ -203,7 +203,7 @@ services:
       - database-url
       - better-auth-secret
     depends_on:
-      backend-migrate:
+      upgrade:
         condition: service_completed_successfully
     mem_limit: 1g
     cpus: 2
@@ -221,6 +221,8 @@ services:
     tmpfs:
       - /tmp:rw,nosuid,nodev,size=256m
     image: ${PLEEY_BACKEND_WORKER_IMAGE:?Use the release compose.images.env}
+    deploy:
+      replicas: ${PLEEY_WORKER_REPLICAS:-1}
     environment:
       OTEL_CONSOLE_DIAGNOSTICS_ENABLED: "false"
       OTEL_CONSOLE_EXPORTERS_ENABLED: "false"
@@ -240,7 +242,7 @@ services:
     secrets:
       - database-url
     depends_on:
-      backend-migrate:
+      upgrade:
         condition: service_completed_successfully
     mem_limit: 512m
     cpus: 1

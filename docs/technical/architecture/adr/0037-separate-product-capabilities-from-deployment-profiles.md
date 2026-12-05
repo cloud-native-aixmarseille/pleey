@@ -66,7 +66,7 @@ Use Apache OpenDAL's official Node binding inside infrastructure, behind framewo
 
 Use one framework-free `FileStorage` interface and opaque `FileReference` identifiers across all supported providers, validated in P03-S on 2026-12-01. Narrow application ports distinguish authorized media delivery from private import-input access while using the same configured storage adapter. Import inputs must not expose browser download grants or depend on processed-media types. Keep provider clients, keys, credentials, signing and native errors inside infrastructure; neither business code nor frontend payloads branch on a storage provider. A reference identifies a file, not permission to access it: enforce current audience/scope/readiness checks through the appropriate use case. Do not duplicate storage implementations for the two access paths or add a generic provider router.
 
-Initially support four backend families:
+The initial validated selection covered four backend families. The Phase 03 release scope below supersedes its Azure/GCS inclusion:
 
 | Backend                                    | Deployment requirement                                                                               | Delivery behind the common authorized media URL |
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
@@ -74,6 +74,14 @@ Initially support four backend families:
 | Persistent filesystem                      | Durable paths accessible to every authorized reader/writer; shared storage for independent consumers | HTTP streaming                                  |
 | Native Azure Blob Storage                  | Configured private account/container and credentials                                                 | Bounded native signed redirect                  |
 | Native Google Cloud Storage                | Configured private bucket and credentials                                                            | Bounded native signed redirect                  |
+
+#### Phase 03 provider scope, validated 2026-12-05
+
+Release S3-compatible storage, with community SeaweedFS as the default provisioned service, and persistent filesystem storage. Defer native Azure Blob Storage and Google Cloud Storage until dedicated real-service qualification is available. The owner approved this narrower scope because no suitable Azure/GCS qualification resources are available; emulator results do not establish native cloud support.
+
+Remove unfinished Azure/GCS adapters, provider settings, credential mappings and examples from Phase 03. Keep the common OpenDAL-backed interface, opaque references and authorized delivery boundary. Adding another provider later requires its complete integration and real-service checks; do not retain dormant branches or advertise unqualified support.
+
+All S3/filesystem, native image architecture, migration/restore, private delivery and Compose/Helm gates remain required in the [Phase 03 plan](../../plans/0027-0036-architecture-modernization/phase-03-media-imports-and-storage.md#acceptance-and-failure-coverage). This changes the supported provider set, not those guarantees.
 
 External services work with any valid runtime topology. Do not equate S3 with AWS, node-local disk with shared storage, or OpenDAL's wider catalog with qualified support for every backend.
 
@@ -93,6 +101,14 @@ Require configured or generated private credentials and private buckets; missing
 
 ### Changing capabilities
 
+Release transitions follow
+[ADR 0044](./0044-isolate-release-migrations-from-serving-code.md), validated
+on 2026-12-05. An upgrade with existing media requires a durable conversion
+destination even when media delivery is disabled; missing storage fails upgrade
+preflight without modifying the installation. Fresh installations without
+media/imports still require no storage. This release-upgrade requirement does
+not add a background compatibility consumer or a live capability-toggle system.
+
 Use ordinary configuration edits and deployment restarts. These are infrequent administration actions, so do not build an atomic live-toggle protocol, dependency scanner or additional workflow engine. Preserve data, references, history, accepted work and persistent volumes when disabling a feature.
 
 When media is off or temporarily unavailable, keep text gameplay and host controls working. Show translated unavailable-media feedback and a readable built-in theme fallback while preserving the saved selection. Some media-dependent questions may become unsuitable to play; do not silently remove them, reveal hidden content or rewrite points.
@@ -109,7 +125,7 @@ Do not issue new media grants while media is disabled. Previously issued grants 
 
 Disabled capabilities remove real service requirements while preserving one product architecture. OpenDAL centralizes provider integration, but each backend still needs durability, permissions and delivery qualification. Single-instance SeaweedFS reduces default infrastructure while accepting storage downtime during failure or replacement.
 
-Phase 02 qualifies capability composition, email/CAPTCHA and account recovery without email. Phase 03 qualifies processing, all four storage families, optional provisioning and disabled/unavailable-media behavior. Phase 04 qualifies distributed dependencies and their absence when disabled. Use real backend integration checks, including native cloud behavior where required; mocks and local emulators alone do not establish support.
+Phase 02 qualifies capability composition, email/CAPTCHA and account recovery without email. Phase 03 qualifies processing, S3-compatible and filesystem storage, optional provisioning and disabled/unavailable-media behavior, following the provider scope validated on 2026-12-05. Phase 04 qualifies distributed dependencies and their absence when disabled. Use real backend integration checks; mocks and local emulators alone do not establish support for additional cloud providers.
 
 No profile-specific code, optional-service startup dependency, provider branch in domain/frontend code or duplicate legacy storage path should remain after its replacing phase. Exact limits, grant durations and deployment versions remain implementation qualification items.
 

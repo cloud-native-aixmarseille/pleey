@@ -51,7 +51,6 @@ export class PlayableManagementFixtureFactory {
       points: 500,
       text: 'Question?',
       timeLimit: 20,
-      mediaFile: undefined,
       clearMedia: undefined,
       ...overrides,
     };

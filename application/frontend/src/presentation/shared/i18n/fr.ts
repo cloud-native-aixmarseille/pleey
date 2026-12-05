@@ -3,11 +3,38 @@ export const sharedFr = {
     permissions: { unavailable: 'Cette action est actuellement indisponible. Actualisez pour vérifier vos droits.' },
     loading: 'Chargement...',
     cancel: 'Annuler',
+    close: 'Fermer',
     patience: {
       aria: "L'animation d'attente en arrière-plan est active.",
     },
   },
   shared: {
+    processing: {
+      sending: 'Envoi de {{fileName}}...',
+      unknown: 'Vérification de la réception de {{fileName}}...',
+      queued: '{{fileName}} est en attente.',
+      processing: 'Traitement de {{fileName}}...',
+      succeeded: '{{fileName}} est prêt.',
+      failed: 'Le traitement a échoué. Le média existant est conservé.',
+      conflict: 'Cette demande correspond à un autre fichier. Sélectionnez le fichier original pour la reprendre.',
+      invalid: 'Choisissez un fichier pris en charge qui respecte la taille maximale.',
+      accessRevoked: 'Vos droits ont changé. Le fichier ne peut pas être publié.',
+      superseded: 'Un nouvel envoi ou la suppression du média a remplacé cette demande.',
+      storageUnavailable:
+        'Le stockage du navigateur est indisponible. Activez-le avant un envoi pour pouvoir reprendre la demande.',
+      notAccepted:
+        'Aucune demande acceptée trouvée. Sélectionnez le fichier original pour réessayer avec la même demande.',
+      disabled: 'Le traitement des médias est désactivé sur cette installation.',
+      connectionInterrupted: 'Connexion interrompue. Vérifiez le statut avant de démarrer un nouvel envoi.',
+      refresh: 'Vérifier le statut',
+      newUpload: 'Démarrer un nouvel envoi',
+      submit: 'Envoyer et traiter',
+      refreshPreview: 'Afficher le média traité',
+      applyAsset: "Utiliser l'image traitée",
+      saveQuestionFirst: "Enregistrez la question avant d'ajouter un média.",
+      mediaHelp:
+        'Les fichiers sont traités en arrière-plan. Rouvrez cet éditeur pour suivre le traitement ou reprendre un envoi interrompu.',
+    },
     bootstrap: {
       updateRequired:
         'Cette version de Pleey doit être mise à jour. Rechargez la page quand vous pouvez continuer sans risque.',

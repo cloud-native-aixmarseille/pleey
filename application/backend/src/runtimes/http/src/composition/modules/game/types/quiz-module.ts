@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DatabasePartySettingsMapper } from '@pleey/backend-database/mapping';
 import {
-  CreateQuizFromImportUseCase,
   CreateQuizQuestionUseCase,
   CreateQuizUseCase,
   DeleteQuizQuestionUseCase,
@@ -11,17 +10,13 @@ import {
   GetQuizQuestionMediaAccessUseCase,
   GetQuizUseCase,
   ListQuizQuestionsUseCase,
-  playableContentImportProviders,
-  QuizImportQuestionMapper,
   QuizQuestionIdentifier,
-  QuizQuestionMediaPreparationService,
   QuizSelectableOptionIdentifier,
   UpdateQuizQuestionUseCase,
   UpdateQuizUseCase,
 } from '@pleey/backend-games/application';
 import {
   QuizManagementRepositoryProvider,
-  QuizQuestionMediaPolicy,
   QuizQuestionRepositoryProvider,
   SelectableOptionPolicy,
 } from '@pleey/backend-games/domain';
@@ -41,9 +36,8 @@ import {
   DrizzleOrganizationMemberRepository,
   DrizzleProjectRepository,
 } from '@pleey/backend-workspaces/infrastructure';
+import { PlayableContentValuePolicy } from '@pleey/domain/game';
 import { QuizManagementResolver } from '../../../../presentation/game/types/quiz/graphql/quiz-management-resolver.js';
-import { QuizQuestionMediaUploadReader } from '../../../../presentation/game/types/quiz/graphql/quiz-question-media-upload-reader.js';
-import { PlayableContentUploadReader } from '../../../../presentation/game/types/shared/graphql/playable-content-upload-reader.js';
 import { SelectableOptionInputMapper } from '../../../../presentation/game/types/shared/graphql/selectable-option-input-mapper.js';
 import { IdentityModule } from '../../identity/identity-module.js';
 import { MediaModule } from '../../media/media-module.js';
@@ -53,23 +47,21 @@ import { SharedServicesModule } from '../../shared/shared-services.module.js';
 @Module({
   imports: [OrganizationAccessModule, IdentityModule, SharedServicesModule, MediaModule],
   providers: [
+    PlayableContentValuePolicy,
     ThemeIdentifier,
     CreateQuizUseCase,
-    CreateQuizFromImportUseCase,
     UpdateQuizUseCase,
     DeleteQuizUseCase,
     GetQuizUseCase,
     GetQuizQuestionMediaAccessUseCase,
     CreateQuizQuestionUseCase,
     ListQuizQuestionsUseCase,
-    QuizImportQuestionMapper,
     QuizQuestionIdentifier,
     QuizSelectableOptionIdentifier,
     UpdateQuizQuestionUseCase,
     DeleteQuizQuestionUseCase,
     GameIdentifier,
     GameTypeIdentifier,
-    ...playableContentImportProviders,
     OrganizationIdentifier,
     OrganizationMemberIdentifier,
     DrizzleOrganizationMemberRepository,
@@ -80,10 +72,6 @@ import { SharedServicesModule } from '../../shared/shared-services.module.js';
     SelectableOptionMapper,
     ProjectIdentifier,
     QuizManagementResolver,
-    QuizQuestionMediaUploadReader,
-    QuizQuestionMediaPolicy,
-    QuizQuestionMediaPreparationService,
-    PlayableContentUploadReader,
     SelectableOptionInputMapper,
     SelectableOptionPolicy,
     {
@@ -103,5 +91,6 @@ import { SharedServicesModule } from '../../shared/shared-services.module.js';
       useExisting: DrizzleProjectRepository,
     },
   ],
+  exports: [GetQuizQuestionMediaAccessUseCase],
 })
 export class QuizModule {}

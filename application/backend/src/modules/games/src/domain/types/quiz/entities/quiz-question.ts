@@ -24,7 +24,7 @@ export class QuizQuestion {
     readonly position: number,
     readonly questionText: string,
     readonly type: QuizQuestionType,
-    readonly timeLimit: number,
+    readonly timeLimit: number | null,
     readonly points: number,
     readonly answers: readonly SelectableOption<QuizSelectableOptionId>[],
     readonly media: QuizQuestionMedia | null = null,

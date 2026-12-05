@@ -2,6 +2,7 @@ import { GameType, type GameTypeId } from '@pleey/domain/game';
 import { inject, injectable } from 'inversify';
 import type { DashboardGameListItem } from '../../../../domains/game/management/entities/dashboard-game-list-item';
 import type { ProjectId } from '../../../../domains/project/entities/project';
+import { ImportRecoveryService } from '../../../game/imports/import-recovery.service';
 import {
   DEFAULT_PLAYABLE_CONTENT_IMPORT_EXAMPLE_FORMATS,
   type PlayableContentImportExampleProvider,
@@ -16,19 +17,6 @@ interface DashboardCreateGameCommand {
   readonly type: GameType;
 }
 
-interface DashboardImportGameCommand {
-  readonly description: string | null;
-  readonly file: File;
-  readonly projectId: ProjectId;
-  readonly title: string;
-  readonly type: GameType;
-}
-
-interface DashboardImportGameResult {
-  readonly importedCount: number;
-  readonly route: string | null;
-}
-
 @injectable()
 export class DashboardHomeActionsFacade {
   constructor(
@@ -36,6 +24,7 @@ export class DashboardHomeActionsFacade {
     private readonly gameTypeRegistry: GameTypeRegistry,
     @inject(PlayableContentImportAcceptedTypesResolver)
     private readonly playableContentImportAcceptedTypesResolver: PlayableContentImportAcceptedTypesResolver,
+    @inject(ImportRecoveryService) readonly imports: ImportRecoveryService,
   ) {}
 
   resolveManageGameRoute(game: Pick<DashboardGameListItem, 'type' | 'gameTypeId'>): string | null {
@@ -57,21 +46,6 @@ export class DashboardHomeActionsFacade {
     });
 
     return this.gameTypeRegistry.resolveManagementRouteByType(command.type, gameTypeId);
-  }
-
-  async createGameFromImport(command: DashboardImportGameCommand): Promise<DashboardImportGameResult> {
-    const result = await this.gameTypeRegistry.createGameFromImport(command.type, command.projectId, {
-      title: command.title,
-      description: command.description,
-      file: command.file,
-    });
-
-    const route = this.gameTypeRegistry.resolveManagementRouteByType(command.type, result.gameTypeId);
-
-    return {
-      importedCount: result.importedCount,
-      route,
-    };
   }
 
   getImportExampleProvider(type: GameType): PlayableContentImportExampleProvider {

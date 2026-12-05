@@ -30,37 +30,45 @@ export class DrizzleQuizManagementRepository implements QuizManagementRepository
   }
 
   async createWithQuestions(data: CreateQuizWithQuestionsData): Promise<Quiz> {
-    return this.database.transaction(async (transaction) => {
-      await lockProjectForAuthoring(transaction, data.projectId);
-      const [game] = await transaction
-        .insert(games)
-        .values({ type: GameType.Quiz, title: data.title, description: data.description, projectId: data.projectId })
-        .returning();
-      const [definition] = await transaction.insert(quizzes).values({ gameId: game.id }).returning();
-      for (const [position, stage] of data.questions.entries()) {
-        const [record] = await transaction
-          .insert(questions)
-          .values({
+    return this.database.transaction((transaction) => this.createWithinTransaction(transaction, data));
+  }
+
+  async createWithinTransaction(transaction: DatabaseTransaction, data: CreateQuizWithQuestionsData): Promise<Quiz> {
+    await lockProjectForAuthoring(transaction, data.projectId);
+    const [game] = await transaction
+      .insert(games)
+      .values({ type: GameType.Quiz, title: data.title, description: data.description, projectId: data.projectId })
+      .returning();
+    const [definition] = await transaction.insert(quizzes).values({ gameId: game.id }).returning();
+    // Batch inserts keep publication short and stay below PostgreSQL's parameter limit.
+    for (let offset = 0; offset < data.questions.length; offset += 500) {
+      const stages = data.questions.slice(offset, offset + 500);
+      const records = await transaction
+        .insert(questions)
+        .values(
+          stages.map((stage, index) => ({
             quizId: definition.id,
-            position,
+            position: offset + index,
             questionText: stage.questionText,
             type: stage.type,
             timeLimit: stage.timeLimit,
             points: stage.points,
-          })
-          .returning();
-        if (stage.answers.length)
-          await transaction.insert(questionAnswers).values(
-            stage.answers.map((option) => ({
-              questionId: record.id,
-              text: option.text,
-              position: option.position,
-              isCorrect: option.isCorrect,
-            })),
-          );
+          })),
+        )
+        .returning({ id: questions.id, position: questions.position });
+      const choices = records.flatMap((record) =>
+        data.questions[record.position].answers.map((option) => ({
+          questionId: record.id,
+          text: option.text,
+          position: option.position,
+          isCorrect: option.isCorrect,
+        })),
+      );
+      for (let choiceOffset = 0; choiceOffset < choices.length; choiceOffset += 1000) {
+        await transaction.insert(questionAnswers).values(choices.slice(choiceOffset, choiceOffset + 1000));
       }
-      return this.toDomain(definition.id, game, data.questions.length);
-    });
+    }
+    return this.toDomain(definition.id, game, data.questions.length);
   }
 
   async findById(id: GameTypeId): Promise<Quiz | null> {

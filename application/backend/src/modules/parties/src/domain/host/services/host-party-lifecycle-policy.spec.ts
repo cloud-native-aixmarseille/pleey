@@ -338,6 +338,7 @@ describe('Question reading lifecycle', () => {
     { pauseAt: 101_000, timeLimit: 20, remainingReading: 2_000, remainingAnswering: 20_000, deadline: 222_000 },
     { pauseAt: 110_000, timeLimit: 20, remainingReading: 0, remainingAnswering: 13_000, deadline: 213_000 },
     { pauseAt: 101_000, timeLimit: 0, remainingReading: 2_000, remainingAnswering: null, deadline: null },
+    { pauseAt: 101_000, timeLimit: null, remainingReading: 2_000, remainingAnswering: null, deadline: null },
   ])(
     'preserves reading and answering time when pausing at $pauseAt (limit $timeLimit)',
     ({ pauseAt, timeLimit, remainingReading, remainingAnswering, deadline }) => {
@@ -346,9 +347,9 @@ describe('Question reading lifecycle', () => {
       const clock = vi.spyOn(Date, 'now').mockReturnValue(pauseAt);
       const runtime = fixture.stageRuntime({
         reading: { endsAtEpochMs: 103_000, remainingDurationMs: 3_000 },
-        stageEndsAtEpochMs: timeLimit === 0 ? null : 123_000,
+        stageEndsAtEpochMs: timeLimit === null || timeLimit === 0 ? null : 123_000,
         stageTimeLimitSeconds: timeLimit,
-        stageRemainingDurationMs: timeLimit === 0 ? null : 20_000,
+        stageRemainingDurationMs: timeLimit === null || timeLimit === 0 ? null : 20_000,
       });
       try {
         // Act
@@ -398,4 +399,24 @@ describe('Question reading lifecycle', () => {
       });
     },
   );
+  it('allows restarting an untimed stage while preserving its reading delay', () => {
+    // Arrange
+    const policy = new HostPartyLifecyclePolicy();
+    const state = {
+      playerCount: 1,
+      status: PartyStatus.ACTIVE,
+      nowEpochMs: 100_000,
+      questionReadingTimeSeconds: 5,
+      runtime: fixture.resultRuntime({ stageTimeLimitSeconds: null }),
+    };
+    // Act
+    const result = policy.restartStage(state);
+    // Assert
+    expect(result.runtime?.lifecycle).toMatchObject({
+      stageTimeLimitSeconds: null,
+      stageEndsAtEpochMs: null,
+      stageRemainingDurationMs: null,
+      reading: { endsAtEpochMs: 105_000, remainingDurationMs: 5000 },
+    });
+  });
 });

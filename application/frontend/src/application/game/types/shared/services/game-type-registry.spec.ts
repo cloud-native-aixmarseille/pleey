@@ -143,48 +143,18 @@ describe('GameTypeRegistry', () => {
     // Assert
     expect(registry.getImportExampleProvider('prediction')).toBe(importExampleProvider);
   });
-
-  it('delegates atomic game creation from import to the contributor for the requested type', async () => {
-    // Arrange
-    const createGameFromImport = vi.fn().mockResolvedValue({
-      gameTypeId: gameTypeIdentifier.parse(17),
-      importedCount: 3,
-    }) as GameTypeContributor['createGameFromImport'];
-    const registry = new GameTypeRegistry(gameTypeCatalogFactory, [
-      createContributor({ key: 'quiz' }),
-      createContributor({ key: 'prediction', createGameFromImport }),
-    ]);
-    const importFile = new File(['[]'], 'prompts.json', { type: 'application/json' });
-
-    // Act + Assert
-    await expect(
-      registry.createGameFromImport('prediction', projectIdentifier.parse(8), {
-        title: 'Sprint prediction',
-        description: null,
-        file: importFile,
-      }),
-    ).resolves.toEqual({ gameTypeId: gameTypeIdentifier.parse(17), importedCount: 3 });
-
-    expect(createGameFromImport).toHaveBeenCalledWith(projectIdentifier.parse(8), {
-      title: 'Sprint prediction',
-      description: null,
-      file: importFile,
-    });
-  });
 });
 
 function createContributor({
   key,
   managementRoutePath,
   createGame,
-  createGameFromImport,
   importExampleProvider,
   summaryKey,
 }: {
   key: GameType;
   managementRoutePath?: string;
   createGame?: GameTypeContributor['createGame'];
-  createGameFromImport?: GameTypeContributor['createGameFromImport'];
   importExampleProvider?: PlayableContentImportExampleProvider;
   summaryKey?: string;
 }): GameTypeContributor {
@@ -199,12 +169,6 @@ function createContributor({
     },
     importExampleProvider: importExampleProvider ?? createImportExampleProvider(),
     createGame: createGame ?? vi.fn().mockResolvedValue(gameTypeIdentifier.parse(key === GameType.Quiz ? 41 : 42)),
-    createGameFromImport:
-      createGameFromImport ??
-      vi.fn().mockResolvedValue({
-        gameTypeId: gameTypeIdentifier.parse(key === GameType.Quiz ? 41 : 42),
-        importedCount: 0,
-      }),
     buildGameSummary: (game) => ({
       translationKey:
         summaryKey ??

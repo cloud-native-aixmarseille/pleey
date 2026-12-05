@@ -8,10 +8,28 @@ backend:
     secrets:
       CAP_SECRET: {name: pleey-runtime, key: CAP_SECRET}
       VALKEY_URL: {name: pleey-runtime, key: VALKEY_URL}
-      MEDIA_STORAGE_ACCESS_KEY_ID: {name: pleey-runtime, key: MEDIA_STORAGE_ACCESS_KEY_ID}
-      MEDIA_STORAGE_SECRET_ACCESS_KEY: {name: pleey-runtime, key: MEDIA_STORAGE_SECRET_ACCESS_KEY}
+      FILE_STORAGE_S3_ACCESS_KEY_ID: {name: pleey-runtime, key: FILE_STORAGE_S3_ACCESS_KEY_ID}
+      FILE_STORAGE_S3_SECRET_ACCESS_KEY: {name: pleey-runtime, key: FILE_STORAGE_S3_SECRET_ACCESS_KEY}
       SMTP_USER: {name: pleey-runtime, key: SMTP_USER}
       SMTP_PASSWORD: {name: pleey-runtime, key: SMTP_PASSWORD}
+  roles:
+    worker:
+      pools:
+        email:
+          queues: [email]
+          replicas: 1
+          concurrency: {email: 2}
+        imports:
+          queues: [imports]
+          replicas: 1
+          concurrency: {imports: 1}
+        media:
+          queues: [media]
+          replicas: 1
+          concurrency: {media: 1}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "2", memory: 2Gi}
 valkey:
   enabled: true
 seaweedfs:

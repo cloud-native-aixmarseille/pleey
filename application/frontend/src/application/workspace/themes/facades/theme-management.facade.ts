@@ -56,15 +56,8 @@ export class ThemeManagementFacade {
   save(command: SaveThemeCommand) {
     return this.repository.save({ ...command, document: this.normalize(command.document) });
   }
-  upload(organizationId: OrganizationId, file: File) {
-    return this.repository.upload(organizationId, file);
-  }
-  importDocument(
-    organizationId: OrganizationId,
-    file: File,
-    options: { readonly allowAssetUpload: boolean },
-  ): Promise<ThemeDocument> {
-    return this.importer.execute(organizationId, file, options);
+  importDocument(file: File, options: { readonly allowAssetUpload: boolean }) {
+    return this.importer.execute(file, options);
   }
   downloadTemplate(): void {
     this.templateDownload.download(this.templateFactory.create());

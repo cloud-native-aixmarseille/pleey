@@ -1,7 +1,14 @@
 {
   "errors": {
     "invalidMedia": "Ce média est invalide ou dépasse les limites de format, de poids, de dimensions ou de durée autorisées.",
-    "unavailable": "Le stockage des médias est temporairement indisponible. Veuillez réessayer.",
-    "busy": "Le traitement des médias est occupé. Veuillez réessayer dans un instant."
+    "unavailable": "Le stockage des médias est temporairement indisponible. Veuillez réessayer."
+  },
+  "processing": {
+    "MEDIA_SUBMISSION_NOT_FOUND": "Cette demande de média est introuvable.",
+    "MEDIA_SUBMISSION_CONFLICT": "Cette demande correspond déjà à un autre fichier.",
+    "MEDIA_SUBMISSION_ACCESS_REVOKED": "Vous ne pouvez plus publier ce média.",
+    "MEDIA_SUBMISSION_SUPERSEDED": "Une nouvelle demande ou une suppression a remplacé cette demande de média.",
+    "MEDIA_SUBMISSION_INVALID_INPUT": "Ce fichier est invalide ou dépasse les limites autorisées.",
+    "MEDIA_SUBMISSION_PROCESSING_FAILED": "Le traitement du média a échoué. Veuillez créer une nouvelle demande."
   }
 }

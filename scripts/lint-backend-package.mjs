@@ -7,8 +7,8 @@ import { runProject as checkPagination } from "./check-pagination.mjs";
 import { runProject as checkResolvers } from "./check-resolver-use-cases.mjs";
 
 const project = process.argv[2];
-if (!project?.startsWith("backend-")) {
-  throw new Error("Specify an existing backend workspace package.");
+if (project !== "upgrade" && !project?.startsWith("backend-")) {
+  throw new Error("Specify an existing backend or upgrade workspace package.");
 }
 
 for (const check of [

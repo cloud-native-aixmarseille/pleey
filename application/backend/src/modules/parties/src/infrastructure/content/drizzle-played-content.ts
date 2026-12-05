@@ -1,8 +1,8 @@
 import { randomInt } from 'node:crypto';
 import type { DatabaseTransaction } from '@pleey/backend-database/runtime';
 import {
+  DatabaseMediaAssetStatus,
   games,
-  media,
   mediaAssets,
   parties,
   partyMediaAssets,
@@ -72,7 +72,7 @@ export class DrizzlePlayedContent {
         .where(inArray(mediaAssets.id, assetIds))
         .orderBy(mediaAssets.id)
         .for('share');
-      if (assets.length !== assetIds.length || assets.some((asset) => asset.status !== 'ready'))
+      if (assets.length !== assetIds.length || assets.some((asset) => asset.status !== DatabaseMediaAssetStatus.READY))
         throw new OperationalError('PLAYED_MEDIA_NOT_READY');
       await transaction.insert(partyMediaAssets).values(assetIds.map((mediaAssetId) => ({ partyId, mediaAssetId })));
     }
@@ -86,12 +86,10 @@ export class DrizzlePlayedContent {
       .select({
         question: questions,
         media: { id: mediaAssets.id, mimeType: mediaAssets.mimeType, uri: mediaAssets.uri },
-        legacy: { id: media.id, mimeType: media.mimeType },
       })
       .from(questions)
       .innerJoin(quizzes, eq(quizzes.id, questions.quizId))
       .leftJoin(mediaAssets, eq(mediaAssets.id, questions.mediaAssetId))
-      .leftJoin(media, eq(media.id, questions.legacyQuestionMediaId))
       .where(and(eq(quizzes.gameId, gameId), isNull(quizzes.deletedAt), isNull(questions.deletedAt)))
       .orderBy(questions.position, questions.id)
       .for('share', { of: questions });
@@ -109,7 +107,7 @@ export class DrizzlePlayedContent {
         ),
       )
       .orderBy(questionAnswers.position, questionAnswers.id);
-    return records.map(({ question, media, legacy }) => {
+    return records.map(({ question, media }) => {
       const trueFalse = question.type === QuizQuestionKind.TrueFalse;
       return {
         id: question.id as PartyStageId,
@@ -118,8 +116,7 @@ export class DrizzlePlayedContent {
         points: question.points,
         stagePosition: question.position,
         preserveActionOrder: trueFalse,
-        // Disabled media must not prevent play. Preserve the old reference without publishing its bytes or URI.
-        media: media ?? (legacy ? { legacyId: legacy.id, mimeType: legacy.mimeType, uri: '' } : null),
+        media,
         actions: options
           .filter((option) => option.questionId === question.id)
           .map((option) => ({

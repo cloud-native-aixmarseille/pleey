@@ -20,7 +20,7 @@ Choisissez un thème de départ dans la bibliothèque. Nommez votre thème et en
 
 ## Réglages du thème
 
-Réglez les couleurs, le style et les médias. Vérifiez le rendu avant d'enregistrer. Sur téléphone, alternez entre édition et aperçu.
+Réglez les couleurs, le style et les médias. Envoyez une image, attendez son traitement, puis utilisez le média traité et enregistrez. Vous pouvez rouvrir cet éditeur pour suivre le traitement. Sur téléphone, alternez entre édition et aperçu.
 
 [Voir le guide](http://pleey.localhost/workspace/organizations/:organizationId/themes/new?guide=theme-studio)
 

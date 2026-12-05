@@ -38,6 +38,9 @@ capabilities: {drop: [ALL]}
 {{- define "pleey.backend.roleSelector" -}}
 app.kubernetes.io/instance: {{ .root.Release.Name | quote }}
 app.kubernetes.io/name: backend-{{ .role }}
+{{- with .pool }}
+pleey.io/worker-pool: {{ . | quote }}
+{{- end }}
 {{- end -}}
 
 {{- define "pleey.backend.roleSecrets" -}}
@@ -49,16 +52,28 @@ app.kubernetes.io/name: backend-{{ .role }}
 {{- if and (eq $env.PLEEY_CAPABILITY_CAPTCHA "true") (has .role (list "http" "bundle")) -}}
 {{- $keys = concat $keys (list "CAP_SECRET" "VALKEY_URL") -}}
 {{- end -}}
-{{- if and (eq $env.PLEEY_CAPABILITY_MEDIA "true") (has .role (list "http" "realtime" "worker" "bundle")) -}}
-{{- $keys = concat $keys (list "MEDIA_STORAGE_ACCESS_KEY_ID" "MEDIA_STORAGE_SECRET_ACCESS_KEY") -}}
+{{- $storage := or (eq $env.PLEEY_CAPABILITY_MEDIA "true") (eq $env.PLEEY_CAPABILITY_IMPORTS "true") -}}
+{{- if and $storage (has .role (list "http" "worker" "bundle")) -}}
+{{- if or (ne .role "worker") (has "maintenance" .queues) (has "imports" .queues) (has "media" .queues) -}}
+{{- if eq $env.FILE_STORAGE_PROVIDER "s3" -}}
+{{- $keys = concat $keys (list "FILE_STORAGE_S3_ACCESS_KEY_ID" "FILE_STORAGE_S3_SECRET_ACCESS_KEY") -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if and (eq .role "upgrade") (eq $env.FILE_STORAGE_PROVIDER "s3") -}}
+{{- range $name := list "FILE_STORAGE_S3_ACCESS_KEY_ID" "FILE_STORAGE_S3_SECRET_ACCESS_KEY" -}}
+{{- if hasKey $.root.Values.config.secrets $name -}}{{- $keys = append $keys $name -}}{{- end -}}
+{{- end -}}
 {{- end -}}
 {{- $selected := dict -}}
 {{- range $name := $keys -}}
 {{- $_ := set $selected $name (required (printf "backend.config.secrets.%s is required for %s" $name $.role) (index $.root.Values.config.secrets $name)) -}}
 {{- end -}}
+{{- if ne .role "upgrade" -}}
 {{- range $name := list "OTEL_EXPORTER_OTLP_HEADERS" "SMTP_USER" "SMTP_PASSWORD" -}}
-{{- if and (hasKey $.root.Values.config.secrets $name) (or (eq $name "OTEL_EXPORTER_OTLP_HEADERS") (and (eq $env.PLEEY_CAPABILITY_EMAIL "true") (has $.role (list "worker" "bundle")))) -}}
+{{- if and (hasKey $.root.Values.config.secrets $name) (or (eq $name "OTEL_EXPORTER_OTLP_HEADERS") (and (eq $env.PLEEY_CAPABILITY_EMAIL "true") (or (eq $.role "bundle") (and (eq $.role "worker") (has "email" $.queues))))) -}}
 {{- $_ := set $selected $name (index $.root.Values.config.secrets $name) -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 {{ toYaml $selected }}
@@ -66,11 +81,14 @@ app.kubernetes.io/name: backend-{{ .role }}
 
 {{- define "pleey.backend.environment" -}}
 {{- range $name, $value := .root.Values.config.environment }}
+{{- $concurrency := index (dict "MAIL_CONCURRENCY" "email" "IMPORT_CONCURRENCY" "imports" "MEDIA_PROCESSING_CONCURRENCY" "media") $name | default "" }}
+{{- if not (hasKey (default (dict) $.overrides) $concurrency) }}
 - name: {{ $name }}
   valueFrom:
     configMapKeyRef:
       name: {{ include "pleey.backend.name" $.root }}-backend-config
       key: {{ $name }}
+{{- end }}
 {{- end }}
 {{- range $name, $secret := .secrets }}
 - name: {{ $name }}_FILE

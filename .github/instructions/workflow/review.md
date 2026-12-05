@@ -10,3 +10,4 @@ Prioritize actionable findings over summaries because review is mainly for surfa
 - If no findings are present, say so explicitly and mention residual testing or verification gaps so silence is not mistaken for a full validation.
 
 - Verify list queries against [ADR 0011](../../../docs/technical/architecture/adr/0011-standardize-list-query-pagination.md), including pagination guard results and consumer traversal.
+- Verify release changes against [ADR 0044](../../../docs/technical/architecture/adr/0044-isolate-release-migrations-from-serving-code.md) and the [coding boundary](../../../docs/technical/development/index.md#release-upgrade-code): conversion ownership, no serving dependency on `@pleey/upgrade`, preserved native history/data, and evidence for the activation gate. Distinguish the validated design from implementation and checks actually delivered.

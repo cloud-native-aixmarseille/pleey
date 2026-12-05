@@ -4,7 +4,7 @@
 - Proposed date: 2026-11-30
 - Accepted date: N/A
 - Owner validation: Revised six-phase boundaries validated on 2026-11-30; all detailed phase selections validated by 2026-12-01.
-- Implementation: Not started. Each implementation plan records its validated selections and required release evidence.
+- Implementation: Phases 01 and 02 merged; Phase 03 is implemented in [PR #633](https://github.com/cloud-native-aixmarseille/pleey/pull/633). Each implementation plan records its validated selections and required release evidence; Phases 04-06 have not started.
 
 ## Context
 
@@ -13,6 +13,15 @@ The owner requires one complete, mergeable production PR per phase and wants to 
 The repository illustrates the coupling: `PrismaUserAuthenticationRepository` owns custom session transactions, while `PrismaPlayerPartyActionRuntimeAdapter` combines legacy participant identity, live state and score persistence. Porting these implementations unchanged would create disposable work. Complete cutovers must preserve useful business rules, authored data and history.
 
 ## Decision
+
+The owner subsequently validated
+[ADR 0044](./0044-isolate-release-migrations-from-serving-code.md) on
+2026-12-05. Phase 03 must deliver the `@pleey/upgrade` extraction and remove
+historical conversion from serving packages in that same PR. This explicitly
+revises the earlier migration package/image ownership; it does not establish a
+second migration owner or rewrite published SQL history. Later phases add their
+required persistent-state transitions to this package, preserving the existing
+fresh-install, retry, restore and release-activation contracts.
 
 Use the following six releases, with one implementation PR per phase:
 

@@ -30,41 +30,52 @@ export class DrizzlePredictionManagementRepository implements PredictionManageme
   }
 
   async createWithPrompts(data: CreatePredictionWithPromptsData): Promise<Prediction> {
-    return this.database.transaction(async (transaction) => {
-      await lockProjectForAuthoring(transaction, data.projectId);
-      const [game] = await transaction
-        .insert(games)
-        .values({
-          type: GameType.Prediction,
-          title: data.title,
-          description: data.description,
-          projectId: data.projectId,
-        })
-        .returning();
-      const [definition] = await transaction.insert(predictions).values({ gameId: game.id }).returning();
-      for (const [position, stage] of data.prompts.entries()) {
-        const [record] = await transaction
-          .insert(predictionPrompts)
-          .values({
+    return this.database.transaction((transaction) => this.createWithinTransaction(transaction, data));
+  }
+
+  async createWithinTransaction(
+    transaction: DatabaseTransaction,
+    data: CreatePredictionWithPromptsData,
+  ): Promise<Prediction> {
+    await lockProjectForAuthoring(transaction, data.projectId);
+    const [game] = await transaction
+      .insert(games)
+      .values({
+        type: GameType.Prediction,
+        title: data.title,
+        description: data.description,
+        projectId: data.projectId,
+      })
+      .returning();
+    const [definition] = await transaction.insert(predictions).values({ gameId: game.id }).returning();
+    // Batch inserts keep publication short and stay below PostgreSQL's parameter limit.
+    for (let offset = 0; offset < data.prompts.length; offset += 500) {
+      const stages = data.prompts.slice(offset, offset + 500);
+      const records = await transaction
+        .insert(predictionPrompts)
+        .values(
+          stages.map((stage, index) => ({
             predictionId: definition.id,
-            position,
+            position: offset + index,
             promptText: stage.promptText,
             timeLimit: stage.timeLimit,
             points: stage.points,
-          })
-          .returning();
-        if (stage.options.length)
-          await transaction.insert(predictionOptions).values(
-            stage.options.map((option) => ({
-              promptId: record.id,
-              text: option.text,
-              position: option.position,
-              isCorrect: option.isCorrect,
-            })),
-          );
+          })),
+        )
+        .returning({ id: predictionPrompts.id, position: predictionPrompts.position });
+      const choices = records.flatMap((record) =>
+        data.prompts[record.position].options.map((option) => ({
+          promptId: record.id,
+          text: option.text,
+          position: option.position,
+          isCorrect: option.isCorrect,
+        })),
+      );
+      for (let choiceOffset = 0; choiceOffset < choices.length; choiceOffset += 1000) {
+        await transaction.insert(predictionOptions).values(choices.slice(choiceOffset, choiceOffset + 1000));
       }
-      return this.toDomain(definition.id, game, data.prompts.length);
-    });
+    }
+    return this.toDomain(definition.id, game, data.prompts.length);
   }
 
   async findById(id: GameTypeId): Promise<Prediction | null> {
