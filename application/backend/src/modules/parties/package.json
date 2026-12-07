@@ -57,7 +57,7 @@
     "format": "biome format --config-path biome.json --write ."
   },
   "dependencies": {
-    "@nestjs/common": "^12.5.1",
+    "@nestjs/common": "^12.6.3",
     "@nestjs/locks": "0.0.6",
     "@pleey/backend-database": "workspace:*",
     "@pleey/backend-games": "workspace:*",

@@ -50,7 +50,7 @@
     "@pleey/backend-games": "workspace:*",
     "@pleey/backend-file-storage": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "@nestjs/common": "^12.5.1",
+    "@nestjs/common": "^12.6.3",
     "@pleey/domain": "workspace:*",
     "@pleey/backend-primitives": "workspace:*",
     "@pleey/backend-worker": "workspace:*",
