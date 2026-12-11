@@ -46,7 +46,7 @@
   "dependencies": {
     "@pleey/backend-configuration": "workspace:*",
     "opendal": "0.49.13",
-    "@nestjs/common": "^12.5.1",
+    "@nestjs/common": "^12.6.3",
     "@pleey/backend-database": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "uuid": "^14.0.3",
