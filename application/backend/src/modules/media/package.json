@@ -86,8 +86,8 @@
     "@pleey/backend-jobs": "workspace:*"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
-    "@types/node": "^26.6.6",
+    "@biomejs/biome": "^2.6.10",
+    "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.1",
     "typescript": "^6.0.3",
     "vitest": "^5.1.1"
