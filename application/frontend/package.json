@@ -30,9 +30,9 @@
     "docs:check": "node scripts/generate-usage-reference.mjs --check"
   },
   "dependencies": {
-    "@apollo/client": "^4.3.8",
+    "@apollo/client": "^4.3.9",
     "@cap.js/wasm": "0.0.8",
-    "@cap.js/widget": "0.1.63",
+    "@cap.js/widget": "0.1.65",
     "@colyseus/react": "^0.18.4",
     "@colyseus/schema": "^5.0.52",
     "@colyseus/sdk": "^0.18.10",
@@ -40,9 +40,9 @@
     "@mantine/core": "9.8.1",
     "@mantine/hooks": "9.8.1",
     "@pleey/domain": "workspace:*",
-    "@tabler/icons-react": "^3.52.0",
+    "@tabler/icons-react": "^3.55.0",
     "@tanstack/react-form": "^1.33.5",
-    "@tanstack/react-virtual": "^3.14.26",
+    "@tanstack/react-virtual": "^3.14.32",
     "@xstate/react": "^6.1.0",
     "apollo-upload-client": "^20.0.0",
     "better-auth": "^1.7.29",
