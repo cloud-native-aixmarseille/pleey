@@ -37,8 +37,8 @@
     "format": "biome format --config-path biome.json --write ."
   },
   "dependencies": {
-    "@nestjs/common": "^12.5.1",
-    "@nestjs/core": "^12.5.1",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
     "@pleey/backend-configuration": "workspace:*",
     "@pleey/backend-database": "workspace:*",
     "@pleey/backend-telemetry": "workspace:*",
