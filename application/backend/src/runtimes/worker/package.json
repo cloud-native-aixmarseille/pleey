@@ -61,7 +61,7 @@
     "@pleey/backend-primitives": "workspace:*",
     "@pleey/backend-file-storage": "workspace:*",
     "@pleey/backend-games": "workspace:*",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "@pleey/backend-workspaces": "workspace:*",
     "uuid": "^14.0.3",
     "@pleey/backend-themes": "workspace:*"
