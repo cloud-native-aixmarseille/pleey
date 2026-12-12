@@ -20,8 +20,10 @@ const valkeyPassword = generateSecret();
 const storageAccessKey = generateSecret();
 const storageSecretKey = generateSecret();
 writeSecret("postgres-password", databasePassword);
+writeSecret("postgres-admin-password", generateSecret());
 writeSecret("database-url", `postgresql://pleey:${databasePassword}@postgres:5432/pleey?schema=public`);
-for (const name of ["better-auth-secret", "cap-secret"]) writeSecret(name, generateSecret());
+for (const name of ["better-auth-secret", "cap-secret", "fleet-control-token", "temporal-postgresql-password"])
+  writeSecret(name, generateSecret());
 writeSecret("valkey-password", valkeyPassword);
 writeSecret("valkey-url", `redis://pleey:${valkeyPassword}@valkey:6379`);
 writeSecret(
@@ -69,7 +71,7 @@ execFileSync(
     "-subj",
     "/CN=pleey.test",
     "-addext",
-    "subjectAltName=DNS:pleey.test,DNS:mailpit",
+    "subjectAltName=DNS:pleey.test,DNS:localhost,DNS:mailpit,DNS:gateway,IP:127.0.0.1",
   ],
   { stdio: "ignore" },
 );
@@ -78,6 +80,10 @@ const environment = {
   PLEEY_BACKEND_HTTP_IMAGE: process.env.PLEEY_BACKEND_HTTP_IMAGE ?? "pleey-test/backend-http:local",
   PLEEY_BACKEND_REALTIME_IMAGE: process.env.PLEEY_BACKEND_REALTIME_IMAGE ?? "pleey-test/backend-realtime:local",
   PLEEY_BACKEND_WORKER_IMAGE: process.env.PLEEY_BACKEND_WORKER_IMAGE ?? "pleey-test/backend-worker:local",
+  PLEEY_BACKEND_COORDINATION_IMAGE:
+    process.env.PLEEY_BACKEND_COORDINATION_IMAGE ?? "pleey-test/backend-coordination:local",
+  PLEEY_BACKEND_FLEET_CONTROL_IMAGE:
+    process.env.PLEEY_BACKEND_FLEET_CONTROL_IMAGE ?? "pleey-test/backend-fleet-control:local",
   PLEEY_BACKEND_BUNDLE_IMAGE: process.env.PLEEY_BACKEND_BUNDLE_IMAGE ?? "pleey-test/backend-bundle:local",
   PLEEY_BACKEND_ADMIN_IMAGE: process.env.PLEEY_BACKEND_ADMIN_IMAGE ?? "pleey-test/backend-admin:local",
   PLEEY_UPGRADE_IMAGE: process.env.PLEEY_UPGRADE_IMAGE ?? "pleey-test/upgrade:local",

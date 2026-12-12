@@ -52,6 +52,7 @@
     "@pleey/backend-media": "workspace:*",
     "@pleey/backend-parties": "workspace:*",
     "@pleey/backend-primitives": "workspace:*",
+    "@pleey/backend-telemetry": "workspace:*",
     "@pleey/domain": "workspace:*",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
@@ -59,7 +60,11 @@
     "zod": "^4.6.7",
     "@pleey/backend-bootstrap": "workspace:*",
     "@pleey/backend-workspaces": "workspace:*",
-    "@pleey/backend-games": "workspace:*"
+    "@pleey/backend-games": "workspace:*",
+    "@colyseus/redis-presence": "0.18.6",
+    "@colyseus/redis-driver": "0.18.7",
+    "@temporalio/worker": "1.27.0",
+    "@opentelemetry/api": "^1.10.0"
   },
   "devDependencies": {
     "drizzle-orm": "0.45.4",

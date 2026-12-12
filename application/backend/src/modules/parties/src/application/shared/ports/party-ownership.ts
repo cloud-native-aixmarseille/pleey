@@ -6,6 +6,15 @@ export interface PartyOwnershipHandle {
   readonly held: boolean;
   release(): Promise<void>;
 }
+export interface PreparedPartyOwnership {
+  readonly operationId: string;
+  readonly roomId: string;
+  readonly generation: number;
+}
 export interface PartyOwnership {
-  acquire(partyId: string, signal?: AbortSignal): Promise<PartyOwnershipHandle | null>;
+  acquire(
+    partyId: string,
+    signal?: AbortSignal,
+    preparation?: PreparedPartyOwnership,
+  ): Promise<PartyOwnershipHandle | null>;
 }

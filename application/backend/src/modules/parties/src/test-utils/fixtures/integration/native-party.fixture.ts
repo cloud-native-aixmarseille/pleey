@@ -5,6 +5,7 @@ import {
   games,
   organizations,
   parties,
+  partyOwnership,
   partyParticipants,
   projects,
   questionAnswers,
@@ -12,21 +13,61 @@ import {
   quizzes,
   users,
 } from '@pleey/backend-database/schema';
+import { DrizzleSessionAccess } from '@pleey/backend-identity/persistence';
 import { NativeAuthenticationFixture } from '@pleey/backend-identity/testing';
-import { DEFAULT_PARTY_SETTINGS, PartyRole } from '@pleey/domain/party';
-import { eq } from 'drizzle-orm';
+import { DEFAULT_PARTY_SETTINGS, PartyRole, PartySettingsPolicy } from '@pleey/domain/party';
+import { eq, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import type { PartyPasswordCommand } from '../../../application/host/ports/party-password-persistence.js';
+import { PartyAdmissionBatch } from '../../../application/player/services/party-admission-batch.js';
+import { HostPartyCommandPolicy } from '../../../domain/host/services/host-party-command-policy.js';
+import { HostPartyLifecyclePolicy } from '../../../domain/host/services/host-party-lifecycle-policy.js';
+import { PartyTransferPolicy } from '../../../domain/lifecycle/services/party-transfer-policy.js';
+import { PartyAdmissionPolicy } from '../../../domain/player/services/party-admission-policy.js';
+import { DrizzlePartyAdmission } from '../../../infrastructure/commands/drizzle-party-admission.js';
+import { LifecycleRecordMapper } from '../../../infrastructure/lifecycle/lifecycle-record.mapper.js';
 import { DrizzlePartyLockStore } from '../../../infrastructure/ownership/drizzle-party-lock-store.js';
 
 export class NativePartyFixture {
-  readonly fixture = new NativeAuthenticationFixture();
+  readonly fixture: NativeAuthenticationFixture;
   authentication!: Awaited<ReturnType<NativeAuthenticationFixture['open']>>;
   database!: Database;
+  constructor(publicOrigin = 'http://localhost:3000') {
+    this.fixture = new NativeAuthenticationFixture(publicOrigin);
+  }
   async open(url?: string, maxConnections = 2) {
     this.authentication = await this.fixture.open(url, maxConnections);
     this.database = this.fixture.database;
     return this;
+  }
+  async hasConnectionBlockedBy(connectionPid: number): Promise<boolean> {
+    const {
+      rows: [observed],
+    } = await this.database.execute<{ waiting: boolean }>(sql`
+      SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database()
+        AND ${connectionPid} = ANY(pg_blocking_pids(pid))) AS waiting`);
+    return observed.waiting;
+  }
+  async hasExpiredPartyLease(partyId: string): Promise<boolean> {
+    const {
+      rows: [observed],
+    } = await this.database.execute<{ expired: boolean }>(sql`
+      SELECT expires_at <= clock_timestamp() AS expired FROM ${partyOwnership} WHERE party_id = ${partyId}`);
+    return observed.expired;
+  }
+  admission() {
+    const policy = new PartyAdmissionPolicy();
+    return new DrizzlePartyAdmission(
+      this.database,
+      policy,
+      new PartyAdmissionBatch(
+        policy,
+        new PartySettingsPolicy(),
+        new PartyTransferPolicy(new HostPartyCommandPolicy(new HostPartyLifecyclePolicy())),
+      ),
+      new DrizzleSessionAccess(),
+      new LifecycleRecordMapper(),
+    );
   }
   async user(anonymous: boolean | 'registered' = false) {
     if (anonymous) {

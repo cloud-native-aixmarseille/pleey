@@ -8,16 +8,18 @@ images, including Sharp, FFmpeg, FFprobe, resource limits and migration closure.
 CodeQL analyzes application and tooling sources; generated `coverage/` report
 assets are excluded from source analysis and retained as test artifacts.
 Copied native dependencies retain Debian package metadata and copyright notices.
-The build preserves libraries already supplied by the hardened base, except
-explicit security package updates in the image recipe. Those updates copy full
-package contents and replace both native package inventories; they add no runtime
-shell or package manager. Image scans
+The build preserves libraries already supplied by the pinned hardened base.
+Security fixes arrive through qualified base-image digest updates; the runtime
+contains no shell or package manager. Image scans
 on both architectures must discover FFmpeg and its codec libraries in worker, bundle and
 upgrade images. HTTP/realtime images must exclude those processing dependencies; scanning only
 the base image's package inventory is insufficient.
 OpenDAL's native binding must load on both architectures. Preserve its Apache-2.0
 and bundled MPL-2.0 notices in the deployed dependency tree. Image qualification
 checks those notices alongside native file operations and image/audio/video processing.
+Temporal images retain the native bridge, its Cargo inventory and upstream notices
+under `licenses/sdk-core/`, while excluding its build-only Rust workspace and
+source. Native checks must load that bridge on both architectures after packaging.
 The public frontend image also runs Compose's media proxy with its separate
 configuration. Both use the same scanned Nginx runtime and pinned distribution
 security fixes, so a separate upstream image cannot bypass that qualification.
@@ -40,7 +42,72 @@ drop their own databases. The opt-in mixed-load gate is
 It measures the approved 200-player answer bursts while native imports, image
 processing and guest retirement share a bounded database pool. Run it with the
 native worker toolchain on declared resources, without unrelated build/test loads.
-The distributed 2,500/2,650-player gates belong to Phase 04.
+`scripts/with-test-distributed.sh` supplies isolated PostgreSQL, Valkey, Temporal
+and verified TLS routing for native distributed tests. It can wrap the storage
+harness when both sets of services are needed. The distributed load command is
+`PLEEY_RUN_LOAD_TESTS=true pnpm --filter @pleey/e2e test:contracts contracts/distributed-party-load.spec.ts`.
+It exercises the 2,500/2,650-player profiles, including ordinary background work,
+planned handover and abrupt worker loss. Run capacity qualification independently
+from image builds and other test suites; retain the hardware, network and timing
+evidence with the candidate release.
+Automatic GitHub CI runs the correctness suites and the 200-player mixed-load
+case. The 2,500/2,650-player cases are mandatory release checks on the declared
+qualification workstation. Record the source commit, any source changes, service
+resource limits, full command, timings and failures with the candidate evidence.
+A green CI run does not satisfy this separate capacity gate. Repeat it after
+changes affecting the measured runtime; do not lower thresholds for the runner.
+The release workflow also requires a successful `capacity/workstation` commit
+status with an evidence URL on its exact source revision. Missing or failed
+qualification stops the workflow before release planning or candidate builds.
+After all capacity checks succeed on a clean checkout, record the evidence and
+publish the status with the authenticated maintainer CLI:
+
+```sh
+gh api --method POST "repos/cloud-native-aixmarseille/pleey/statuses/$(git rev-parse HEAD)" \
+  -f context=capacity/workstation -f state=success \
+  -f description='Both capacity profiles and recovery gates passed; see linked evidence.' \
+  -f target_url=EVIDENCE_URL
+```
+
+Replace `EVIDENCE_URL` with the candidate PR or report containing the source,
+hardware, command, full profile results and limitations. A new measurement must
+first set this status to `pending`, and then `success` or `failure` from its
+actual result, so a failed repeat cannot leave an older success active. A merge
+or amended commit has a new identity and requires its own qualification status;
+do not copy a previous commit's status without measuring the release revision.
+
+The native fixture uses five realtime processes, each with two PostgreSQL
+connections, and five separate client processes.
+It uses the configured eight-second ownership lease and 1.5-second handover
+reattachment window. Lease timing changes require both recovery and healthy-load
+qualification; shorter leases allow less database/process stall tolerance.
+Every party's participants are spread across those clients, including the
+200-player party. Report client event-loop/CPU measurements alongside server
+measurements: a busy load generator can delay receipt handling and reconnection.
+The clients still use the real Colyseus SDK, TLS proxy and complete handshake.
+Set `PLEEY_LOAD_PROFILE_DIRECTORY` to a private disk-backed directory for optional
+native CPU profiles. `PLEEY_LOAD_TRACE_QUERIES=true` records query-category timing
+within each answer transaction, without SQL parameters or credentials.
+Diagnostics add overhead; repeat acceptance measurements without these options
+after resolving a diagnosed issue.
+
+With the same candidate image variables and a built workspace, run
+`scripts/run-distributed-compose-tests.sh` on the Docker host. It requires the
+supported Node, pnpm, Docker Compose and native `flock` commands.
+CI extracts Docker CLI and Compose from the candidate fleet-control image so
+the host commands use the same qualified tools as fleet control. The harness
+acquires the browser image before its bounded browser-startup check and retains
+command timings/stderr across container replacement and restore.
+The harness creates a
+private Compose project, binds test access to loopback, registers the immutable
+coordination version before waiting for realtime readiness, and exercises failed
+hooks, interrupted CLI execution, cancellation, reduction and replacement.
+It also interrupts coordination promotion with pinned work still running,
+qualifies rollback and waits for native drainage before retiring the old container.
+Successful scenarios also exercise normal Compose shutdown with lifecycle hooks
+enabled, keeping the start-delivery relay available until realtime drain finishes.
+Cleanup force-removes only that disposable project's containers and volumes;
+this test cleanup is not an installation removal procedure.
 
 Helm qualification uses chart-testing lint, the prepared archive's checksum,
 deterministic render scenarios, strict kubeconform and native Kubernetes server
@@ -63,6 +130,8 @@ PLEEY_BACKEND_HTTP_IMAGE=... \
 PLEEY_UPGRADE_IMAGE=... \
 PLEEY_BACKEND_REALTIME_IMAGE=... \
 PLEEY_BACKEND_WORKER_IMAGE=... \
+PLEEY_BACKEND_COORDINATION_IMAGE=... \
+PLEEY_BACKEND_FLEET_CONTROL_IMAGE=... \
 PLEEY_BACKEND_BUNDLE_IMAGE=... \
 PLEEY_BACKEND_ADMIN_IMAGE=... \
 PLEEY_FRONTEND_WEB_IMAGE=... \
@@ -79,6 +148,28 @@ egress is separate from application policy.
 The storage scenario replaces SeaweedFS Pods, checks retained bytes, then restores
 ready media and an accepted, unprocessed import together with the database.
 Consumers must finish that restored submission once, using its original receipt.
+Distributed checks additionally use OpenKruise and the Temporal Worker Controller
+to qualify handover, crash recovery, workflow promotion/rollback, drained-version
+retirement and optional role autoscaling. Native generation and routing evidence
+must confirm promotion; Helm completing alone is insufficient. The retirement
+exercise shortens the configurable post-drain delay, while retaining Temporal's
+native drainage detection.
+The autoscaling fixture retains the chart's normal CPU requests and uses a
+600-millicore CPU scaling target, independent of those reservations. The completed
+upgrade rehearsal removes its isolated namespace before distributed tests, so its
+databases and storage do not consume later rollout/surge capacity on the four-CPU
+runner. The autoscaling exercise interrupts only metrics export, verifies that missing demand
+prevents reduction, then restores export and requires safe reduction. These
+fixture resource settings are not production sizing recommendations.
+The ordered removal scenario keeps Temporal reachable while native worker
+finalizers complete, checks retained data and shared controller identities,
+then reinstalls and explicitly resumes the retained reconciliation Schedule.
+
+The Compose restore scenario restores Pleey and Temporal's persistence/visibility
+databases into a fresh server. It verifies preserved receipts, invalidated sessions,
+paused party recovery and rejection of an old-epoch workflow whose first execution
+occurs after restoration. Ephemeral Valkey and routing state are rebuilt. Native
+Schedule queries establish engine readiness before application consumers start.
 
 Browser tests select source exports through their test runner. Native Node
 qualification commands use built package exports instead. Failed chart runs

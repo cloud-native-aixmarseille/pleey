@@ -75,6 +75,8 @@ const backendOrder = [
   "http",
   "realtime",
   "worker",
+  "coordination",
+  "fleet-control",
 ].map((name) => `@pleey/backend-${name}`);
 const backendPackages = packages.filter((directory) => directory.startsWith("application/backend/"));
 for (const directory of backendPackages) {
@@ -117,7 +119,7 @@ module.exports = {
         "Core decisions use plain facts and ports, including when evaluated inside an adapter-owned transaction.",
       from: { path: "/src/(?:domains?|application)/", pathNot: "\\.(?:spec|test)\\." },
       to: {
-        path: "(?:^|/)node_modules/(?:drizzle-orm|pg|pg-boss|better-auth|@better-auth/[^/]+|@colyseus/[^/]+|colyseus|@temporalio/[^/]+|opendal|sharp|ioredis|redis|xstate|@xstate/[^/]+|@apollo/client|@aws-sdk/[^/]+|@nestjs/(?!common(?:/|$))[^/]+)(?:/|$)|^application/backend/src/platform/database/src/",
+        path: "(?:^|/)node_modules/(?:drizzle-orm|pg|pg-boss|better-auth|@better-auth/[^/]+|@colyseus/[^/]+|colyseus|@temporalio/[^/]+|@kubernetes/client-node|opendal|sharp|ioredis|redis|xstate|@xstate/[^/]+|@apollo/client|@aws-sdk/[^/]+|@nestjs/(?!common(?:/|$))[^/]+)(?:/|$)|^application/backend/src/platform/database/src/",
       },
     },
     {

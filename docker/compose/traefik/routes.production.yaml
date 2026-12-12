@@ -1,3 +1,4 @@
+---
 http:
   routers:
     api:
@@ -49,6 +50,11 @@ http:
         prefixes:
           - /realtime
 tls:
+  stores:
+    default:
+      defaultCertificate:
+        certFile: /run/secrets/tls.crt
+        keyFile: /run/secrets/tls.key
   options:
     default:
       minVersion: VersionTLS12

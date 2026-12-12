@@ -13,6 +13,8 @@ const input = {
       "backend-http",
       "backend-realtime",
       "backend-worker",
+      "backend-coordination",
+      "backend-fleet-control",
       "backend-bundle",
       "upgrade",
       "backend-admin",
@@ -36,6 +38,7 @@ describe("coordinated release artifacts", () => {
     const manifest = createReleaseManifest(input);
     const deployment = releaseDeploymentValues(manifest);
     // Assert
+    expect(deployment.compose).toContain(`PLEEY_RELEASE_VERSION=${manifest.version}\n`);
     for (const [role, value] of Object.entries(manifest.images)) {
       expect(deployment.compose).toContain(`=${(value as { reference: string }).reference}\n`);
       const image =

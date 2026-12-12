@@ -22,6 +22,8 @@
     "testing"
   ],
   "devDependencies": {
+    "@temporalio/client": "1.27.0",
+    "@kubernetes/client-node": "2.0.2",
     "@axe-core/playwright": "^4.14.0",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
@@ -35,6 +37,12 @@
     "@pleey/backend-realtime": "workspace:*",
     "@pleey/backend-worker": "workspace:*",
     "@pleey/backend-database": "workspace:*",
-    "drizzle-orm": "0.45.4"
+    "drizzle-orm": "0.45.4",
+    "@pleey/backend-configuration": "workspace:*",
+    "@pleey/backend-coordination": "workspace:*",
+    "@pleey/backend-fleet-control": "workspace:*",
+    "@pleey/backend-parties": "workspace:*",
+    "@pleey/backend-identity": "workspace:*",
+    "@colyseus/sdk": "0.18.10"
   }
 }

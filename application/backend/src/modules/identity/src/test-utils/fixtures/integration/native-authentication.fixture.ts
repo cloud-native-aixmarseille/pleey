@@ -15,12 +15,14 @@ export class NativeAuthenticationFixture {
   onResetDelivery?: (userId: string, token: string) => Promise<void>;
   beforeUserUpdate?: () => Promise<void>;
 
+  constructor(private readonly publicOrigin = 'http://localhost:3000') {}
+
   async open(url?: string, maxConnections = 2) {
     this.database = await this.native.open(url, 'current', maxConnections);
     await this.database.insert(installationState).values({ id: 1, dataReady: true });
     return betterAuth({
       ...authenticationSchemaOptions,
-      baseURL: 'http://localhost:3000',
+      baseURL: this.publicOrigin,
       secret: 'isolated-authentication-qualification-secret-with-no-deployment-value',
       advanced: { database: { generateId: () => uuidv7() } },
       database: guardedAuthenticationDatabase(
@@ -52,7 +54,7 @@ export class NativeAuthenticationFixture {
 
   headers(response: Response): Headers {
     return new Headers({
-      origin: 'http://localhost:3000',
+      origin: this.publicOrigin,
       cookie: response.headers
         .getSetCookie()
         .map((cookie) => cookie.split(';')[0])

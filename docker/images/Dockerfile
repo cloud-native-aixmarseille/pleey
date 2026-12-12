@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1
-FROM dhi.io/node:26.14.0-debian13@sha256:c20350296f22c621dfe9dea5fc50d149721b6261c20a1862e069caf076ab2b47 AS node-runtime
+FROM dhi.io/node:26.14.0-debian13@sha256:6f16981930549a2566f40704a89f93fa9aba484d9dcc97d60923296abc311745 AS node-runtime
 
-FROM dhi.io/node:26.14.0-debian13-dev@sha256:822eaea8d315dfbf3c19deb79c6fd129fb569fd617b04649b1f958955eb27b6d AS tooling
+FROM dhi.io/docker:29.10.2-debian13-cli@sha256:a8a0bff98699b38690ac0e34c6cbc95e2e82117e2bd3bedff000f46b2ee5e963 AS docker-cli
+
+FROM dhi.io/node:26.14.0-debian13-dev@sha256:731a494d72c1d0bcc92b08a32a17d98206ba4e2aa5ddcd55fc51f6fef414d397 AS tooling
 
 # hadolint ignore=DL3002
 USER 0
@@ -13,7 +15,6 @@ RUN corepack enable pnpm
 # hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends init-system-helpers \
     && apt-get install -y --no-install-recommends ffmpeg util-linux dumb-init \
-    libssl3t64=3.5.10-1~deb13u1 openssl-provider-legacy=3.5.10-1~deb13u1 \
     && rm -rf /var/lib/apt/lists/*
 
 FROM tooling AS dependencies
@@ -36,12 +37,16 @@ COPY application/backend/src/runtimes/realtime/package.json ./application/backen
 COPY application/backend/src/runtimes/worker/package.json ./application/backend/src/runtimes/worker/
 COPY application/backend/src/runtimes/admin/package.json ./application/backend/src/runtimes/admin/
 COPY application/backend/src/runtimes/http/package.json ./application/backend/src/runtimes/http/
+COPY application/backend/src/runtimes/coordination/package.json ./application/backend/src/runtimes/coordination/
+COPY application/backend/src/runtimes/fleet-control/package.json ./application/backend/src/runtimes/fleet-control/
 COPY application/upgrade/package.json ./application/upgrade/
 COPY docker/images/backend-realtime/package.json ./docker/images/backend-realtime/
 COPY docker/images/backend-worker/package.json ./docker/images/backend-worker/
 COPY docker/images/backend-bundle/package.json ./docker/images/backend-bundle/
 COPY docker/images/backend-admin/package.json ./docker/images/backend-admin/
 COPY docker/images/backend-http/package.json ./docker/images/backend-http/
+COPY docker/images/backend-coordination/package.json ./docker/images/backend-coordination/
+COPY docker/images/backend-fleet-control/package.json ./docker/images/backend-fleet-control/
 COPY docker/images/upgrade/package.json ./docker/images/upgrade/
 COPY application/frontend/package.json ./application/frontend/
 COPY application/domain/package.json ./application/domain/
@@ -56,18 +61,19 @@ COPY . .
 FROM source AS build
 RUN pnpm build
 RUN --mount=type=cache,id=pleey-pnpm-store,target=/workspace/.cache/pnpm-store \
-    for role in http realtime worker bundle admin; do \
+    for role in http realtime worker bundle admin coordination fleet-control; do \
       pnpm --filter "@pleey/image-backend-$role" --prod deploy "/deploy/backend-$role"; \
     done \
-    && pnpm --filter @pleey/image-upgrade --prod deploy /deploy/upgrade
+    && pnpm --filter @pleey/image-upgrade --prod deploy /deploy/upgrade \
+    && node scripts/prepare-native-deployments.mjs /deploy
+# The named volume must contain the mountpoint before Traefik mounts it read-only.
+RUN mkdir -p /deploy/routes && echo '{}' > /deploy/routes/base.yaml
 COPY --from=node-runtime / /runtime-base/
-RUN sh docker/images/copy-runtime-packages.sh /security-runtime /runtime-base libssl3t64 openssl-provider-legacy \
-    && sh docker/images/copy-native-runtime.sh /init-runtime /runtime-base /usr/bin/dumb-init \
+RUN sh docker/images/copy-native-runtime.sh /init-runtime /runtime-base /usr/bin/dumb-init \
     && sh docker/images/copy-native-runtime.sh /media-runtime /runtime-base /usr/bin/ffmpeg /usr/bin/ffprobe /usr/bin/prlimit
 
 # Common runtime metadata and containment; each image receives only its own pnpm deployment.
 FROM node-runtime AS backend-base
-COPY --from=build /security-runtime/ /
 ARG APP_VERSION=dev
 ARG SOURCE_REVISION
 ENV NODE_ENV=production APP_VERSION=${APP_VERSION}
@@ -95,6 +101,16 @@ EXPOSE 3001
 FROM serving-runtime AS backend-worker
 COPY --from=build /media-runtime/ /
 COPY --from=build --chown=1000:1000 /deploy/backend-worker/ ./
+
+FROM serving-runtime AS backend-coordination
+COPY --from=build --chown=1000:1000 /deploy/backend-coordination/ ./
+
+FROM serving-runtime AS backend-fleet-control
+COPY --from=build --chown=1000:1000 /deploy/routes/ /var/lib/pleey/routes/
+COPY --from=docker-cli /usr/bin/docker /usr/local/bin/docker
+COPY --from=docker-cli /usr/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
+COPY --from=docker-cli /opt/docker/.license.txt /usr/share/doc/docker/LICENSE.txt
+COPY --from=build --chown=1000:1000 /deploy/backend-fleet-control/ ./
 
 FROM serving-runtime AS backend-bundle
 COPY --from=build /media-runtime/ /
@@ -130,6 +146,10 @@ ENTRYPOINT ["nginx"]
 CMD ["-g", "daemon off;"]
 
 FROM source AS dev
+COPY --from=docker-cli /usr/bin/docker /usr/local/bin/docker
+COPY --from=docker-cli /usr/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
+COPY --from=docker-cli /opt/docker/.license.txt /usr/share/doc/docker/LICENSE.txt
+RUN mkdir -p /var/lib/pleey/routes && echo '{}' > /var/lib/pleey/routes/base.yaml
 ENV NODE_ENV=development
 CMD ["pnpm", "--filter", "@pleey/image-backend-http", "start:dev"]
 

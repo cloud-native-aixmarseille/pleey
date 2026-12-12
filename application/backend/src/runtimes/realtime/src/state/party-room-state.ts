@@ -52,6 +52,7 @@ export const PartyConnectionState = schema(
 );
 const PartyCommonState = schema(
   {
+    handoverOperationId: t.string().default(''),
     partyId: t.string(),
     pin: t.string(),
     isPrivate: t.boolean().default(false),

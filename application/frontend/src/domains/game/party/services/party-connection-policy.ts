@@ -6,6 +6,7 @@ import {
   PartyRuntimePhase,
   PartyStatus,
 } from '@pleey/domain/party';
+import { PartyExecutionUnavailableError } from '../shared/errors/party-execution-unavailable-error';
 
 export type PartyEntryIntent =
   | {
@@ -28,6 +29,13 @@ interface ObservedPartyProgress {
 }
 
 export class PartyConnectionPolicy {
+  retryAttachment(error: unknown): boolean {
+    return error instanceof PartyExecutionUnavailableError;
+  }
+
+  retryDelay(attempt: number): number {
+    return Math.min(2000, 250 * 2 ** Math.min(attempt, 3));
+  }
   isTimedPlay(current: { readonly status: string; readonly roundState: string } | null, previous: boolean): boolean {
     // Losing the connection cannot prove that the timed round has ended.
     return current

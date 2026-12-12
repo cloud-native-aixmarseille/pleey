@@ -52,6 +52,13 @@ pleey.io/worker-pool: {{ . | quote }}
 {{- if and (eq $env.PLEEY_CAPABILITY_CAPTCHA "true") (has .role (list "http" "bundle")) -}}
 {{- $keys = concat $keys (list "CAP_SECRET" "VALKEY_URL") -}}
 {{- end -}}
+{{- if eq $env.PLEEY_CAPABILITY_DISTRIBUTED_PARTIES "true" -}}
+{{- if has .role (list "http" "realtime") -}}{{- $keys = append $keys "VALKEY_URL" -}}{{- end -}}
+{{- if has .role (list "realtime" "coordination" "fleet-control") -}}{{- $keys = append $keys "FLEET_CONTROL_TOKEN" -}}{{- end -}}
+{{- if and (hasKey .root.Values.config.secrets "TEMPORAL_API_KEY") (or (has .role (list "realtime" "fleet-control")) (and (eq .role "worker") (has "coordination" .queues))) -}}
+{{- $keys = append $keys "TEMPORAL_API_KEY" -}}
+{{- end -}}
+{{- end -}}
 {{- $storage := or (eq $env.PLEEY_CAPABILITY_MEDIA "true") (eq $env.PLEEY_CAPABILITY_IMPORTS "true") -}}
 {{- if and $storage (has .role (list "http" "worker" "bundle")) -}}
 {{- if or (ne .role "worker") (has "maintenance" .queues) (has "imports" .queues) (has "media" .queues) -}}
@@ -66,7 +73,7 @@ pleey.io/worker-pool: {{ . | quote }}
 {{- end -}}
 {{- end -}}
 {{- $selected := dict -}}
-{{- range $name := $keys -}}
+{{- range $name := uniq $keys -}}
 {{- $_ := set $selected $name (required (printf "backend.config.secrets.%s is required for %s" $name $.role) (index $.root.Values.config.secrets $name)) -}}
 {{- end -}}
 {{- if ne .role "upgrade" -}}
@@ -81,8 +88,9 @@ pleey.io/worker-pool: {{ . | quote }}
 
 {{- define "pleey.backend.environment" -}}
 {{- range $name, $value := .root.Values.config.environment }}
-{{- $concurrency := index (dict "MAIL_CONCURRENCY" "email" "IMPORT_CONCURRENCY" "imports" "MEDIA_PROCESSING_CONCURRENCY" "media") $name | default "" }}
-{{- if not (hasKey (default (dict) $.overrides) $concurrency) }}
+{{- $concurrency := index (dict "MAIL_CONCURRENCY" "email" "IMPORT_CONCURRENCY" "imports" "MEDIA_PROCESSING_CONCURRENCY" "media" "COORDINATION_RELAY_CONCURRENCY" "coordination") $name | default "" }}
+{{- $injected := and (eq (default "" $.role) "coordination") (has $name (list "TEMPORAL_ADDRESS" "TEMPORAL_NAMESPACE" "TEMPORAL_TLS")) }}
+{{- if and (not $injected) (not (hasKey (default (dict) $.overrides) $concurrency)) }}
 - name: {{ $name }}
   valueFrom:
     configMapKeyRef:

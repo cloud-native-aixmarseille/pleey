@@ -2,13 +2,30 @@
 {{- fail "backend.roles.bundle cannot run alongside separate HTTP, realtime or worker roles; select one process arrangement" -}}
 {{- end -}}
 {{- $env := .Values.config.environment -}}
+{{- $distributed := eq $env.PLEEY_CAPABILITY_DISTRIBUTED_PARTIES "true" -}}
+{{- if $distributed -}}
+{{- if or .Values.roles.bundle.enabled (not .Values.roles.realtime.enabled) (not .Values.roles.worker.enabled) (not .Values.roles.coordination.enabled) (not (index .Values.roles "fleet-control" "enabled")) -}}
+{{- fail "distributed parties require separate realtime, worker, coordination and fleet-control roles" -}}
+{{- end -}}
+{{- else -}}
+{{- if .Values.roles.realtime.autoscaling.enabled -}}{{- fail "realtime autoscaling requires distributed parties" -}}{{- end -}}
+{{- if or .Values.roles.coordination.enabled (index .Values.roles "fleet-control" "enabled") -}}{{- fail "coordination and fleet-control require distributed parties" -}}{{- end -}}
+{{- if ne (int .Values.roles.realtime.replicas) 1 -}}{{- fail "multiple realtime workers require distributed parties" -}}{{- end -}}
+{{- end -}}
+{{- range $name := list "realtime" "coordination" -}}
+{{- $autoscaling := (index $.Values.roles $name).autoscaling -}}
+{{- if gt (int $autoscaling.minReplicas) (int $autoscaling.maxReplicas) -}}{{- fail (printf "%s autoscaling requires minReplicas <= maxReplicas" $name) -}}{{- end -}}
+{{- if and $autoscaling.enabled (empty $env.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT) -}}{{- fail (printf "%s autoscaling requires OTEL_EXPORTER_OTLP_METRICS_ENDPOINT and its qualified Prometheus Adapter path" $name) -}}{{- end -}}
+{{- end -}}
 {{- if .Values.roles.worker.enabled -}}
 {{- $expected := list "maintenance" -}}
+{{- if $distributed -}}{{- $expected = append $expected "coordination" -}}{{- end -}}
 {{- range $queue, $flag := dict "email" "PLEEY_CAPABILITY_EMAIL" "media" "PLEEY_CAPABILITY_MEDIA" "imports" "PLEEY_CAPABILITY_IMPORTS" -}}
 {{- if eq (index $env $flag) "true" }}{{- $expected = append $expected $queue -}}{{- end -}}
 {{- end -}}
 {{- $assigned := dict -}}
 {{- range $poolName, $pool := .Values.roles.worker.pools -}}
+{{- if and (has "coordination" $pool.queues) (ne (len $pool.queues) 1) -}}{{- fail "coordination delivery requires its own worker pool" -}}{{- end -}}
 {{- range $queue := $pool.queues -}}
 {{- if not (has $queue $expected) -}}{{- fail (printf "worker pool %s binds disabled or unknown queue %s" $poolName $queue) -}}{{- end -}}
 {{- if hasKey $assigned $queue -}}{{- fail (printf "worker queue %s must belong to exactly one pool definition" $queue) -}}{{- end -}}

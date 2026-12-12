@@ -1,13 +1,13 @@
 # Phase 04: Distributed parties and safe handover
 
-- Plan status: P04-W/A/N/Q/P owner validated on 2026-12-01; implementation not started.
+- Plan status: P04-W/A/N/Q/P owner validated on 2026-12-01; implementation started on 2026-12-07 after PR #633 merged. Release qualification remains required.
 - Structural refinement: [ADR 0042 B15](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md#b15-runtime-specific-adapter-ownership-validated-2026-12-02), validated on 2026-12-02, assigns native SDK adapters to their consuming realtime, worker, coordination and fleet-control runtimes.
 - Approved scope: [ADR 0040](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md).
 - Prerequisite: [Phase 03](phase-03-media-imports-and-storage.md) merged and deployable.
 - Proposed PR: `feat(realtime): support distributed parties and safe handover`.
 - Next release: [Phase 05](phase-05-autoscaling-and-operations.md).
 
-Read the [shared execution contract](index.md#implementation-review-and-execution). This release makes the optional distributed capability usable in production on Compose and Kubernetes. Keep the existing single-worker and embedded installations complete and free of distributed dependencies. Do not postpone fleet correctness, basic operations or the approved distributed load gates to Phase 05.
+Read the [shared execution contract](index.md#implementation-review-and-execution). This release makes the optional distributed capability usable in production on Compose and Kubernetes. Keep the existing single-worker installation complete and free of distributed dependencies. PostgreSQL remains the production database under ADR 0043; persistent embedded installations remain deferred. Do not postpone fleet correctness, basic operations or the approved distributed load gates to Phase 05.
 
 ## Owner validation
 
@@ -34,7 +34,7 @@ The 2026-12-01 chart rebuild request moves the shared-prerequisite ownership rev
 
 ## Starting points and ownership
 
-Extend Phase 02's room/command/receipt/participant/ownership/browser implementations and Phase 03's processing resource budgets. Use the existing backend composition roots and deployment definitions from earlier phases. Introduce the complete `@pleey/backend-coordination` and `@pleey/backend-fleet-control` packages at sibling `application/backend/coordination/` and `application/backend/fleet-control/` locations, with separate images. Extend the existing package/layer lint matrix; do not create another copy of business rules or import a sibling role's private source.
+Extend Phase 02's room/command/receipt/participant/ownership/browser implementations and Phase 03's processing resource budgets. Use the existing backend composition roots and deployment definitions from earlier phases. Introduce the complete `@pleey/backend-coordination` and `@pleey/backend-fleet-control` packages at sibling `application/backend/src/runtimes/coordination/` and `application/backend/src/runtimes/fleet-control/` locations under ADR 0042 B18, with separate images. Extend the existing package/layer lint matrix; do not create another copy of business rules or import a sibling role's private source.
 
 | Owner                           | Responsibility in this release                                                                             |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -143,6 +143,12 @@ For P04-T13, report 2,500 and 2,650 connected players, one-second synchronized a
 For P04-T02/T13/T14, include saturated import/media consumer pools and verify that the short start-delivery pool retains its configured capacity. Measure coordination and preparation delay alongside gameplay responsiveness; separate consumers alone do not prove acceptable performance on shared resources.
 
 For P04-T14, preserve ADR 0035's measurement definitions: network reattachment p95 <= 3 seconds after execution/network are usable, planned gameplay pause and individual eligible-controller reattachment p95 <= 3 seconds, and crash recovery to paused playable state p95 <= 15 seconds from fault injection. Declare reachable capacity and healthy dependencies; do not hide detection time or claim immediate capacity provisioning. Preserve Phase 02's actual-device and poor-network checks.
+
+On 2026-12-12 the owner approved running the full P04-T13/T14 capacity profiles on
+the declared workstation as mandatory release checks, with evidence tied to the
+tested candidate. Automatic CI retains correctness and the 200-player mixed-load
+case. This changes the execution location, not the thresholds or release gate.
+Follow the [qualification procedure](../../deployment/qualification.md).
 
 Run the root checks, existing gameplay suites, distributed failure/load tests and real Compose/Kubernetes release exercises. Qualify supported library/controller/image versions together. A render-only chart, mock Temporal client or development-room demo does not satisfy this release.
 

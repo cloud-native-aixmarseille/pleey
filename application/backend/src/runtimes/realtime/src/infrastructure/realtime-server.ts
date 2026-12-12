@@ -1,22 +1,31 @@
-import { matchMaker, Server } from '@colyseus/core';
-import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
-import { ActiveJobHandlers, PgBoss } from '@pleey/backend-jobs/runtime';
+import { createEndpoint, createRouter, Server } from '@colyseus/core';
+import { RedisDriver } from '@colyseus/redis-driver';
+import { RedisPresence } from '@colyseus/redis-presence';
+import { Encoder } from '@colyseus/schema';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnApplicationBootstrap,
+  type OnModuleDestroy,
+  Optional,
+} from '@nestjs/common';
+import { PgBoss } from '@pleey/backend-jobs/runtime';
 import {
   type PartyActivationCatalog,
   PartyActivationCatalogProvider,
-  type PartyRuntimeOperation,
   PartyRuntimeOperationKind,
 } from '@pleey/backend-parties/application';
-
 import { PARTY_RUNTIME_QUEUE } from '@pleey/backend-parties/infrastructure';
-import { OperationalError } from '@pleey/backend-primitives/errors';
 import {
   type RealtimeRuntimeConfiguration,
   RealtimeRuntimeConfigurationProvider,
 } from '../configuration/realtime-runtime-configuration.js';
+import { DistributedRealtime } from '../lifecycle/distributed-realtime.js';
+import { RealtimeControlServer } from '../lifecycle/realtime-control-server.js';
 import type { PartyRoom } from '../rooms/party-room.js';
 import type { PartyRoomDependencies } from '../rooms/party-room-dependencies.js';
-import { partyRuntimeOperationSchema } from './party-runtime-operation-schema.js';
+import { NativePartyRuntimeConsumer } from './native-party-runtime-consumer.js';
 
 export const PartyRoomDependenciesProvider = Symbol('PartyRoomDependencies');
 export const PartyRoomClassProvider = Symbol('PartyRoomClass');
@@ -25,10 +34,8 @@ export const PartyRoomClassProvider = Symbol('PartyRoomClass');
 export class RealtimeServer implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(RealtimeServer.name);
   private server?: Server;
-  private consumerId?: string;
   private stopping = false;
   private ready = false;
-  private readonly handlers = new ActiveJobHandlers();
 
   constructor(
     @Inject(RealtimeRuntimeConfigurationProvider) private readonly configuration: RealtimeRuntimeConfiguration,
@@ -36,17 +43,30 @@ export class RealtimeServer implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(PartyRoomClassProvider) private readonly roomClass: new () => PartyRoom,
     @Inject(PgBoss) private readonly jobs: PgBoss,
     @Inject(PartyActivationCatalogProvider) private readonly activations: PartyActivationCatalog,
+    private readonly consumer: NativePartyRuntimeConsumer,
+    @Optional() private readonly distributed?: DistributedRealtime,
+    @Optional() private readonly control?: RealtimeControlServer,
   ) {}
 
   get isReady(): boolean {
-    return this.ready && !this.stopping;
+    return this.ready && !this.stopping && (!this.distributed || this.distributed.isReady);
   }
 
   async onApplicationBootstrap(): Promise<void> {
     try {
+      // Large-party full views otherwise repeatedly grow the native 16 KiB encoding buffer.
+      // This remains Colyseus's serializer and buffer-growth strategy.
+      Encoder.BUFFER_SIZE = 256 * 1024;
       this.server = new Server({
         transport: this.dependencies.transport,
-        publicAddress: this.configuration.publicAddress,
+        publicAddress: this.distributed?.publicAddress ?? this.configuration.publicAddress,
+        ...(this.distributed
+          ? {
+              presence: new RedisPresence(this.distributed.configuration.valkeyUrl),
+              driver: new RedisDriver(this.distributed.configuration.valkeyUrl),
+              selectProcessIdToCreateRoom: this.distributed.selectProcess.bind(this.distributed),
+            }
+          : {}),
         gracefullyShutdown: false,
         greet: false,
         auth: false,
@@ -58,25 +78,25 @@ export class RealtimeServer implements OnApplicationBootstrap, OnModuleDestroy {
           error: () => this.logger.error('REALTIME_OPERATION_FAILED'),
         },
       });
+      if (this.distributed) {
+        const workerInstanceId = this.distributed.workerInstanceId;
+        this.server.router = createRouter({
+          instance: createEndpoint(
+            '/instance',
+            { method: 'GET' },
+            async () =>
+              new Response(JSON.stringify({ workerInstanceId }), {
+                headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+              }),
+          ),
+        });
+      }
       this.server.define('party', this.roomClass).filterBy(['partyId']);
       await this.server.listen(this.configuration.port, this.configuration.hostname);
-      this.consumerId = await this.jobs.work<PartyRuntimeOperation>(
-        PARTY_RUNTIME_QUEUE,
-        { batchSize: 1, localConcurrency: 2, pollingIntervalSeconds: 0.5 },
-        async ([job]) => {
-          if (this.stopping || !job) throw new OperationalError('REALTIME_STOPPING');
-          const parsed = partyRuntimeOperationSchema.safeParse(job.data);
-          if (!parsed.success) throw new OperationalError('UNSUPPORTED_PARTY_RUNTIME_OPERATION');
-          job.signal.throwIfAborted();
-          try {
-            await this.handlers.run(() => this.execute(parsed.data));
-          } catch {
-            throw new OperationalError('PARTY_RUNTIME_OPERATION_FAILED');
-          }
-        },
-      );
+      await this.control?.start();
+      if (!this.distributed) await this.consumer.start();
       let after: string | null = null;
-      for (;;) {
+      while (!this.distributed) {
         const ids = await this.activations.pending(after, 100);
         if (ids.length === 0) break;
         await this.jobs.insert(
@@ -96,31 +116,15 @@ export class RealtimeServer implements OnApplicationBootstrap, OnModuleDestroy {
     this.stopping = true;
     this.ready = false;
     try {
-      if (this.consumerId) await this.jobs.offWork(PARTY_RUNTIME_QUEUE, { id: this.consumerId, wait: true });
-      // pg-boss can time out a handler before its underlying work settles.
-      // Keep owned operations alive until actual SQL/lane settlement.
+      try {
+        await this.control?.stop();
+      } finally {
+        await this.consumer.stop();
+      }
     } finally {
-      await this.handlers.settle();
       const server = this.server;
       this.server = undefined;
       await server?.gracefullyShutdown(false);
     }
-  }
-
-  private async execute(input: PartyRuntimeOperation): Promise<void> {
-    const partyId =
-      input.kind === PartyRuntimeOperationKind.ACTIVATE
-        ? input.partyId
-        : input.kind === PartyRuntimeOperationKind.RETIRE
-          ? input.operation.partyId
-          : input.operation.kind === 'LEAVE_OTHER_PARTY'
-            ? input.operation.target?.partyId
-            : input.operation.source.partyId;
-    if (!partyId) throw new OperationalError('PARTY_OPERATION_MISMATCH');
-    const { roomId } = await this.dependencies.activation.activate(partyId);
-    if (input.kind === PartyRuntimeOperationKind.RETIRE)
-      await matchMaker.remoteRoomCall<PartyRoom>(roomId, 'expireIdentity', [input.operation], 10_000);
-    if (input.kind === PartyRuntimeOperationKind.TRANSFER)
-      await matchMaker.remoteRoomCall<PartyRoom>(roomId, 'transferIdentity', [input.operation], 10_000);
   }
 }

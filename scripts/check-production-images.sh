@@ -6,6 +6,8 @@ set -euo pipefail
 : "${PLEEY_BACKEND_WORKER_IMAGE:?Provide the qualified candidate reference}"
 : "${PLEEY_BACKEND_BUNDLE_IMAGE:?Provide the qualified candidate reference}"
 : "${PLEEY_BACKEND_ADMIN_IMAGE:?Provide the qualified candidate reference}"
+: "${PLEEY_BACKEND_COORDINATION_IMAGE:?Provide the qualified candidate reference}"
+: "${PLEEY_BACKEND_FLEET_CONTROL_IMAGE:?Provide the qualified candidate reference}"
 case "$(uname -m)" in
 x86_64) architecture=x64 ;;
 aarch64 | arm64) architecture=arm64 ;;
@@ -60,8 +62,9 @@ qualify_processing() {
 		--entrypoint node "$1" /app/qualify-processing-runtime.cjs
 }
 qualify_processing "$PLEEY_UPGRADE_IMAGE" '@pleey/upgrade/main'
-for role in realtime worker bundle admin; do
-	variable="PLEEY_BACKEND_${role^^}_IMAGE"
+for role in realtime worker bundle admin coordination fleet-control; do
+	role_key="${role//-/_}"
+	variable="PLEEY_BACKEND_${role_key^^}_IMAGE"
 	printf 'Checking %s image.\n' "$role"
 	docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges:true \
 		--env "EXPECTED_ARCHITECTURE=$architecture" --env "ROLE=$role" --entrypoint node "${!variable}" -e '
@@ -96,6 +99,31 @@ if (role === "worker") {
   assert.throws(() => runtime.resolve("@colyseus/core"));
 }
 if (role === "admin") assert.ok(runtime.resolve("auth/api"));
+if (["realtime", "coordination", "bundle"].includes(role)) {
+  const consumer = role === "bundle" ? createRequire(require.resolve("@pleey/backend-realtime/runtime")) : runtime;
+  const temporal = createRequire(consumer.resolve("@temporalio/worker"));
+  const bridge = temporal("@temporalio/core-bridge");
+  assert.ok(bridge);
+  const { dirname, join } = require("node:path");
+  const bridgeRoot = dirname(temporal.resolve("@temporalio/core-bridge"));
+  for (const file of ["Cargo.toml", "Cargo.lock", "licenses/sdk-core/LICENSE.txt",
+    "licenses/sdk-core/crates/protos/protos/api_cloud_upstream/LICENSE",
+    "licenses/sdk-core/crates/protos/protos/api_upstream/LICENSE"]) {
+    assert.ok(existsSync(join(bridgeRoot, file)), file);
+  }
+  assert.equal(existsSync(join(bridgeRoot, "sdk-core")), false);
+}
+if (role === "coordination") {
+  const path = require("node:path");
+  assert.ok(existsSync(path.join(path.dirname(runtime.resolve("@pleey/backend-coordination/runtime")), "workflows/bundle.cjs")));
+}
+if (role === "fleet-control") {
+  assert.ok(runtime("@kubernetes/client-node").KubeConfig);
+  assert.ok(existsSync("/usr/share/doc/docker/LICENSE.txt"));
+  const { execFileSync } = require("node:child_process");
+  assert.match(execFileSync("docker", ["--version"], { encoding: "utf8" }), /^Docker version /);
+  assert.match(execFileSync("docker", ["compose", "version", "--short"], { encoding: "utf8" }), /^5\./);
+} else assert.equal(existsSync("/usr/local/bin/docker"), false);
 '
 	if [[ "$role" == worker || "$role" == bundle ]]; then
 		qualify_processing "${!variable}" '@pleey/backend-worker/runtime'

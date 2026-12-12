@@ -25,7 +25,7 @@ interface AcceptedScore extends ReturnType<PartyAnswerPolicy['evaluate']> {
   readonly roundExecutionId: string;
   readonly selectedActionId: string;
 }
-interface AnswerBatchFacts {
+export interface PartyAnswerBatchFacts {
   readonly party: PartyControllerFacts & {
     readonly id: string;
     readonly status: PartyStatus;
@@ -58,7 +58,7 @@ export class PartyAnswerBatch {
   decide(
     inputs: readonly SubmitPartyAnswer[],
     playedStage: PartyStageCatalogEntry | undefined,
-    facts: AnswerBatchFacts,
+    facts: PartyAnswerBatchFacts,
   ) {
     const { party, sessionUsers, participants, receipts, round, previousScores, nowMs } = facts;
     const participantsById = new Map(participants.map((participant) => [participant.id, participant]));

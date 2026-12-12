@@ -1,12 +1,13 @@
 import { type ChildProcess, fork } from 'node:child_process';
 import { once } from 'node:events';
 import { join } from 'node:path';
+import { AppEnvironment } from '@pleey/backend-configuration';
 
 /** Separate event loops prevent client patch decoding from consuming the server's measured budget. */
 export class PartyLoadGenerator {
   private readonly child: ChildProcess = fork(join(__dirname, 'party-load-client.mjs'), {
     execArgv: [],
-    env: { NODE_ENV: 'test' },
+    env: { NODE_ENV: 'test', NODE_EXTRA_CA_CERTS: new AppEnvironment().getOptionalString('NODE_EXTRA_CA_CERTS') },
     stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
   });
 

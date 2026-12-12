@@ -56,6 +56,12 @@ Retain receipts throughout active, paused and recovering parties and for at leas
 
 Use `p-queue` behind the application boundary: one ordered lane per party, one active mutation unit at a time, with independent parties running concurrently. Native Colyseus async handlers do not supply that exclusion. Remove equivalent promise-chain/queue/pause/drain machinery; do not introduce BullMQ or a second command hierarchy for gameplay.
 
+Read-only publication uses the same FIFO lane without sealing a pending bounded
+command batch. It runs after that batch commits and completes its projection.
+Host, timer, controller and identity mutations remain ordering barriers. This
+prevents the publication timer from fragmenting synchronized answer/reattachment
+bursts, without priority reordering, a second queue or cached authorization.
+
 A unit can be a short command or bounded ordered batch. Choose the smallest granularity meeting the load gates; no separate SQL round trip per answer is mandated and no batch size is selected. Preserve per-command authorization, receipts, deadlines and host/timer barriers.
 
 Bound admission before allocating tasks. The library's queue-size waiter is not an atomic reservation. Timeout/abort is not proof that a database mutation stopped: hold the lane until actual commit/rollback. On authority loss or drain, stop new work, pause scheduling, settle unstarted work and await in-flight transactions. Bound deadlock/serialization retries using the same semantic ID.
@@ -147,7 +153,7 @@ SDK load generator in a separate Node process measured p95 1,191 ms and p99
 250/500 ms limits, although the individual persistence operations averaged about
 6 ms. Serial transaction overhead accumulated within the authoritative party.
 
-The implementation now uses the bounded ordered batches allowed above: at most
+The Phase 02 implementation used the bounded ordered batches allowed above: at most
 64 adjacent answers, coalesced for one event-loop turn inside the same `p-queue`
 lane. Host, timer, controller and identity operations seal the pending batch.
 Each answer retains current session/membership checks, its semantic fingerprint,
@@ -168,6 +174,10 @@ in a local container, Intel Core i7-10750H at 2.60 GHz, 12 available hardware
 threads, 32.4 GB RAM and loopback TCP. The room used the production 50 ms patch
 interval, 10-second lease, 512-connection limit and 1,024-command admission budget.
 Event-loop p99 was 315.6 ms in the cleanup sample, including round transitions.
+
+Phase 04's [lease qualification](0035-operate-game-workers-with-safe-drain-and-recovery.md#ownership-lease-qualification-2026-12-13)
+subsequently selected an eight-second default. The measurements here retain their
+original ten-second setting.
 
 A later run of the same cleanup workload retained all 600 answers with p95
 77.3 ms, p99 113.5 ms and maximum 113.6 ms. Two retirements completed during play;
@@ -192,6 +202,19 @@ additional lane checks cover batch admission, host barriers and shutdown.
 This evidence qualifies this measured answer workload. Browser feedback, impaired
 networks, production-image resource limits, CPU-heavy media contention and the
 Phase 04 distributed profiles still require their own measurements.
+
+## Distributed batch collection (2026-12-12)
+
+Phase 04 extends the same lane to at most 256 adjacent inputs and an 80 ms
+collection bound. A host/timer/controller barrier or a full collection wakes it
+immediately. Answer collection uses the projected eligible-participant count as
+an early-flush hint; stale hints change batching only, never authorization,
+deadlines or scoring. Read-only publication remains behind the complete batch
+without ending collection. These changes avoid splitting a network burst across
+serial transactions or waiting after a batch is already full.
+
+Native measurements and remaining release gates are recorded in
+[ADR 0035](0035-operate-game-workers-with-safe-drain-and-recovery.md#workstation-capacity-evidence).
 
 ## Packaged crash recovery qualification (2026-12-03)
 

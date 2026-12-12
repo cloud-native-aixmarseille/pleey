@@ -21,7 +21,7 @@ import {
   MediaProcessingStore,
   MediaProcessingSubmissionIdentifier,
 } from '@pleey/backend-media/application';
-import { mediaJobQueues } from '@pleey/backend-media/infrastructure';
+import { MEDIA_PROCESSING_QUEUE, mediaJobQueues } from '@pleey/backend-media/infrastructure';
 import { GameType } from '@pleey/domain/game';
 import type { UserId } from '@pleey/domain/identity';
 import { OrganizationRole } from '@pleey/domain/organization';
@@ -46,7 +46,7 @@ export class ProcessingLoadFixture {
   private database?: Database;
   readonly failures: Error[] = [];
 
-  async prepare(database: Database): Promise<void> {
+  async prepare(database: Database, submissions = 20): Promise<void> {
     this.database = database;
     this.files = await FileStorageFixture.create();
     const files = this.files;
@@ -111,7 +111,7 @@ export class ProcessingLoadFixture {
     const image = await sharp({ create: { width: 3200, height: 1800, channels: 3, background: '#456789' } })
       .png()
       .toBuffer();
-    for (let index = 0; index < 20; index++) {
+    for (let index = 0; index < submissions; index++) {
       const input = await this.module
         .get(ImportInputStore)
         .stage({ fileName: 'load.txt', readChunks: () => files.source(text) });
@@ -145,6 +145,22 @@ export class ProcessingLoadFixture {
   async start(): Promise<void> {
     assert(this.module);
     await this.module.init();
+  }
+
+  async backlog() {
+    const jobs = this.jobs;
+    assert(jobs);
+    // Native bounded job reads prove runnable backlog at the time of each burst, not cached counters.
+    const queues = [importQueue.name, MEDIA_PROCESSING_QUEUE];
+    const pending = await Promise.all(queues.map((name) => jobs.findJobs(name, { queued: true, limit: 1 })));
+    const workers = jobs.getWipData();
+    return queues.map((name, index) => ({
+      name,
+      queued: pending[index].length > 0,
+      active: workers.filter((worker) => worker.name === name).reduce((sum, worker) => sum + worker.count, 0),
+      consumers: workers.filter((worker) => worker.name === name).length,
+      observedAt: Date.now(),
+    }));
   }
 
   async completed(): Promise<{ imports: number; media: number; failed: number }> {

@@ -1,3 +1,4 @@
+---
 # Minimal production installation. Add only the optional capability files you use.
 name: pleey
 x-runtime:
@@ -93,14 +94,16 @@ services:
     image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     restart: unless-stopped
     environment:
-      POSTGRES_USER: pleey
-      POSTGRES_DB: pleey
-      POSTGRES_PASSWORD_FILE: /run/secrets/postgres-password
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres-admin-password
       POSTGRES_INITDB_ARGS: --data-checksums
     secrets:
       - postgres-password
+      - postgres-admin-password
     volumes:
       - postgres-data:/var/lib/postgresql
+      - ./postgres/production-init:/docker-entrypoint-initdb.d:ro
     networks:
       - application
     security_opt:
@@ -111,6 +114,8 @@ services:
       test:
         - CMD
         - pg_isready
+        - -h
+        - 127.0.0.1
         - -U
         - pleey
         - -d
@@ -255,6 +260,8 @@ secrets:
     file: ${PLEEY_SECRETS_DIRECTORY:?Set the protected credentials directory}/database-url
   postgres-password:
     file: ${PLEEY_SECRETS_DIRECTORY}/postgres-password
+  postgres-admin-password:
+    file: ${PLEEY_SECRETS_DIRECTORY}/postgres-admin-password
   tls.crt:
     file: ${PLEEY_SECRETS_DIRECTORY}/tls.crt
   tls.key:

@@ -7,6 +7,7 @@ export enum WorkerQueue {
   EMAIL = 'email',
   IMPORTS = 'imports',
   MEDIA = 'media',
+  COORDINATION = 'coordination',
 }
 
 export function readWorkerQueues(environment: AppEnvironment, capabilities: CapabilityValues): readonly WorkerQueue[] {
@@ -17,16 +18,18 @@ export function readWorkerQueues(environment: AppEnvironment, capabilities: Capa
     ...(capabilities[Capability.MEDIA] ? [WorkerQueue.MEDIA] : []),
   ];
   if (!environment.has('WORKER_QUEUES')) return enabled;
+  if (capabilities[Capability.DISTRIBUTED_PARTIES]) enabled.push(WorkerQueue.COORDINATION);
   const requested = environment
     .getRequiredString('WORKER_QUEUES')
     .split(',')
     .map((value) => value.trim());
   if (
     new Set(requested).size !== requested.length ||
-    requested.some((value) => !enabled.includes(value as WorkerQueue))
+    requested.some((value) => !enabled.includes(value as WorkerQueue)) ||
+    (requested.includes(WorkerQueue.COORDINATION) && requested.length !== 1)
   )
     throw new AppConfigurationError(
-      'WORKER_QUEUES must contain unique enabled queue bindings: maintenance, email, imports, media',
+      'WORKER_QUEUES must contain unique enabled queue bindings; coordination requires a dedicated pool',
     );
   return requested as WorkerQueue[];
 }

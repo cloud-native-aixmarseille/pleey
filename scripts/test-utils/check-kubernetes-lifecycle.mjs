@@ -160,6 +160,26 @@ apply({
   stringData: { "ca.crt": ca + readFileSync(join(directory, "tls.crt"), "utf8") },
 });
 
+// Rendering secure Pod specs alone does not prove that native admission is enforced.
+assert.throws(
+  () =>
+    kubectl(["create", "--dry-run=server", "-f", "-"], {
+      stdio: ["pipe", "pipe", "pipe"],
+      input: JSON.stringify({
+        apiVersion: "v1",
+        kind: "Pod",
+        metadata: { generateName: "deny-root-qualification-" },
+        spec: {
+          restartPolicy: "Never",
+          automountServiceAccountToken: false,
+          securityContext: { ...securityContext, runAsNonRoot: false, runAsUser: 0 },
+          containers: [{ name: "check", image: image("backend-http"), securityContext: containerSecurity }],
+        },
+      }),
+    }),
+  /violates PodSecurity "restricted/,
+);
+
 for (const pod of json(["get", "pods", "-l", "app.kubernetes.io/instance=pleey"]).items) {
   const account = json(["get", `serviceaccount/${pod.spec.serviceAccountName}`]);
   assert.equal(pod.spec.automountServiceAccountToken ?? account.automountServiceAccountToken, false);
@@ -354,30 +374,50 @@ apply({
   },
 });
 waitJob(
-  job("browser-journeys", "e2e", ["node", "/workspace/e2e/node_modules/@playwright/test/cli.js", "test"], {
-    label: "pleey-test",
-    environment: [
-      env("BASE_URL", "https://pleey.test"),
-      env("API_BASE_URL", "http://pleey-backend-http:3000/api"),
-      env("MAILPIT_API_URL", "http://mailpit:8025"),
-      env("LIVENESS_ENDPOINT", "http://pleey-backend-http:3000/healthz"),
-      env("READINESS_ENDPOINT", "http://pleey-backend-http:3000/ready"),
-      env("E2E_IGNORE_HTTPS_ERRORS", "true"),
-      env("NODE_OPTIONS", "--conditions=pleey-source"),
-      env("CI", "true"),
+  job(
+    "browser-journeys",
+    "e2e",
+    [
+      "node",
+      "-e",
+      `
+const { spawnSync } = require('node:child_process');
+const { globSync, readFileSync } = require('node:fs');
+const result = spawnSync(process.execPath,
+  ['/workspace/e2e/node_modules/@playwright/test/cli.js', 'test', '--max-failures=1', '--retries=0'],
+  { stdio: 'inherit' });
+if (result.status !== 0) {
+  for (const file of globSync('/workspace/e2e/test-results/**/error-context.md'))
+    process.stderr.write(readFileSync(file, 'utf8') + '\\n');
+}
+process.exit(result.status ?? 1);
+`,
     ],
-    spec: { hostAliases: [{ ip: gatewayIp, hostnames: ["pleey.test"] }, ...fontHosts] },
-    mounts: [
-      { name: "results", mountPath: "/workspace/e2e/test-results" },
-      { name: "reports", mountPath: "/workspace/e2e/playwright-report" },
-      { name: "shm", mountPath: "/dev/shm" },
-    ],
-    volumes: [
-      { name: "results", emptyDir: {} },
-      { name: "reports", emptyDir: {} },
-      { name: "shm", emptyDir: { medium: "Memory", sizeLimit: "256Mi" } },
-    ],
-  }),
+    {
+      label: "pleey-test",
+      environment: [
+        env("BASE_URL", "https://pleey.test"),
+        env("API_BASE_URL", "http://pleey-backend-http:3000/api"),
+        env("MAILPIT_API_URL", "http://mailpit:8025"),
+        env("LIVENESS_ENDPOINT", "http://pleey-backend-http:3000/healthz"),
+        env("READINESS_ENDPOINT", "http://pleey-backend-http:3000/ready"),
+        env("E2E_IGNORE_HTTPS_ERRORS", "true"),
+        env("NODE_OPTIONS", "--conditions=pleey-source"),
+        env("CI", "true"),
+      ],
+      spec: { hostAliases: [{ ip: gatewayIp, hostnames: ["pleey.test"] }, ...fontHosts] },
+      mounts: [
+        { name: "results", mountPath: "/workspace/e2e/test-results" },
+        { name: "reports", mountPath: "/workspace/e2e/playwright-report" },
+        { name: "shm", mountPath: "/dev/shm" },
+      ],
+      volumes: [
+        { name: "results", emptyDir: {} },
+        { name: "reports", emptyDir: {} },
+        { name: "shm", emptyDir: { medium: "Memory", sizeLimit: "256Mi" } },
+      ],
+    },
+  ),
 );
 for (const [name, label, target, port] of [
   ["deny-untrusted-http", "untrusted", "pleey-backend-http", 3000],

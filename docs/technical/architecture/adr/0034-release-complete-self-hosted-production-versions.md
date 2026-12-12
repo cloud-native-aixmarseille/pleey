@@ -113,6 +113,49 @@ images through native AMD64/ARM64 scans, TLS/native dependency tests and the
 existing deployment scenarios. Docker documents this shared responsibility in
 [DHI patching](https://docs.docker.com/dhi/explore/responsibility/).
 
+## Vendor security updates (2026-12-12)
+
+The refreshed DHI Node 26.14.0 runtime includes glibc
+`2.41-12+deb13u6+dhi0` and OpenSSL `3.5.10-1~deb13u1+dhi0` on AMD64 and ARM64.
+Advance the runtime and development digest pins together. This supersedes the
+derived OpenSSL update above: remove its package-copy helper and preserve the
+vendor's native libraries and package inventory. Node's version is unchanged.
+
+The earlier runtime's glibc triggered CVE-2026-136270 in the candidate scan;
+the [Debian security record](https://security-tracker.debian.org/tracker/CVE-2026-136270)
+identifies the fixed revision. Both architecture inventories were inspected;
+the resulting Pleey images still require their native scans and runtime checks.
+No finding is waived by updating the base.
+
+The fleet-control candidate also reported CVE-2026-78661 in the upstream
+Compose binary's `golang.org/x/net` dependency. Use Docker's DHI Debian CLI
+artifact for the copied Docker/Compose binaries and retain its bundled license
+notices. The inspected Docker 29.10.2 artifact includes Compose 5.8.1 rebuilt with
+`golang.org/x/net` 0.62.0, the fixed version in the
+[Go advisory](https://pkg.go.dev/vuln/GO-2026-6860). This keeps the existing CLI
+integration and builder credentials; it adds no service or custom vendor build.
+See the [vendor image guide](https://hub.docker.com/hardened-images/catalog/dhi/docker/guides).
+Requalify native loading, image scans and Compose lifecycle behavior.
+
+## Native runtime packaging (2026-12-12)
+
+The Temporal TypeScript package includes both its prebuilt bridge and the complete
+upstream Rust development workspace. Candidate scans reported CVE-2026-18140 in
+that workspace's optional S3 driver dependency. The bridge's own `Cargo.lock`
+does not contain `aws-smithy-json`; the nested workspace lockfile does. The same
+distinction was verified in the published 1.27.0 and 1.28.0 packages. See the
+[upstream bridge manifest](https://github.com/temporalio/sdk-typescript/blob/v1.27.0/packages/core-bridge/Cargo.toml)
+and [advisory](https://github.com/advisories/GHSA-8ffr-xgwf-xj56).
+
+After native `pnpm deploy --prod`, exclude Temporal's build-only source, scripts
+and Rust workspace from serving images. Preserve the JavaScript runtime,
+prebuilt bridge, its own Cargo manifest/lockfile and upstream license notices.
+The full source remains available in the dependency build stage and upstream
+package. This narrows the deployed artifact to its runtime dependencies; it does
+not replace an affected binary or suppress a scanner rule. Native image checks
+must load the bridge and verify the retained notices and inventory on both
+architectures. Recheck this packaging boundary when upgrading Temporal.
+
 ## Implementation gates
 
 - Fresh installation, upgrade with representative existing data, migration retry/concurrency/failure, backup and restore in Compose and Helm.

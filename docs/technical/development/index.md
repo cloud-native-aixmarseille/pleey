@@ -198,7 +198,9 @@ controllers or CRDs. See [chart qualification](../deployment/qualification.md).
 ## Release notes and artifacts
 
 The [release workflow](../../../.github/workflows/release.yml) targets the same
-source revision that built the candidates. It creates a draft, publishes the
+source revision that built the candidates. Before dispatching it, complete the
+[workstation capacity gate](../deployment/qualification.md) for that revision.
+It creates a draft, publishes the
 qualified archive and attaches `release-manifest.json`, `compose.images.env`,
 `helm-images.json` and the deployment bundle before publishing the release.
 The manifest identifies image digests, architectures, schema bounds and introduced

@@ -106,6 +106,13 @@
       "when": 1796488107930,
       "tag": "0014_release_upgrade_boundary",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797075003756,
+      "tag": "0015_distributed_party_lifecycle",
+      "breakpoints": true
     }
   ]
 }

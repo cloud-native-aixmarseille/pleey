@@ -71,26 +71,6 @@ jobs:
     if: github.event_name != 'pull_request' || !inputs.documentation-only
     runs-on: ubuntu-24.04
     timeout-minutes: 25
-    services:
-      postgres:
-        image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
-        env:
-          POSTGRES_USER: pleey
-          POSTGRES_PASSWORD: ci-fixture
-          POSTGRES_DB: pleey_test
-        ports: [5432:5432]
-        options: >-
-          --health-cmd "pg_isready -U pleey -d pleey_test"
-          --health-interval 5s --health-timeout 5s --health-retries 10
-      valkey:
-        image: valkey/valkey:9.2.1@sha256:169567d6288e5f08aa141847c0c3e0864a32e727682ca6f052a20567c7103ef8
-        ports: [6379:6379]
-        options: >-
-          --health-cmd "valkey-cli ping"
-          --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      PLEEY_TEST_DATABASE_URL: postgresql://pleey:ci-fixture@127.0.0.1:5432/pleey_test
-      CAPTCHA_TEST_VALKEY_URL: redis://127.0.0.1:6379
     permissions:
       contents: read
       security-events: write
@@ -120,8 +100,10 @@ jobs:
           pnpm lint:ci
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
-          ./scripts/with-test-storage.sh pnpm test:ci
-          PLEEY_RUN_LOAD_TESTS=true pnpm --filter @pleey/e2e test:contracts contracts/party-processing-load.spec.ts
+          ./scripts/with-test-distributed.sh ./scripts/with-test-storage.sh bash -e -c '
+            pnpm test:ci
+            PLEEY_RUN_LOAD_TESTS=true pnpm --filter @pleey/e2e test:contracts contracts/party-processing-load.spec.ts
+          '
           pnpm docs:check
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -143,6 +125,8 @@ jobs:
             application/backend/src/platform/*/coverage/lcov.info
             application/backend/src/runtimes/*/junit.xml
             application/backend/src/runtimes/*/coverage/lcov.info
+            .cache/distributed-tests/**/services.log
+            .cache/storage-tests/**/storage.log
           include-hidden-files: true
           retention-days: 7
   build-candidates:
@@ -189,6 +173,48 @@ jobs:
             "context": ".",
             "dockerfile": "docker/images/Dockerfile",
             "target": "backend-realtime",
+            "build-args": {
+              "APP_VERSION": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
+              "SOURCE_REVISION": "${{ github.sha }}"
+            },
+            "platforms": [
+              {
+                "name": "linux/amd64",
+                "runs-on": "ubuntu-24.04"
+              },
+              {
+                "name": "linux/arm64",
+                "runs-on": "ubuntu-24.04-arm"
+              }
+            ]
+          },
+          {
+            "name": "backend-coordination",
+            "tag": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
+            "context": ".",
+            "dockerfile": "docker/images/Dockerfile",
+            "target": "backend-coordination",
+            "build-args": {
+              "APP_VERSION": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
+              "SOURCE_REVISION": "${{ github.sha }}"
+            },
+            "platforms": [
+              {
+                "name": "linux/amd64",
+                "runs-on": "ubuntu-24.04"
+              },
+              {
+                "name": "linux/arm64",
+                "runs-on": "ubuntu-24.04-arm"
+              }
+            ]
+          },
+          {
+            "name": "backend-fleet-control",
+            "tag": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
+            "context": ".",
+            "dockerfile": "docker/images/Dockerfile",
+            "target": "backend-fleet-control",
             "build-args": {
               "APP_VERSION": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
               "SOURCE_REVISION": "${{ github.sha }}"
@@ -356,6 +382,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: .node-version
@@ -367,7 +394,7 @@ jobs:
           node --input-type=module <<'JS'
           import { appendFileSync } from 'node:fs';
           const images = JSON.parse(process.env.IMAGES);
-          for (const name of ['backend-http', 'backend-realtime', 'backend-worker', 'backend-bundle', 'upgrade', 'backend-admin', 'frontend-web', 'e2e']) {
+          for (const name of ['backend-http', 'backend-realtime', 'backend-worker', 'backend-coordination', 'backend-fleet-control', 'backend-bundle', 'upgrade', 'backend-admin', 'frontend-web', 'e2e']) {
             const image = images[name];
             const reference = `${image.registry}/${image.repository}@${image.digest}`;
             if (!/^[a-z0-9._:/-]+@sha256:[a-f0-9]{64}$/.test(reference)) throw Error('Invalid image reference');
@@ -384,7 +411,7 @@ jobs:
         run: |
           registry_config=$(mktemp -d "$RUNNER_TEMP/pleey-anonymous.XXXXXXXX")
           trap 'rm -rf -- "$registry_config"' EXIT
-          for reference in "$PLEEY_BACKEND_HTTP_IMAGE" "$PLEEY_BACKEND_REALTIME_IMAGE" "$PLEEY_BACKEND_WORKER_IMAGE" "$PLEEY_BACKEND_BUNDLE_IMAGE" "$PLEEY_UPGRADE_IMAGE" "$PLEEY_BACKEND_ADMIN_IMAGE" "$PLEEY_FRONTEND_WEB_IMAGE"; do
+          for reference in "$PLEEY_BACKEND_HTTP_IMAGE" "$PLEEY_BACKEND_REALTIME_IMAGE" "$PLEEY_BACKEND_WORKER_IMAGE" "$PLEEY_BACKEND_COORDINATION_IMAGE" "$PLEEY_BACKEND_FLEET_CONTROL_IMAGE" "$PLEEY_BACKEND_BUNDLE_IMAGE" "$PLEEY_UPGRADE_IMAGE" "$PLEEY_BACKEND_ADMIN_IMAGE" "$PLEEY_FRONTEND_WEB_IMAGE"; do
             docker --config "$registry_config" manifest inspect "$reference" > /dev/null
           done
       - name: Scan backend-http candidate
@@ -402,6 +429,22 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ env.PLEEY_BACKEND_REALTIME_IMAGE }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          scanners: vuln
+      - name: Scan backend-coordination candidate
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.PLEEY_BACKEND_COORDINATION_IMAGE }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          scanners: vuln
+      - name: Scan backend-fleet-control candidate
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.PLEEY_BACKEND_FLEET_CONTROL_IMAGE }}
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
@@ -472,8 +515,22 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
           scanners: vuln
+      - name: Use the candidate's qualified Docker CLI and Compose plugin
+        run: |
+          candidate_cli_directory="$(mktemp -d "$RUNNER_TEMP/pleey-cli.XXXXXXXX")"
+          candidate_cli_container="$(docker create --entrypoint node "$PLEEY_BACKEND_FLEET_CONTROL_IMAGE" --version)"
+          trap 'docker rm "$candidate_cli_container" >/dev/null' EXIT
+          docker cp "$candidate_cli_container:/usr/local/bin/docker" "$candidate_cli_directory/docker"
+          mkdir -p "$HOME/.docker/cli-plugins"
+          docker cp "$candidate_cli_container:/usr/local/libexec/docker/cli-plugins/docker-compose" "$HOME/.docker/cli-plugins/docker-compose"
+          printf '%s\n' "$candidate_cli_directory" >> "$GITHUB_PATH"
+          "$candidate_cli_directory/docker" version
+          "$candidate_cli_directory/docker" compose version
       - run: |
           ./scripts/check-production-images.sh
+          pnpm install --frozen-lockfile
+          pnpm build
+          ./scripts/run-distributed-compose-tests.sh
           ./scripts/run-browser-tests.sh e2e test:ci
           PLEEY_TEST_STORAGE_PROVIDER=filesystem ./scripts/run-browser-tests.sh e2e test:ci tests/features/game-delivery.spec.ts
           ./scripts/run-usage-docs.sh check
@@ -483,9 +540,14 @@ jobs:
           name: production-tests-${{ matrix.architecture }}
           path: |-
             backend-image-scan.json
+            backend-http-image-scan.json
             e2e/test-results/
             e2e/playwright-report/
             .cache/browser-tests/**/services.log
+            .cache/compose-tests/**/services.log
+            .cache/compose-tests/**/temporal.log
+            .cache/compose-tests/**/containers.json
+            .cache/compose-tests/**/commands.log
           retention-days: 7
     outputs:
       validated-images: ${{ job.status == 'success' && needs.build-candidates.outputs.built-images || '' }}

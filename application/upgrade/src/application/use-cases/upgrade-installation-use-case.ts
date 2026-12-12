@@ -12,6 +12,10 @@ export class UpgradeInstallationUseCase {
       signal.throwIfAborted();
       await session.convertData();
       signal.throwIfAborted();
+      await session.completeSchema();
+      signal.throwIfAborted();
+      await session.initializeRuntime();
+      signal.throwIfAborted();
       await session.verifyAndActivate();
     });
   }

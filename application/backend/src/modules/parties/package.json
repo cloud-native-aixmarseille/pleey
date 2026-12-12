@@ -43,6 +43,11 @@
       "pleey-source": "./src/exports/persistence.ts",
       "types": "./dist/exports/persistence.d.ts",
       "default": "./dist/exports/persistence.js"
+    },
+    "./lifecycle": {
+      "pleey-source": "./src/exports/lifecycle.ts",
+      "types": "./dist/exports/lifecycle.d.ts",
+      "default": "./dist/exports/lifecycle.js"
     }
   },
   "scripts": {

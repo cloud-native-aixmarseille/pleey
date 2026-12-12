@@ -64,7 +64,9 @@
     "sharp": "^0.35.5",
     "@pleey/backend-workspaces": "workspace:*",
     "uuid": "^14.0.3",
-    "@pleey/backend-themes": "workspace:*"
+    "@pleey/backend-themes": "workspace:*",
+    "@temporalio/client": "1.27.0",
+    "@temporalio/common": "1.27.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",

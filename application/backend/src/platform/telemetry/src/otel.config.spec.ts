@@ -70,6 +70,16 @@ describe('OpenTelemetry configuration', () => {
       processors: 1,
       otlp: false,
     },
+    {
+      name: 'independent demand export while diagnostics are unavailable',
+      endpoint: 'http://collector:4318',
+      metricsEndpoint: 'http://metrics:4318/v1/metrics',
+      reachable: false,
+      consoleExportersEnabled: false,
+      processors: 0,
+      metricReaders: 1,
+      otlp: false,
+    },
   ])('configures explicit signal providers for $name', async (scenario) => {
     // Arrange
     vi.resetModules();
@@ -95,13 +105,14 @@ describe('OpenTelemetry configuration', () => {
         consoleLogsEnabled: false,
         environment: 'test',
         endpoint: scenario.endpoint,
+        metricsEndpoint: scenario.metricsEndpoint,
       };
       await Promise.all([telemetry.initializeOpenTelemetry(config), telemetry.initializeOpenTelemetry(config)]);
       const [options] = vi.mocked(NodeSDK).mock.calls[0] ?? [];
 
       // Assert
       expect(options?.logRecordProcessors).toHaveLength(scenario.processors);
-      expect(options?.metricReaders).toHaveLength(scenario.processors);
+      expect(options?.metricReaders).toHaveLength(scenario.metricReaders ?? scenario.processors);
       expect(options?.traceExporter instanceof OTLPTraceExporter).toBe(scenario.otlp);
       expect(options?.spanProcessors).toEqual(scenario.otlp ? undefined : []);
       expect(telemetry.getLoggerProvider()).toBe(logs.getLoggerProvider());

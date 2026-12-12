@@ -4,6 +4,14 @@
 {{- fail "CloudNativePG requires a Cluster name of at most 50 characters; set postgresql.fullnameOverride and matching database Secret/egress references" -}}
 {{- end -}}
 {{- end -}}
+{{- if and .Values.backend.enabled (eq .Values.backend.config.environment.PLEEY_CAPABILITY_DISTRIBUTED_PARTIES "true") -}}
+{{- if and .Values.networkPolicy.enabled (empty .Values.networkPolicy.fleetApiEgress) -}}
+{{- fail "distributed fleet control requires networkPolicy.fleetApiEgress for the cluster API endpoint" -}}
+{{- end -}}
+{{- if and .Values.routing.enabled (not (deepEqual .Values.routing.parentRef .Values.backend.config.fleetGateway)) -}}
+{{- fail "backend.config.fleetGateway must match routing.parentRef" -}}
+{{- end -}}
+{{- end -}}
 {{- if .Values.seaweedfs.enabled -}}
 {{- if not .Values.backend.enabled -}}{{- fail "bundled SeaweedFS requires the backend component" -}}{{- end -}}
 {{- $env := .Values.backend.config.environment -}}

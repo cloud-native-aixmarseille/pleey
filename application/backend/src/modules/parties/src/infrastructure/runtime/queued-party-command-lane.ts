@@ -1,14 +1,21 @@
 import { OperationalError } from '@pleey/backend-primitives/errors';
 import PQueue from 'p-queue';
-import type { PartyCommandLane } from '../../application/shared/ports/party-command-lane.js';
+import type { PartyCommandBatchOptions, PartyCommandLane } from '../../application/shared/ports/party-command-lane.js';
 import { PartyCommandNotAvailableError } from '../../domain/errors/party-command-not-available.error.js';
 
 /** One instance belongs to one authoritative room. No parallel queue or per-process lock registry. */
 export class QueuedPartyCommandLane implements PartyCommandLane {
+  private static readonly maximumBatchSize = 256;
+  private static readonly collectionWindowMs = 80;
   private readonly queue = new PQueue({ concurrency: 1 });
   private closed = false;
   private admitted = 0;
-  private batch?: { readonly operation: unknown; append(input: unknown): Promise<unknown>; seal(): void };
+  private batch?: {
+    readonly operation: unknown;
+    readonly afterAccepted: unknown;
+    append(input: unknown): Promise<unknown>;
+    seal(): void;
+  };
 
   constructor(private readonly maximumPending: number) {
     if (!Number.isSafeInteger(maximumPending) || maximumPending < 1)
@@ -17,6 +24,10 @@ export class QueuedPartyCommandLane implements PartyCommandLane {
 
   run<T>(operation: () => Promise<T>): Promise<T> {
     this.batch?.seal();
+    return this.observe(operation);
+  }
+
+  observe<T>(operation: () => Promise<T>): Promise<T> {
     const refusal = this.refusal();
     if (refusal) return Promise.reject(refusal);
     this.admitted++;
@@ -30,37 +41,55 @@ export class QueuedPartyCommandLane implements PartyCommandLane {
   runBatched<Input, Output>(
     input: Input,
     operation: (inputs: readonly Input[]) => Promise<readonly PromiseSettledResult<Output>[]>,
+    { afterAccepted, flushAtSize = QueuedPartyCommandLane.maximumBatchSize }: PartyCommandBatchOptions = {},
   ): Promise<Output> {
     const refusal = this.refusal();
     if (refusal) return Promise.reject(refusal);
     this.admitted++;
     // The operation identity ties the erased private buffer to this call's input/output types.
-    if (this.batch?.operation === operation)
+    if (this.batch?.operation === operation && this.batch.afterAccepted === afterAccepted)
       return (this.batch.append(input) as Promise<Output>).finally(() => {
         this.admitted--;
       });
     this.batch?.seal();
+    const collectUntil = performance.now() + QueuedPartyCommandLane.collectionWindowMs;
+    const maximumBatchSize = Math.min(
+      QueuedPartyCommandLane.maximumBatchSize,
+      Number.isSafeInteger(flushAtSize) && flushAtSize > 0 ? flushAtSize : QueuedPartyCommandLane.maximumBatchSize,
+    );
+    const collected = Promise.withResolvers<void>();
+    let collectionTimer: ReturnType<typeof setTimeout> | undefined;
+    let sealed = false;
     const inputs: Input[] = [];
     const replies: PromiseWithResolvers<Output>[] = [];
     const batch = {
       operation,
+      afterAccepted,
       append: (value: unknown) => {
         const reply = Promise.withResolvers<Output>();
         inputs.push(value as Input);
         replies.push(reply);
-        if (inputs.length === 64) batch.seal();
+        if (inputs.length === maximumBatchSize) batch.seal();
         return reply.promise;
       },
       seal: () => {
+        sealed = true;
+        clearTimeout(collectionTimer);
+        collected.resolve();
         if (this.batch === batch) this.batch = undefined;
       },
     };
     this.batch = batch;
     const pending = batch.append(input);
-    // Coalesce one event-loop turn, without starting another scheduler or releasing PQueue's lane.
+    // A short bounded window coalesces WebSocket packets arriving across separate I/O callbacks.
+    // Time already spent behind another lane operation counts toward that window.
     void this.queue
       .add(async () => {
-        await new Promise<void>((resolve) => setImmediate(resolve));
+        const remaining = collectUntil - performance.now();
+        if (!sealed && remaining > 0) {
+          collectionTimer = setTimeout(() => batch.seal(), remaining);
+          await collected.promise;
+        }
         batch.seal();
         const results = await operation(inputs);
         if (results.length !== inputs.length) throw new OperationalError('PARTY_BATCH_RESULT_MISMATCH');
@@ -68,6 +97,8 @@ export class QueuedPartyCommandLane implements PartyCommandLane {
           if (result.status === 'fulfilled') replies[index].resolve(result.value);
           else replies[index].reject(result.reason);
         });
+        // The commit is settled, but later commands must not overtake its projection/round completion.
+        await afterAccepted?.();
       })
       .catch((error: unknown) => {
         batch.seal();

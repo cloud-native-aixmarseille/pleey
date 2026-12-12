@@ -68,8 +68,10 @@ export function useColyseusParty({
   // Only transient UI transition feedback; native snapshots remain the sole game-state source.
   const previousDisplay = useRef<{ partyId: string; phase: string; position: number; roundId: string } | null>(null);
   const attachment = connection.context.attachment;
-  const { room, error } = useRoom(attachment ? () => client.connect(attachment) : null, [
+  const canAttach = attachment !== null && !connectionPolicy.retryAttachment(connection.context.error);
+  const { room, error } = useRoom(canAttach ? () => client.connect(attachment!) : null, [
     attachment?.request.commandId,
+    canAttach,
   ]);
   const native = useRoomState(room);
   const currentRoom = useRef<NativePartyRoom | undefined>(undefined);
@@ -129,6 +131,17 @@ export function useColyseusParty({
     if (active && commandActor.getSnapshot().matches('uncertain'))
       commandActor.send({ type: 'RETRY', execute: (value) => client.execute(active, value) });
   });
+  const reportReady = useEffectEvent(() => {
+    const active = currentRoom.current;
+    const operationId = native?.common?.handoverOperationId;
+    if (active && currentIdentity && operationId && nativeConnection?.canControl)
+      void client.ready(active, operationId, nativeConnection.controllerGeneration).catch(() => {
+        // A missing acknowledgement cannot extend the server's finite reattachment window.
+      });
+  });
+  useEffect(() => {
+    reportReady();
+  }, [room, native?.common?.handoverOperationId, nativeConnection?.canControl, nativeConnection?.controllerGeneration]);
   useEffect(() => {
     if (!room) return;
     connectionActor.send({ type: 'CONNECTED' });
@@ -140,6 +153,7 @@ export function useColyseusParty({
       if (currentRoom.current === room) {
         connectionActor.send({ type: 'CONNECTED' });
         retryPending();
+        reportReady();
       }
     };
     const lost = () => {

@@ -30,6 +30,8 @@ application/backend/src/
     http/           # NodeAdapter, GraphQL, native auth endpoints and management APIs
     realtime/       # Colyseus rooms, native state views and lifecycle adapters
     worker/         # Ordinary pg-boss consumers, SMTP and native media processors
+    coordination/   # Native Temporal workflows and fleet activity adapters
+    fleet-control/  # Platform inventory, exact-worker lifecycle calls and routes
     admin/          # Authenticated account commands and trusted recovery entrypoints
 ```
 
@@ -138,12 +140,41 @@ no HTTP listeners or ordinary consumers. The admin image starts only its bounded
 authentication/database context. Development seed code is excluded from deployed
 production packages.
 
-Exactly one realtime process owns many parties in this phase. Its canonical
-PostgreSQL ownership record fences writes, while per-party bounded command lanes
-order effects and receipts. Accepted answers may share one bounded transaction;
-publication follows commit. A restart reconstructs committed parties, excludes
+With distributed parties disabled, one realtime process owns many parties.
+Enabling distribution adds native Colyseus/Valkey discovery, a Temporal
+coordination runtime and one fleet-control runtime. Each role has its own image
+and resource budget. Only fleet-control receives platform credentials; realtime
+processes expose their lifecycle endpoint on loopback for exact-worker access.
+Ordinary pg-boss workers retain email, imports, media and cleanup, with a separate
+short consumer pool delivering accepted coordination starts to Temporal.
+
+Each party's canonical PostgreSQL ownership record fences writes. Per-party
+bounded command lanes order effects and receipts; accepted answers may share one
+bounded transaction and publication follows commit. Planned handover prepares a
+private successor, transfers authority, settles the source and reconnects eligible
+controllers before resumption. A crash reconstructs committed parties, excludes
 an interrupted open round from scoring and waits for the host to continue.
-Distributed ownership and automatic handover belong to Phase 04.
+Business lifecycle policies remain in parties; native controllers own placement,
+platform counts and version retirement. See [distributed lifecycle](./adr/0035-operate-game-workers-with-safe-drain-and-recovery.md).
+
+The fleet's existing inspection reports native room demand against configured
+worker budgets. The pressure-relief use case requires sustained complete
+observations and a destination with headroom before requesting one optional
+handover. It reuses the same transfer record, delivery and workflow. Drains and
+recovery take priority; controller restart restarts pressure stabilization.
+Readiness acknowledgements share the bounded command lane and a transaction
+that validates current sessions, membership, controllers and ownership. Capacity
+checks include joining clients and prepared rooms. Cutover refreshes the
+successor reservation before transferring authority.
+
+When lifecycle transactions require worker inventory, they lock it before
+ownership and transfer rows.
+Worker and drain identities are immutable: use PostgreSQL `FOR NO KEY UPDATE`
+when protecting their mutable state. This still conflicts with state writers and
+placement's `FOR SHARE`, while allowing native foreign-key checks from party-local
+settlement. Acquiring `FOR UPDATE` on these parent records can deadlock with a
+transfer that already holds its own row. Never hold database locks across
+platform or workflow network calls.
 
 The shared Dockerfile and frontend web-server configuration live under
 `docker/images/`. Compose descriptors and mounted service configuration live

@@ -28,6 +28,9 @@
       "pleey-source": "./src/exports/logger.ts",
       "types": "./dist/exports/logger.d.ts",
       "default": "./dist/exports/logger.js"
+    },
+    "./testing": {
+      "pleey-source": "./src/exports/testing.ts"
     }
   },
   "scripts": {

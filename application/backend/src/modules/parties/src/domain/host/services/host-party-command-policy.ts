@@ -6,6 +6,8 @@ import {
   PartyStatus,
 } from '@pleey/domain/party';
 import { PartyCommandNotAvailableError } from '../../errors/index.js';
+import { LifecycleRejection } from '../../lifecycle/enums/lifecycle-rejection.js';
+import { PartyTransferState } from '../../lifecycle/enums/party-transfer-state.js';
 import type { PartyRuntimeContext } from '../../shared/entities/party-runtime-context.js';
 import {
   HostPartyLifecyclePolicy,
@@ -62,8 +64,14 @@ export class HostPartyCommandPolicy {
       readonly action: PartyHostAction;
       readonly stages: readonly HostPartyStageReference[];
       readonly roundState: PartyRoundState | null;
+      readonly handover?: { readonly state: string; readonly resumeAfterMs: number | null } | null;
     },
   ): HostPartyCommandDecision {
+    if (
+      input.handover?.state === PartyTransferState.TRANSFERRED ||
+      (input.handover?.state === PartyTransferState.ACTIVE && input.handover.resumeAfterMs !== null)
+    )
+      throw new PartyCommandNotAvailableError({ reason: LifecycleRejection.HANDOVER_PENDING });
     const transition = this.transition(state, input.action, input.stages);
     const lifecycle = transition.runtime?.lifecycle;
     if (!lifecycle) throw new PartyCommandNotAvailableError({ reason: 'lifecycleUnavailable' });

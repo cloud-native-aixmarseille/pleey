@@ -7,12 +7,26 @@ import {
 } from '@pleey/domain/party';
 import { describe, expect, it } from 'vitest';
 import { PartyLifecycleFixture } from '../../../test-utils/fixtures/party-lifecycle.fixture.js';
+import { PartyTransferState } from '../../lifecycle/enums/party-transfer-state.js';
 import { HostPartyCommandPolicy, HostRoundChangeKind } from './host-party-command-policy.js';
 import { HostPartyLifecyclePolicy } from './host-party-lifecycle-policy.js';
 
 describe('HostPartyCommandPolicy', () => {
   const fixture = new PartyLifecycleFixture();
   const policy = new HostPartyCommandPolicy(new HostPartyLifecyclePolicy());
+
+  it('prevents host progression from bypassing the reattachment window', () => {
+    // Arrange
+    const state = fixture.hostState({ status: PartyStatus.PAUSED });
+    const input = { action: PartyHostAction.RESUME, stages: fixture.stages(), roundState: PartyRoundState.OPEN };
+    // Act + Assert
+    expect(() =>
+      policy.decide(state, { ...input, handover: { state: PartyTransferState.ACTIVE, resumeAfterMs: 2000 } }),
+    ).toThrow();
+    expect(
+      policy.decide(state, { ...input, handover: { state: PartyTransferState.ACTIVE, resumeAfterMs: null } }).status,
+    ).toBe(PartyStatus.ACTIVE);
+  });
 
   it.each([
     { action: PartyHostAction.RESTART, from: 1, kind: HostRoundChangeKind.CREATE },

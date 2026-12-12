@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 import workspaceDiscovery from "./shared/backend-workspaces.cjs";
 
 const workspaceRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -107,9 +108,25 @@ function extractSourceSymbol(content) {
   return null;
 }
 
-function extractTopLevelDescribe(content) {
-  const match = content.match(/[A-Za-z0-9_.]*describe[A-Za-z0-9_.]*\((['"`])([^'"`]+)\1/);
-  return match?.[2] ?? null;
+export function extractTopLevelDescribe(content) {
+  const source = ts.createSourceFile("test.tsx", content, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
+  for (const statement of source.statements) {
+    if (!ts.isExpressionStatement(statement) || !ts.isCallExpression(statement.expression)) continue;
+    const call = statement.expression;
+    let target = call.expression;
+    while (ts.isCallExpression(target) || ts.isPropertyAccessExpression(target)) {
+      if (ts.isPropertyAccessExpression(target) && target.name.text === "describe") break;
+      target = target.expression;
+    }
+    const name = ts.isIdentifier(target)
+      ? target.text
+      : ts.isPropertyAccessExpression(target)
+        ? target.name.text
+        : null;
+    if (name === "describe" && call.arguments[0] && ts.isStringLiteralLike(call.arguments[0]))
+      return call.arguments[0].text;
+  }
+  return null;
 }
 
 function shouldEnforceDescribe(_title, sourceSymbol) {

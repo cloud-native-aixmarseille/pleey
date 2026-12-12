@@ -1,5 +1,11 @@
 export { HostPartyCommandPolicy } from '../domain/host/services/host-party-command-policy.js';
 export { HostPartyLifecyclePolicy } from '../domain/host/services/host-party-lifecycle-policy.js';
+export { CoordinationDeliveryPolicy } from '../domain/lifecycle/services/coordination-delivery-policy.js';
+export { PartyExecutionPolicy } from '../domain/lifecycle/services/party-execution-policy.js';
+export { PartyTransferPolicy } from '../domain/lifecycle/services/party-transfer-policy.js';
+export { WorkerDrainPolicy } from '../domain/lifecycle/services/worker-drain-policy.js';
+export { WorkerInstancePolicy } from '../domain/lifecycle/services/worker-instance-policy.js';
+export { WorkerPressurePolicy } from '../domain/lifecycle/services/worker-pressure-policy.js';
 export { GamePermissionPolicy } from '../domain/management/services/game-permission-policy.js';
 export { PartyAdmissionPolicy } from '../domain/player/services/party-admission-policy.js';
 export { PartyAnswerPolicy } from '../domain/player/services/party-answer-policy.js';
@@ -11,6 +17,6 @@ export { PartyCommandPolicy } from '../domain/shared/services/party-command-poli
 export { PartyProjectionPolicy } from '../domain/shared/services/party-projection-policy.js';
 export { PartyRecoveryPolicy } from '../domain/shared/services/party-recovery-policy.js';
 export { PartySettingsResolver } from '../domain/shared/services/party-settings-resolver.js';
-export { PartyTimerPolicy } from '../domain/shared/services/party-timer-policy.js';
+export { type PartyTimerFacts, PartyTimerPolicy } from '../domain/shared/services/party-timer-policy.js';
 export { PartyVisibilityPolicy } from '../domain/shared/services/party-visibility-policy.js';
 export { PlayedContentPolicy } from '../domain/shared/services/played-content-policy.js';

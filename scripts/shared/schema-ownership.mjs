@@ -14,6 +14,9 @@ export const privateOwnerTables = new Set([
   "predictions",
   "predictionPrompts",
   "predictionOptions",
+  "workerInstances",
+  "workerDrains",
+  "partyTransfers",
 ]);
 
 export const schemaOwners = Object.freeze({
@@ -46,6 +49,9 @@ export const schemaOwners = Object.freeze({
   roundExecutions: "parties",
   partyCommandReceipts: "parties",
   partyOwnership: "parties",
+  workerInstances: "parties",
+  workerDrains: "parties",
+  partyTransfers: "parties",
   mediaAssets: "media",
   mediaProcessingSubmissions: "media",
   stagedFiles: "file-storage",

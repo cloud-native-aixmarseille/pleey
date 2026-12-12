@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-COMPOSE := docker compose -f docker/compose/development.yaml
+COMPOSE := docker compose -f docker/compose/development.yaml -f docker/compose/development.distributed.yaml
 SCOPE ?= all
 MODE ?= default
 PNPM := pnpm
@@ -14,7 +14,7 @@ setup: test-install build ## Prepare local development (requires DHI builder log
 	$(MAKE) seed
 
 build: ## Build the development runtime and upgrade images
-	$(COMPOSE) build backend-http backend-realtime backend-worker upgrade frontend-web
+	$(COMPOSE) build backend-http backend-realtime backend-worker backend-coordination backend-fleet-control upgrade frontend-web
 
 up: ## Start the local development services
 	$(COMPOSE) up -d --wait --wait-timeout 240
