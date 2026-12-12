@@ -1,6 +1,6 @@
 import type { DatabaseTransaction } from '@pleey/backend-database/runtime';
 import { partyOwnership } from '@pleey/backend-database/schema';
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { PartyCommandNotAvailableError } from '../../domain/errors/party-command-not-available.error.js';
 import type { PartyAuthority } from '../../domain/shared/entities/party-authority.js';
 
@@ -10,25 +10,32 @@ export async function lockPartyAuthority(
   authority: PartyAuthority,
   mode: 'share' | 'update' = 'share',
 ): Promise<number> {
-  const [current] = await transaction
-    .select()
-    .from(partyOwnership)
-    .where(eq(partyOwnership.partyId, authority.partyId))
-    .for(mode);
-  // Evaluate database time AFTER waiting for the row, not in the SELECT's pre-lock snapshot.
+  // The materialized row-locking CTE finishes before the outer clock expression is evaluated.
+  // A clock in the locked SELECT itself could be captured before a lock wait.
   const {
-    rows: [time],
-  } = await transaction.execute<{ now: number }>(
-    sql`SELECT floor(extract(epoch from clock_timestamp()) * 1000)::bigint AS now`,
-  );
+    rows: [current],
+  } = await transaction.execute<{
+    workerInstanceId: string | null;
+    leaseToken: string | null;
+    generation: string | number;
+    expiresAtMs: string | number;
+    now: string | number;
+  }>(sql`WITH locked_authority AS MATERIALIZED (
+      SELECT worker_instance_id, lease_token, generation, expires_at FROM ${partyOwnership}
+      WHERE party_id = ${authority.partyId} FOR ${mode === 'share' ? sql`SHARE` : sql`UPDATE`}
+    )
+    SELECT worker_instance_id AS "workerInstanceId", lease_token AS "leaseToken", generation,
+      floor(extract(epoch from expires_at) * 1000)::bigint AS "expiresAtMs",
+      floor(extract(epoch from clock_timestamp()) * 1000)::bigint AS now
+    FROM locked_authority`);
   if (
     !current ||
     current.workerInstanceId !== authority.workerInstanceId ||
     current.leaseToken !== authority.leaseToken ||
-    current.generation !== authority.generation ||
-    current.expiresAt.getTime() <= Number(time.now)
+    Number(current.generation) !== authority.generation ||
+    Number(current.expiresAtMs) <= Number(current.now)
   ) {
     throw new PartyCommandNotAvailableError({ reason: 'authorityLost' });
   }
-  return Number(time.now);
+  return Number(current.now);
 }

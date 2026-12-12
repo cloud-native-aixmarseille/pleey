@@ -1,0 +1,14 @@
+export enum PartyTransferState {
+  REQUESTED = 'REQUESTED',
+  PREPARED = 'PREPARED',
+  FINISHING = 'FINISHING',
+  TRANSFERRED = 'TRANSFERRED',
+  ACTIVE = 'ACTIVE',
+  COMPLETED = 'COMPLETED',
+  CANCELED = 'CANCELED',
+}
+
+export enum PartyTransferKind {
+  HANDOVER = 'HANDOVER',
+  RECOVERY = 'RECOVERY',
+}

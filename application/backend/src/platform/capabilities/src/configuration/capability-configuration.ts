@@ -14,8 +14,6 @@ export class CapabilityConfiguration {
       if (raw !== 'true' && raw !== 'false') throw new AppConfigurationError(`${name} must be 'true' or 'false'`);
       result[key] = raw === 'true';
     }
-    if (result[Capability.DISTRIBUTED_PARTIES])
-      throw new AppConfigurationError('Distributed parties are not supported by this release');
     return Object.freeze(result);
   }
 

@@ -2,6 +2,32 @@ import { describe, expect, it, vi } from 'vitest';
 import { QueuedPartyCommandLane } from './queued-party-command-lane.js';
 
 describe('QueuedPartyCommandLane', () => {
+  it('flushes a full collection immediately and bounds waiting for a partial collection', async () => {
+    // Arrange
+    vi.useFakeTimers();
+    const lane = new QueuedPartyCommandLane(4);
+    const accept = vi.fn(async (inputs: readonly number[]) =>
+      inputs.map((value) => ({ status: 'fulfilled' as const, value })),
+    );
+    const options = { flushAtSize: 2 };
+
+    // Act + Assert: filling a batch does not require the collection timer to fire.
+    try {
+      const full = Promise.all([lane.runBatched(1, accept, options), lane.runBatched(2, accept, options)]);
+      await vi.advanceTimersByTimeAsync(0);
+      const immediateCalls = [...accept.mock.calls];
+      await expect(full).resolves.toEqual([1, 2]);
+      expect(immediateCalls).toEqual([[[1, 2]]]);
+      const partial = lane.runBatched(3, accept, options);
+      await vi.runAllTimersAsync();
+      await expect(partial).resolves.toBe(3);
+      expect(accept.mock.calls).toEqual([[[1, 2]], [[3]]]);
+      await lane.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('holds a lane through an uncertain caller outcome and rejects overflow before allocating work', async () => {
     // Arrange
     const lane = new QueuedPartyCommandLane(2);
@@ -55,18 +81,27 @@ describe('QueuedPartyCommandLane', () => {
     expect(stopped).toBe(true);
   });
 
-  it('batches adjacent answers without crossing host barriers or exceeding per-command admission', async () => {
+  it('keeps publication behind a complete answer batch without crossing host barriers or exceeding admission', async () => {
     // Arrange: the SQL commit is held while a host command and another answer arrive.
-    const lane = new QueuedPartyCommandLane(4);
+    const lane = new QueuedPartyCommandLane(5);
     const commit = Promise.withResolvers<void>();
+    const projection = Promise.withResolvers<void>();
     const events: string[] = [];
     const accept = async (inputs: readonly number[]) => {
       await commit.promise;
       events.push(inputs.join(','));
       return inputs.map((value) => ({ status: 'fulfilled' as const, value }));
     };
-    const first = lane.runBatched(1, accept);
-    const second = lane.runBatched(2, accept);
+    const complete = async () => {
+      events.push('projecting');
+      await projection.promise;
+      events.push('projected');
+    };
+    const first = lane.runBatched(1, accept, { afterAccepted: complete });
+    const publication = lane.observe(async () => {
+      events.push('published');
+    });
+    const second = lane.runBatched(2, accept, { afterAccepted: complete });
     const host = lane.run(async () => {
       events.push('host');
     });
@@ -77,8 +112,14 @@ describe('QueuedPartyCommandLane', () => {
     expect(await Promise.race([first, Promise.resolve('unknown')])).toBe('unknown');
     expect(events).toEqual([]);
     commit.resolve();
-    expect(await Promise.all([first, second, host, afterHost])).toEqual([1, 2, undefined, 3]);
-    expect(events).toEqual(['1,2', 'host', '3']);
+    await expect(first).resolves.toBe(1);
+    const beforeProjection = [...events];
+    // Durable receipts settle before projection, while the host barrier still owns its place in the lane.
+    projection.resolve();
+    expect(await Promise.all([first, second])).toEqual([1, 2]);
+    expect(await Promise.all([publication, host, afterHost])).toEqual([undefined, undefined, 3]);
+    expect(beforeProjection).toEqual(['1,2', 'projecting']);
+    expect(events).toEqual(['1,2', 'projecting', 'projected', 'published', 'host', '3']);
     await lane.close();
   });
 

@@ -21,8 +21,14 @@ on completion. The test role needs database-creation permission. Never point it
 at a production installation. In-memory PGlite cases exercise adapter contracts;
 they do not qualify persistent PGlite for production. Party ownership, command
 settlement and lifecycle integration run against PostgreSQL, rather than duplicating
-those expensive scenarios on an unsupported deployment provider. CI supplies the
-isolated PostgreSQL service and runs the 200-player burst test separately.
+those expensive scenarios on an unsupported deployment provider. On Linux, run
+`./scripts/with-test-distributed.sh pnpm test:ci` for isolated PostgreSQL, Valkey,
+Temporal and validated TLS routing. The fixture reuses the native production
+Temporal setup, exposes test services on loopback and removes its own resources.
+It requires Docker Compose and OpenSSL. CI combines it with the existing storage
+fixture, then runs the 200-player and both 50-party load profiles with
+`PLEEY_RUN_LOAD_TESTS=true`. Failure logs remain under `.cache/distributed-tests/`;
+never treat these synthetic service credentials or databases as installation data.
 
 The seed command requires `PLEEY_ALLOW_DEVELOPMENT_SEED=true` and a non-production
 environment. `make seed` supplies this explicit development opt-in. Reruns preserve

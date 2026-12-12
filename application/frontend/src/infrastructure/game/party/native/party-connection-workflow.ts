@@ -13,6 +13,7 @@ interface ConnectionContext {
   readonly intent: PartyEntryIntent | null;
   readonly attachment: PreparedPartyConnection | null;
   readonly error: unknown;
+  readonly retryAttempt: number;
 }
 type ConnectionEvent =
   | { type: 'ENTER'; intent: PartyEntryIntent }
@@ -32,19 +33,22 @@ export function createPartyConnectionWorkflow(policy: PartyConnectionPolicy) {
         throw new AuthError(AuthErrorCode.SESSION_UNAVAILABLE, { operation: 'prepareParty' });
       }),
     },
+    delays: {
+      retryAttachment: ({ context }) => policy.retryDelay(context.retryAttempt),
+    },
   }).createMachine({
     id: 'party-connection',
     initial: PartyJourneyStatus.IDLE,
-    context: { intent: null, attachment: null, error: null },
+    context: { intent: null, attachment: null, error: null, retryAttempt: 0 },
     on: {
       ENTER: {
         target: `.${PartyJourneyStatus.PREPARING}`,
         reenter: true,
-        actions: assign({ intent: ({ event }) => event.intent, attachment: null, error: null }),
+        actions: assign({ intent: ({ event }) => event.intent, attachment: null, error: null, retryAttempt: 0 }),
       },
       CLOSE: {
         target: `.${PartyJourneyStatus.IDLE}`,
-        actions: assign({ intent: null, attachment: null, error: null }),
+        actions: assign({ intent: null, attachment: null, error: null, retryAttempt: 0 }),
       },
     },
     states: {
@@ -70,9 +74,16 @@ export function createPartyConnectionWorkflow(policy: PartyConnectionPolicy) {
             target: PartyJourneyStatus.OBSERVING,
             actions: assign({
               attachment: ({ context }) => policy.connected(context.attachment!),
+              retryAttempt: 0,
+              error: null,
             }),
           },
           FAILED: [
+            {
+              guard: ({ event }) => policy.retryAttachment(event.error),
+              target: PartyJourneyStatus.RECONNECTING,
+              actions: assign({ error: ({ event }) => event.error }),
+            },
             {
               guard: ({ event }) => event.error instanceof ClientUpdateRequiredError,
               target: PartyJourneyStatus.UPDATE_REQUIRED,
@@ -92,6 +103,13 @@ export function createPartyConnectionWorkflow(policy: PartyConnectionPolicy) {
         },
       },
       [PartyJourneyStatus.RECONNECTING]: {
+        after: {
+          retryAttachment: {
+            guard: ({ context }) => policy.retryAttachment(context.error),
+            target: PartyJourneyStatus.ATTACHING,
+            actions: assign({ error: null, retryAttempt: ({ context }) => context.retryAttempt + 1 }),
+          },
+        },
         on: {
           CONNECTED: PartyJourneyStatus.OBSERVING,
           SEAT_LOST: { target: PartyJourneyStatus.PREPARING, actions: assign({ attachment: null }) },

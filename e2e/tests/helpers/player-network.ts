@@ -1,4 +1,22 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+
+export async function recordAnswerFeedback(button: Locator) {
+  await button.evaluate((element) => {
+    element.addEventListener(
+      "click",
+      () => {
+        performance.mark("answer-click");
+        const observer = new MutationObserver(() => {
+          if (element.getAttribute("aria-busy") !== "true" || !element.textContent?.includes("Sending...")) return;
+          observer.disconnect();
+          requestAnimationFrame(() => performance.measure("answer-feedback", "answer-click"));
+        });
+        observer.observe(element, { attributes: true, childList: true, subtree: true });
+      },
+      { once: true },
+    );
+  });
+}
 
 /** Resource Timing from the built application; no request routing or cache override. */
 export async function readPlayerLoad(page: Page) {

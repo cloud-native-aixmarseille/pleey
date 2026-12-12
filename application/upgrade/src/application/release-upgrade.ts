@@ -3,6 +3,8 @@ export interface ReleaseUpgradeSession {
   preflight(): Promise<void>;
   prepareSchema(): Promise<void>;
   convertData(): Promise<void>;
+  completeSchema(): Promise<void>;
+  initializeRuntime(): Promise<void>;
   verifyAndActivate(): Promise<void>;
 }
 

@@ -15,17 +15,25 @@ export interface PartyAttachmentInput {
   readonly displayName?: string;
   readonly avatarSeed?: string;
   readonly password?: string;
+  readonly reconnectionProof?: string;
 }
 export interface PartyAdmissionChallenge {
   readonly role: PartyRole.HOST | PartyRole.PLAYER;
   readonly passwordHash: string | null;
   readonly passwordRequired: boolean;
 }
+export interface PartyAttachmentResult {
+  readonly actor: PartyCommandActor;
+  readonly revision: number;
+}
+export interface PartyAttachmentRequest {
+  readonly authority: PartyAuthority;
+  readonly input: Omit<PartyAttachmentInput, 'password'>;
+  readonly challenge: PartyAdmissionChallenge | null;
+}
 export interface PartyAdmission {
   inspect(partyId: string, input: PartyAttachmentInput): Promise<PartyAdmissionChallenge>;
-  attach(
-    authority: PartyAuthority,
-    input: Omit<PartyAttachmentInput, 'password' | 'role'> & { readonly role: PartyRole.HOST | PartyRole.PLAYER },
-    challenge: PartyAdmissionChallenge,
-  ): Promise<PartyCommandActor>;
+  attachBatch(
+    requests: readonly PartyAttachmentRequest[],
+  ): Promise<readonly PromiseSettledResult<PartyAttachmentResult>[]>;
 }

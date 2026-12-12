@@ -48,7 +48,7 @@ export class PartyAdmissionPolicy {
     readonly participant?: { readonly id: string; readonly status: string; readonly controllerGeneration: number };
     readonly receipt: { readonly payloadHash: string } | undefined;
     readonly payloadHash: string;
-    readonly challenge: { readonly passwordRequired: boolean; readonly passwordHash: string | null };
+    readonly challenge: { readonly passwordRequired: boolean; readonly passwordHash: string | null } | null;
   }) {
     if (facts.receipt && facts.receipt.payloadHash !== facts.payloadHash)
       throw new PartyCommandNotAvailableError({ reason: 'commandIdConflict' });
@@ -73,7 +73,7 @@ export class PartyAdmissionPolicy {
       throw new PartyCommandNotAvailableError({ reason: 'explicitAdmissionRequired' });
     if (
       facts.party.isPrivate &&
-      (!facts.challenge.passwordRequired ||
+      (!facts.challenge?.passwordRequired ||
         !facts.challenge.passwordHash ||
         facts.challenge.passwordHash !== facts.party.passwordHash)
     )

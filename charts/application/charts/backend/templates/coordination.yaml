@@ -1,0 +1,45 @@
+{{- if .Values.roles.coordination.enabled }}
+{{- $context := dict "root" . "role" "coordination" }}
+apiVersion: temporal.io/v1alpha1
+kind: Connection
+metadata:
+  name: {{ include "pleey.backend.name" . }}-coordination
+  labels:
+    {{- include "pleey.backend.roleLabels" $context | nindent 4 }}
+spec:
+  hostPort: {{ required "TEMPORAL_ADDRESS is required for distributed parties" .Values.config.environment.TEMPORAL_ADDRESS | quote }}
+  {{- if eq .Values.config.environment.TEMPORAL_TLS "true" }}
+  tls: {}
+  {{- end }}
+  {{- with .Values.config.secrets.TEMPORAL_API_KEY }}
+  apiKeySecretRef: {{ toYaml . | nindent 4 }}
+  {{- end }}
+---
+apiVersion: temporal.io/v1alpha1
+kind: WorkerDeployment
+metadata:
+  name: {{ include "pleey.backend.name" . }}-coordination
+  labels:
+    {{- include "pleey.backend.roleLabels" $context | nindent 4 }}
+spec:
+  workerOptions:
+    connectionRef:
+      name: {{ include "pleey.backend.name" . }}-coordination
+    temporalNamespace: {{ required "TEMPORAL_NAMESPACE is required for distributed parties" .Values.config.environment.TEMPORAL_NAMESPACE | quote }}
+  rollout:
+    strategy: AllAtOnce
+  sunset:
+    scaledownDelay: 1h
+    deleteDelay: 24h
+  deployment:
+    {{- if not .Values.roles.coordination.autoscaling.enabled }}
+    replicas: {{ .Values.roles.coordination.replicas }}
+    {{- end }}
+    revisionHistoryLimit: 2
+    strategy: {type: RollingUpdate, rollingUpdate: {maxSurge: 1, maxUnavailable: 0}}
+    selector:
+      matchLabels:
+        {{- include "pleey.backend.roleSelector" $context | nindent 8 }}
+    template:
+      {{- include "pleey.backend.servingPod" (dict "root" . "role" "coordination" "settings" .Values.roles.coordination) | nindent 6 }}
+{{- end }}

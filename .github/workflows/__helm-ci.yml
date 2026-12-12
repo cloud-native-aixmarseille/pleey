@@ -73,6 +73,7 @@ jobs:
         run: |
           helm repo add valkey https://valkey.io/valkey-helm/
           helm repo add seaweedfs https://seaweedfs.github.io/seaweedfs/helm
+          helm repo add temporal https://go.temporal.io/helm-charts
           helm dependency update charts/application
           helm-docs --chart-search-root charts/application
       - name: Prepare immutable chart archive
@@ -95,7 +96,7 @@ jobs:
           node --input-type=module <<'JS'
           import { appendFileSync } from 'node:fs';
           for (const [name, image] of Object.entries(JSON.parse(process.env.IMAGES))) {
-            if (!['backend-http', 'backend-realtime', 'backend-worker', 'backend-bundle', 'upgrade', 'backend-admin', 'frontend-web', 'e2e'].includes(name)) continue;
+            if (!['backend-http', 'backend-realtime', 'backend-worker', 'backend-coordination', 'backend-fleet-control', 'backend-bundle', 'upgrade', 'backend-admin', 'frontend-web', 'e2e'].includes(name)) continue;
             appendFileSync(process.env.GITHUB_ENV, `PLEEY_${name.toUpperCase().replaceAll('-', '_')}_IMAGE=${image.registry}/${image.repository}@${image.digest}\n`);
           }
           JS
@@ -142,7 +143,9 @@ jobs:
         if: failure()
         with:
           name: chart-diagnostics
-          path: .cache/chart-tests/**/*.log
+          path: |-
+            .cache/chart-tests/**/*.log
+            .cache/chart-tests/**/worker-deployments.yaml
           retention-days: 7
       - name: Remove prepared archive
         if: always() && steps.prepare.outputs.archive != ''

@@ -1,16 +1,62 @@
 import { PARTY_PROTOCOL_VERSION, PartyConnectionIntent } from '@pleey/domain/party';
 import { describe, expect, it, vi } from 'vitest';
-import { createActor, fromPromise, waitFor } from 'xstate';
+import { createActor, fromPromise, SimulatedClock, waitFor } from 'xstate';
 import { PartyJourneyStatus } from '../../../../application/game/party/shared/ports/party-journey';
 import type {
   PartyEntryIntent,
   PreparedPartyConnection,
 } from '../../../../domains/game/party/services/party-connection-policy';
 import { PartyConnectionPolicy } from '../../../../domains/game/party/services/party-connection-policy';
+import { PartyExecutionUnavailableError } from '../../../../domains/game/party/shared/errors/party-execution-unavailable-error';
 import { ClientUpdateRequiredError } from '../../../../domains/shared/errors/client-update-required-error';
 import { createPartyConnectionWorkflow } from './party-connection-workflow';
 
 describe('Party attachment coordination', () => {
+  it('retries unavailable execution with the same receipt and cancels retries when leaving', async () => {
+    // Arrange
+    const prepared: PreparedPartyConnection = {
+      identitySessionId: 'native-session',
+      request: {
+        protocolVersion: PARTY_PROTOCOL_VERSION,
+        partyId: crypto.randomUUID(),
+        commandId: crypto.randomUUID(),
+        intent: PartyConnectionIntent.REATTACH,
+      },
+    };
+    const prepare = vi.fn().mockResolvedValue(prepared);
+    const clock = new SimulatedClock();
+    const actor = createActor(
+      createPartyConnectionWorkflow(new PartyConnectionPolicy()).provide({
+        actors: {
+          prepare: fromPromise<PreparedPartyConnection, PartyEntryIntent>(({ input }) => prepare(input)),
+        },
+      }),
+      { clock },
+    ).start();
+    // Act + Assert
+    try {
+      actor.send({
+        type: 'ENTER',
+        intent: { kind: PartyConnectionIntent.REATTACH, partyId: prepared.request.partyId },
+      });
+      await waitFor(actor, (state) => state.matches(PartyJourneyStatus.ATTACHING));
+
+      actor.send({ type: 'FAILED', error: new PartyExecutionUnavailableError({ operation: 'attachParty' }) });
+      expect(actor.getSnapshot().matches(PartyJourneyStatus.RECONNECTING)).toBe(true);
+      clock.increment(250);
+      expect(actor.getSnapshot().matches(PartyJourneyStatus.ATTACHING)).toBe(true);
+      expect(actor.getSnapshot().context.attachment).toEqual(prepared);
+      expect(prepare).toHaveBeenCalledTimes(1);
+      actor.send({ type: 'FAILED', error: new PartyExecutionUnavailableError({ operation: 'attachParty' }) });
+      actor.send({ type: 'CLOSE' });
+      clock.increment(10000);
+      expect(actor.getSnapshot().matches(PartyJourneyStatus.IDLE)).toBe(true);
+      expect(actor.getSnapshot().context.attachment).toBeNull();
+    } finally {
+      actor.stop();
+    }
+  });
+
   it('leaves native reconnect alone and uses membership without the password after seat loss', async () => {
     // Arrange + Act + Assert
     const prepared: PreparedPartyConnection = {

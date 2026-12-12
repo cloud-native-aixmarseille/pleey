@@ -1,4 +1,4 @@
-import { AppConfigurationError, AppEnvironment } from '@pleey/backend-configuration';
+import { AppConfigurationError, AppEnvironment, ValkeyConfiguration } from '@pleey/backend-configuration';
 import { Capability } from '@pleey/domain/capabilities';
 import type { AuthenticationConfiguration } from '../infrastructure/authentication-configuration.js';
 import type { CaptchaConfig } from '../infrastructure/captcha/captcha-config.token.js';
@@ -48,15 +48,6 @@ export class IdentityConfiguration {
     const secret = this.environment.getRequiredString('CAP_SECRET');
     if (Buffer.byteLength(secret, 'utf8') < 32)
       throw new AppConfigurationError('CAP_SECRET must contain at least 32 bytes');
-    const valkeyUrl = this.environment.getRequiredString('VALKEY_URL');
-    let parsed: URL;
-    try {
-      parsed = new URL(valkeyUrl);
-    } catch {
-      throw new AppConfigurationError('VALKEY_URL must be a valid redis:// or rediss:// URL');
-    }
-    if (!['redis:', 'rediss:'].includes(parsed.protocol) || !parsed.hostname)
-      throw new AppConfigurationError('VALKEY_URL must use redis:// or rediss:// with a hostname');
-    return { secret, valkeyUrl };
+    return { secret, valkeyUrl: new ValkeyConfiguration(this.environment).readUrl() };
   }
 }

@@ -12,17 +12,21 @@ import {
   parties,
   partyOwnership,
   partyParticipants,
+  partyTransfers,
+  workerDrains,
 } from '@pleey/backend-database/schema';
 import { NativeDatabaseFixture } from '@pleey/backend-database/testing';
 import { FileReference } from '@pleey/backend-file-storage/contracts';
 import { FileStorageFixture } from '@pleey/backend-file-storage/testing';
 import { createJobClient, JobClientMode } from '@pleey/backend-jobs/runtime';
+import { PartyTransferState, WorkerDrainState } from '@pleey/backend-parties/lifecycle';
 import { NativePartyFixture } from '@pleey/backend-parties/testing';
 import { IdentityTransferEffectKind, IdentityTransferState } from '@pleey/domain/identity';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { LegacyMediaPurpose } from '../domain/legacy-media-purpose.js';
 import { MediaStorageMigrationFixture } from '../test-utils/media-storage-migration.fixture.js';
+import { RestoredPartyLifecycleFixture } from '../test-utils/restored-party-lifecycle.fixture.js';
 import { deployDatabase } from './deploy-database.js';
 
 const serverUrl = process.env.PLEEY_TEST_DATABASE_URL;
@@ -72,7 +76,7 @@ describe('production release upgrade', () => {
   );
 
   it.skipIf(!serverUrl)(
-    'requires verified storage before writes and resumes interrupted media conversion before activation',
+    'requires verified storage and completes the restored schema before runtime invalidation and activation',
     async () => {
       // Arrange: a real supported source schema with a durable original and played reference.
       const fixture = await MediaStorageMigrationFixture.open(serverUrl);
@@ -112,7 +116,7 @@ describe('production release upgrade', () => {
       await expect(new DatabaseReadiness(database, { log: () => {} }).wait({ timeoutMs: 50 })).rejects.toThrow(
         'DATABASE_READINESS_TIMEOUT',
       );
-      await deployDatabase(configuration, signal, { media: resources });
+      await deployDatabase(configuration, signal, { media: resources, restore: true });
       await deployDatabase(configuration, signal);
       expect(await database.select({ id: mediaAssets.id }).from(mediaAssets)).toEqual([{ id: targetId }]);
       expect(await database.select({ played: parties.playedContent }).from(parties)).toEqual([
@@ -204,10 +208,26 @@ describe('production release upgrade', () => {
       const jobId = await jobs.send('party-runtime-v1', { version: 1, kind: 'activate', partyId: party.id });
       assert(jobId);
       const [before] = await database.select().from(installationState);
+      const lifecycle = await new RestoredPartyLifecycleFixture().seed(database, before.authorityEpoch, party.id);
       // Act + Assert: only an explicit disaster restore invalidates native authority.
       await deployDatabase(configuration, signal);
       expect(await fixture.authentication.api.getSession({ headers: host.headers })).not.toBeNull();
       await deployDatabase(configuration, signal, { restore: true });
+      const restoredDrains = await database.select().from(workerDrains);
+      const restoredTransfers = await database.select().from(partyTransfers);
+      expect(restoredDrains.find((row) => row.id === lifecycle.completedDrain.id)).toEqual(lifecycle.completedDrain);
+      expect(restoredTransfers.find((row) => row.id === lifecycle.completedTransfer.id)).toEqual(
+        lifecycle.completedTransfer,
+      );
+      expect(restoredDrains.find((row) => row.id === lifecycle.unfinishedDrain.id)).toMatchObject({
+        state: WorkerDrainState.CANCELED,
+        cancellationRequested: true,
+        terminalAt: expect.any(Date),
+      });
+      expect(restoredTransfers.find((row) => row.id === lifecycle.unfinishedTransfer.id)).toMatchObject({
+        state: PartyTransferState.CANCELED,
+        terminalAt: expect.any(Date),
+      });
       expect(await fixture.authentication.api.getSession({ headers: host.headers })).toBeNull();
       expect(await database.select().from(authSessions)).toEqual([]);
       expect(await database.select().from(authVerifications)).toEqual([]);

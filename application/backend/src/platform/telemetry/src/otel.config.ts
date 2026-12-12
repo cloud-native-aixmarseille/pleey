@@ -145,11 +145,19 @@ async function initializeSDK(config: OpenTelemetryConfig): Promise<void> {
     }
   }
 
-  const { traceExporter, metricExporter, logExporter } = buildExporters(
-    useConsoleExporters,
-    activeEndpoint,
-    config.headersJson,
-  );
+  const {
+    traceExporter,
+    metricExporter: diagnosticsMetricExporter,
+    logExporter,
+  } = buildExporters(useConsoleExporters, activeEndpoint, config.headersJson);
+  // Demand export retries independently of optional diagnostic collector availability.
+  const metricExporter = config.metricsEndpoint
+    ? new OTLPMetricExporter({
+        url: config.metricsEndpoint,
+        headers: parseHeaders(config.headersJson),
+        timeoutMillis: 2000,
+      })
+    : diagnosticsMetricExporter;
 
   const sdk = new NodeSDK({
     resource,
@@ -160,7 +168,8 @@ async function initializeSDK(config: OpenTelemetryConfig): Promise<void> {
       ? [
           new PeriodicExportingMetricReader({
             exporter: metricExporter,
-            exportIntervalMillis: 60000,
+            exportIntervalMillis: config.metricsEndpoint ? 5000 : 60000,
+            exportTimeoutMillis: config.metricsEndpoint ? 3000 : 30000,
           }),
         ]
       : [],

@@ -36,6 +36,7 @@ import { DrizzlePartyReceiptRetention, PgBossPartyIdentityDelivery } from '@plee
 import { DrizzleGuestParticipationRetirement, DrizzlePartyMediaReferences } from '@pleey/backend-parties/persistence';
 import { DrizzleThemeMediaReferences } from '@pleey/backend-themes/persistence';
 import { I18nModule } from 'nestjs-i18n';
+import type { CoordinationRelayConfiguration } from '../infrastructure/coordination/temporal-start-delivery.js';
 import { DatabaseMaintenanceConsumer } from '../infrastructure/jobs/database-maintenance-consumer.js';
 import { FileStagingCleanupConsumer } from '../infrastructure/jobs/file-staging-cleanup-consumer.js';
 import { IdentityMaintenanceConsumer } from '../infrastructure/jobs/identity-maintenance-consumer.js';
@@ -43,11 +44,13 @@ import { MediaCleanupConsumer } from '../infrastructure/jobs/media-cleanup-consu
 import { MailConcurrencyProvider, PasswordResetConsumer } from '../infrastructure/jobs/password-reset-consumer.js';
 import type { WorkerMailConfiguration } from '../worker-mail-configuration.js';
 import { WorkerQueue } from '../worker-queues.js';
+import { CoordinationRelayModule } from './coordination-relay-module.js';
 import { ImportProcessingModule, type ImportWorkerConfiguration } from './import-processing-module.js';
 import { MediaProcessingModule } from './media-processing-module.js';
 import { RecoveryMailModule } from './recovery-mail-module.js';
 
 export interface WorkerRuntimeConfiguration {
+  readonly coordination?: CoordinationRelayConfiguration | null;
   readonly queues?: readonly WorkerQueue[];
   readonly mediaCleanup?: boolean;
   readonly mediaProcessing?: MediaProcessingConfig | null;
@@ -72,6 +75,7 @@ export class WorkerRuntimeModule {
       module: WorkerRuntimeModule,
       imports: [
         ...imports,
+        ...(configuration.coordination ? [CoordinationRelayModule.register(configuration.coordination)] : []),
         FileStorageModule.register(configuration.fileStorage ?? null),
         ...(configuration.mediaProcessing ? [MediaProcessingModule.register(configuration.mediaProcessing)] : []),
         ...(configuration.imports ? [ImportProcessingModule.register(configuration.imports)] : []),

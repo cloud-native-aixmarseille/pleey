@@ -3,19 +3,17 @@ import { parties, partyParticipants } from '@pleey/backend-database/schema';
 import { NativePasswordService } from '@pleey/backend-identity/infrastructure';
 import { DrizzleSessionAccess } from '@pleey/backend-identity/persistence';
 import { GameErrorCode } from '@pleey/domain/errors';
-import { PartyConnectionIntent, PartyRole, PartySettingsPolicy } from '@pleey/domain/party';
+import { PartyConnectionIntent, PartyRole } from '@pleey/domain/party';
 import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { describe, expect, it } from 'vitest';
 import type { PartyAttachmentInput } from '../../application/player/ports/party-admission.js';
 import { AttachPartyConnectionUseCase } from '../../application/player/use-cases/attach-party-connection-use-case.js';
-import { PartyAdmissionPolicy } from '../../domain/player/services/party-admission-policy.js';
 import { PartyParticipationPolicy } from '../../domain/player/services/party-participation-policy.js';
 import { PartyCommandPolicy } from '../../domain/shared/services/party-command-policy.js';
 import { NativePartyFixture } from '../../test-utils/fixtures/integration/native-party.fixture.js';
 import { DrizzlePartyLockStore } from '../ownership/drizzle-party-lock-store.js';
 import { QueuedPartyCommandLane } from '../runtime/queued-party-command-lane.js';
-import { DrizzlePartyAdmission } from './drizzle-party-admission.js';
 import { DrizzlePartyCommandBoundary } from './drizzle-party-command-boundary.js';
 import { DrizzlePartyParticipationPersistence } from './drizzle-party-participation-persistence.js';
 
@@ -45,15 +43,7 @@ describe('DrizzlePartyAdmission', () => {
           return { partyId, workerInstanceId, leaseToken, generation: result.fencingToken };
         };
         const authority = await own(party.id);
-        const useCase = new AttachPartyConnectionUseCase(
-          new DrizzlePartyAdmission(
-            fixture.database,
-            new PartyAdmissionPolicy(),
-            new PartySettingsPolicy(),
-            new DrizzleSessionAccess(),
-          ),
-          passwords,
-        );
+        const useCase = new AttachPartyConnectionUseCase(fixture.admission(), passwords);
         const input: PartyAttachmentInput = {
           identity: { userId: player.user.id, sessionId: player.session.id },
           connectionId: uuidv7(),
@@ -63,7 +53,7 @@ describe('DrizzlePartyAdmission', () => {
           displayName: 'Aria',
           password: 'private-party-secret',
         };
-        const attach = (value: PartyAttachmentInput) => useCase.execute(authority, lane, value);
+        const attach = async (value: PartyAttachmentInput) => (await useCase.execute(authority, lane, value)).actor;
         await expect(attach({ ...input, password: undefined })).rejects.toThrow(GameErrorCode.PARTY_PASSWORD_REQUIRED);
         await expect(attach({ ...input, password: 'wrong-password' })).rejects.toThrow(
           GameErrorCode.PARTY_PASSWORD_INVALID,
@@ -81,6 +71,7 @@ describe('DrizzlePartyAdmission', () => {
           intent: PartyConnectionIntent.REATTACH,
           connectionId: uuidv7(),
           password: undefined,
+          role: undefined,
         });
         expect(observer).toMatchObject({
           participantId: original.role === PartyRole.PLAYER ? original.participantId : '',

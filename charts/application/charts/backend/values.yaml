@@ -46,6 +46,10 @@ config:
     BETTER_AUTH_SECRET:
       name: pleey-runtime
       key: BETTER_AUTH_SECRET
+  fleetGateway:
+    name: pleey
+    namespace: traefik
+    sectionName: https
   secretRevision: ""
   caBundleSecret: null
   fileStorageVolume: null
@@ -93,6 +97,30 @@ roles:
     backoffLimit: 2
     activeDeadlineSeconds: 3600
   realtime:
+    autoscaling:
+      enabled: false
+      minReplicas: 2
+      maxReplicas: 10
+      metrics:
+        - type: Pods
+          pods:
+            metric: {name: pleey_realtime_room_occupancy}
+            target: {type: AverageValue, averageValue: "600m"}
+        - type: Pods
+          pods:
+            metric: {name: pleey_realtime_connection_occupancy}
+            target: {type: AverageValue, averageValue: "600m"}
+        - type: Resource
+          resource:
+            name: cpu
+            target: {type: Utilization, averageUtilization: 60}
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 30
+          policies: [{type: Percent, value: 100, periodSeconds: 30}]
+        scaleDown:
+          stabilizationWindowSeconds: 300
+          policies: [{type: Pods, value: 1, periodSeconds: 60}]
     enabled: true
     image:
       repository: ghcr.io/cloud-native-aixmarseille/pleey/backend-realtime
@@ -161,6 +189,74 @@ roles:
     topologySpreadConstraints: []
     terminationGracePeriodSeconds: 45
     databaseMaxConnections: 10
+  coordination:
+    autoscaling:
+      enabled: false
+      minReplicas: 2
+      maxReplicas: 10
+      metrics:
+        - type: External
+          external:
+            metric:
+              name: pleey_coordination_demand
+              selector: {matchLabels: {task_type: activity}}
+            target: {type: AverageValue, averageValue: "600m"}
+        - type: External
+          external:
+            metric:
+              name: pleey_coordination_demand
+              selector: {matchLabels: {task_type: workflow}}
+            target: {type: AverageValue, averageValue: "600m"}
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 30
+          policies: [{type: Percent, value: 100, periodSeconds: 30}]
+        scaleDown:
+          stabilizationWindowSeconds: 300
+          policies: [{type: Pods, value: 1, periodSeconds: 60}]
+    enabled: false
+    image:
+      repository: ghcr.io/cloud-native-aixmarseille/pleey/backend-coordination
+      tag: 2.0.0
+      digest: ""
+      pullPolicy: IfNotPresent
+    replicas: 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: "2"
+        memory: 1Gi
+    podAnnotations: {}
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+    topologySpreadConstraints: []
+    terminationGracePeriodSeconds: 45
+    databaseMaxConnections: 2
+  fleet-control:
+    enabled: false
+    image:
+      repository: ghcr.io/cloud-native-aixmarseille/pleey/backend-fleet-control
+      tag: 2.0.0
+      digest: ""
+      pullPolicy: IfNotPresent
+    replicas: 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: "2"
+        memory: 512Mi
+    podAnnotations: {}
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+    topologySpreadConstraints: []
+    terminationGracePeriodSeconds: 45
+    databaseMaxConnections: 5
   admin:
     image:
       repository: ghcr.io/cloud-native-aixmarseille/pleey/backend-admin

@@ -1,4 +1,11 @@
-import { DatabasePartyStatus, parties, partyParticipants, roundExecutions } from '@pleey/backend-database/schema';
+import {
+  DatabasePartyStatus,
+  parties,
+  partyOwnership,
+  partyParticipants,
+  partyTransfers,
+  roundExecutions,
+} from '@pleey/backend-database/schema';
 import {
   PartyCommandKind,
   PartyHostAction,
@@ -9,14 +16,11 @@ import {
 } from '@pleey/domain/party';
 import { and, count, eq, gte, sql } from 'drizzle-orm';
 import type { PartyHostCommand, PartyHostPersistence } from '../../application/host/ports/party-host-persistence.js';
-import {
-  HostPartyCommandPolicy,
-  HostRoundChangeKind,
-  type PartyRoundTiming,
-} from '../../domain/host/services/host-party-command-policy.js';
+import { HostPartyCommandPolicy, HostRoundChangeKind } from '../../domain/host/services/host-party-command-policy.js';
 import type { PlayedPartyContent } from '../../domain/shared/entities/played-party-content.js';
 import { DrizzlePlayedContent } from '../content/drizzle-played-content.js';
 import { persistedPartyLifecycle } from '../runtime/persisted-party-lifecycle.js';
+import { persistedRoundTiming } from '../runtime/persisted-round-timing.js';
 import { recordUnansweredParticipants } from './close-round-execution.js';
 import { DrizzlePartyCommandBoundary } from './drizzle-party-command-boundary.js';
 
@@ -69,7 +73,13 @@ export class DrizzlePartyHostPersistence implements PartyHostPersistence {
           questionReadingTimeSeconds: settings.questionReadingTimeSeconds,
           nowEpochMs: Number(clock.now),
         };
+        const [handover] = await transaction
+          .select({ state: partyTransfers.state, resumeAfter: partyTransfers.resumeAfter })
+          .from(partyOwnership)
+          .innerJoin(partyTransfers, eq(partyTransfers.id, partyOwnership.transferId))
+          .where(eq(partyOwnership.partyId, party.id));
         const decision = this.policy.decide(state, {
+          handover: handover ? { state: handover.state, resumeAfterMs: handover.resumeAfter?.getTime() ?? null } : null,
           action: input.action,
           stages: (played?.stages ?? []).map((stage, stagePosition) => ({
             id: stage.id,
@@ -104,14 +114,14 @@ export class DrizzlePartyHostPersistence implements PartyHostPersistence {
               partyId: party.id,
               stageId: decision.round.stageId,
               stagePosition: decision.round.stagePosition,
-              ...this.timerState(decision.round.timing),
+              ...persistedRoundTiming(decision.round.timing),
             })
             .returning({ id: roundExecutions.id });
           executionId = created.id;
         } else if (round && decision.round.kind === HostRoundChangeKind.RETIME) {
           await transaction
             .update(roundExecutions)
-            .set(this.timerState(decision.round.timing))
+            .set(persistedRoundTiming(decision.round.timing))
             .where(eq(roundExecutions.id, round.id));
         } else if (decision.round.kind === HostRoundChangeKind.CLEAR) executionId = null;
         await transaction
@@ -153,16 +163,5 @@ export class DrizzlePartyHostPersistence implements PartyHostPersistence {
         ? (transaction) => this.content.lockForStart(transaction, input.authority.partyId, input.actor.userId)
         : undefined,
     );
-  }
-
-  private timerState(timing: PartyRoundTiming) {
-    return {
-      state: timing.state,
-      readingEndsAt: timing.readingEndsAtMs === null ? null : new Date(timing.readingEndsAtMs),
-      readingRemainingMs: timing.readingRemainingMs,
-      openedAt: timing.openedAtMs === null ? null : new Date(timing.openedAtMs),
-      closesAt: timing.closesAtMs === null ? null : new Date(timing.closesAtMs),
-      remainingMs: timing.remainingMs,
-    };
   }
 }

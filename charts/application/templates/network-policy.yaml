@@ -1,7 +1,8 @@
 {{- if .Values.networkPolicy.enabled }}
+{{- $distributed := and .Values.backend.enabled (eq .Values.backend.config.environment.PLEEY_CAPABILITY_DISTRIBUTED_PARTIES "true") }}
 {{- $roles := list "pleey-test" "backend-admin" }}
 {{- if .Values.backend.enabled }}
-{{- range $name := list "http" "realtime" "worker" "bundle" }}
+{{- range $name := list "http" "realtime" "worker" "bundle" "coordination" "fleet-control" }}
 {{- if (index $.Values.backend.roles $name).enabled }}{{- $roles = append $roles (printf "backend-%s" $name) }}{{- end }}
 {{- end }}
 {{- if .Values.backend.roles.upgrade.enabled }}{{- $roles = append $roles "upgrade" }}{{- end }}
@@ -32,6 +33,16 @@ spec:
         {{- if eq $role "backend-bundle" }}
         - {protocol: TCP, port: 3001}
         {{- end }}
+    {{- else if eq $role "backend-fleet-control" }}
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ $.Release.Name | quote }}
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [backend-realtime, backend-coordination]
+      ports: [{protocol: TCP, port: 3000}]
     {{- else }} []
     {{- end }}
   egress:
@@ -46,7 +57,26 @@ spec:
     {{- if or (hasPrefix "backend-" $role) (eq $role "upgrade") }}
     {{- toYaml $.Values.networkPolicy.databaseEgress | nindent 4 }}
     {{- end }}
-    {{- if has $role (list "backend-http" "backend-realtime" "backend-worker" "backend-bundle" "upgrade") }}
+    {{- if and $distributed (has $role (list "backend-realtime" "backend-worker" "backend-coordination" "backend-fleet-control")) }}
+    {{- with $.Values.networkPolicy.temporalEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    {{- end }}
+    {{- if and $distributed (has $role (list "backend-realtime" "backend-coordination")) }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ $.Release.Name | quote }}
+              app.kubernetes.io/name: backend-fleet-control
+      ports: [{protocol: TCP, port: 3000}]
+    {{- end }}
+    {{- if eq $role "backend-fleet-control" }}
+    {{- toYaml $.Values.networkPolicy.fleetApiEgress | nindent 4 }}
+    - to:
+        {{- toYaml $.Values.networkPolicy.gatewayPeers | nindent 8 }}
+      ports: [{protocol: TCP, port: 80}, {protocol: TCP, port: 443}, {protocol: TCP, port: 8000}, {protocol: TCP, port: 8443}]
+    {{- end }}
+    {{- if has $role (list "backend-http" "backend-realtime" "backend-worker" "backend-bundle" "backend-coordination" "backend-fleet-control" "upgrade") }}
     {{- with $.Values.networkPolicy.backendEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

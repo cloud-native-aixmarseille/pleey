@@ -19,7 +19,6 @@ import {
 import {
   HostPartyCommandPolicy,
   HostPartyLifecyclePolicy,
-  PartyAdmissionPolicy,
   PartyAnswerPolicy,
   PartyCommandPolicy,
   PartyIdentityMutationPolicy,
@@ -31,7 +30,6 @@ import {
   PlayedContentPolicy,
 } from '@pleey/backend-parties/domain';
 import {
-  DrizzlePartyAdmission,
   DrizzlePartyAnswerPersistence,
   DrizzlePartyCommandBoundary,
   DrizzlePartyHostPersistence,
@@ -130,10 +128,7 @@ export class AuthoritativePartyFixture {
       maxMessagesPerSecond: 20,
       ownership: new NestPartyOwnership(this.locks, workerId, 10_000),
       lanes: new QueuedPartyCommandLaneFactory(1024),
-      attachment: new AttachPartyConnectionUseCase(
-        new DrizzlePartyAdmission(database, new PartyAdmissionPolicy(), settings, new DrizzleSessionAccess()),
-        new NativePasswordService(),
-      ),
+      attachment: new AttachPartyConnectionUseCase(this.database.admission(), new NativePasswordService()),
       passwords: new ReplacePartyPasswordUseCase(
         new NativePasswordService(),
         new DrizzlePartyPasswordPersistence(
@@ -161,6 +156,7 @@ export class AuthoritativePartyFixture {
         new PartyParticipationPolicy(),
       ),
       timers,
+      timerPolicy,
       identities: new DrizzlePartyIdentityMutations(
         database,
         new PartyIdentityMutationPolicy(),

@@ -1,11 +1,15 @@
 import type { Database } from '@pleey/backend-database/runtime';
 import { parties, partyParticipants, users } from '@pleey/backend-database/schema';
 import { DrizzleSessionAccess } from '@pleey/backend-identity/persistence';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { PartyPublication, PartyPublicationGrant } from '../../application/shared/ports/party-publication.js';
 import type { PartyAuthority } from '../../domain/shared/entities/party-authority.js';
 import type { PartyCommandActor } from '../../domain/shared/entities/party-command-actor.js';
-import { PartyCommandPolicy } from '../../domain/shared/services/party-command-policy.js';
+import {
+  type ParticipantControllerFacts,
+  PartyCommandPolicy,
+  type PartyControllerFacts,
+} from '../../domain/shared/services/party-command-policy.js';
 import { lockPartyAuthority } from '../ownership/lock-party-authority.js';
 
 export class DrizzlePartyPublication implements PartyPublication {
@@ -24,37 +28,26 @@ export class DrizzlePartyPublication implements PartyPublication {
     await this.database.transaction(async (transaction) => {
       // Match the identity-first order of command commits and native authentication.
       const userIds = [...new Set(actors.map((actor) => actor.userId))].sort();
-      await transaction
-        .select({ id: users.id })
-        .from(users)
-        .where(inArray(users.id, userIds))
-        .orderBy(users.id)
-        .for('share');
+      await transaction.execute(sql`
+        SELECT id FROM ${users} WHERE id = ANY(${sql.param(userIds)}::uuid[]) ORDER BY id FOR SHARE`);
       await lockPartyAuthority(transaction, authority);
-      const [party] = await transaction
-        .select({
-          hostId: parties.hostId,
-          hostControllerId: parties.hostControllerId,
-          hostControllerGeneration: parties.hostControllerGeneration,
-        })
-        .from(parties)
-        .where(and(eq(parties.id, authority.partyId), isNull(parties.deletedAt)))
-        .for('share');
+      const {
+        rows: [party],
+      } = await transaction.execute<Pick<PartyControllerFacts, keyof PartyControllerFacts>>(sql`
+        SELECT host_id AS "hostId", host_controller_id AS "hostControllerId",
+          host_controller_generation::double precision AS "hostControllerGeneration"
+        FROM ${parties} WHERE id = ${authority.partyId} AND deleted_at IS NULL FOR SHARE`);
       const sessions = await this.sessionAccess.read(
         transaction,
         actors.map((actor) => actor.sessionId),
       );
-      const memberships = await transaction
-        .select({
-          id: partyParticipants.id,
-          userId: partyParticipants.userId,
-          status: partyParticipants.status,
-          controllerId: partyParticipants.controllerId,
-          controllerGeneration: partyParticipants.controllerGeneration,
-        })
-        .from(partyParticipants)
-        .where(and(eq(partyParticipants.partyId, authority.partyId), inArray(partyParticipants.userId, userIds)))
-        .for('share');
+      const { rows: memberships } = await transaction.execute<
+        Pick<ParticipantControllerFacts, keyof ParticipantControllerFacts>
+      >(sql`
+        SELECT id, user_id AS "userId", status, controller_id AS "controllerId",
+          controller_generation::double precision AS "controllerGeneration"
+        FROM ${partyParticipants}
+        WHERE party_id = ${authority.partyId} AND user_id = ANY(${sql.param(userIds)}::uuid[]) FOR SHARE`);
       // Recheck the lease and expiry after all potentially blocking authorization reads.
       const checkedAt = await lockPartyAuthority(transaction, authority);
       const sessionsById = sessions.currentUserIds(checkedAt);

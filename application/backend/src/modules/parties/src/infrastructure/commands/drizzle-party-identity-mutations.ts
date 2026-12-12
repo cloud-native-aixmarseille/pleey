@@ -38,6 +38,7 @@ export class DrizzlePartyIdentityMutations implements PartyIdentityMutations {
         .from(partyParticipants)
         .where(and(eq(partyParticipants.id, operation.participantId), eq(partyParticipants.partyId, party.id)))
         .for('update');
+      await lockPartyAuthority(transaction, authority);
       const decision = this.policy.expiration(operation.userId, participant);
       if (!decision) return;
       await transaction
@@ -82,6 +83,7 @@ export class DrizzlePartyIdentityMutations implements PartyIdentityMutations {
         .from(partyParticipants)
         .where(eq(partyParticipants.userId, operation.targetUserId));
       await identity.authorize(source, targets);
+      await lockPartyAuthority(transaction, authority);
       const decision = this.policy.transfer(party.id, operation, source, targets);
       await transaction
         .update(partyParticipants)

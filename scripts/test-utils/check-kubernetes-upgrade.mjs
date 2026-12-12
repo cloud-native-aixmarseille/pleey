@@ -281,3 +281,6 @@ assert.equal(get("cluster/pleey-previous-postgresql").metadata.uid, originalClus
 console.log(
   "Previous chart ownership, logical restore and native schema import passed with retained users, parties, scores and provenance; old credentials and sessions are retired.",
 );
+// This namespace belongs only to the completed upgrade rehearsal. Release its
+// databases and storage before later scenarios need rollout/surge capacity.
+kubectl(["delete", "namespace", namespace, "--wait=true", "--timeout=180s"]);

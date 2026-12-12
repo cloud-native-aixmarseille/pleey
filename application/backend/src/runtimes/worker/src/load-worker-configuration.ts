@@ -1,4 +1,4 @@
-import { AppConfigurationError, type AppEnvironment } from '@pleey/backend-configuration';
+import { AppConfigurationError, type AppEnvironment, CoordinationConfiguration } from '@pleey/backend-configuration';
 import { FileStorageConfiguration } from '@pleey/backend-file-storage/configuration';
 import { MediaConfiguration } from '@pleey/backend-media/configuration';
 import { Capability, type CapabilityValues } from '@pleey/domain/capabilities';
@@ -18,6 +18,14 @@ export function loadWorkerConfiguration(
     (consumes(WorkerQueue.MAINTENANCE) && (capabilities[Capability.MEDIA] || capabilities[Capability.IMPORTS]));
   return {
     queues,
+    coordination: consumes(WorkerQueue.COORDINATION)
+      ? {
+          connection: new CoordinationConfiguration(environment).read(),
+          concurrency: environment.has('COORDINATION_RELAY_CONCURRENCY')
+            ? environment.getBoundedInteger('COORDINATION_RELAY_CONCURRENCY', 1, 32)
+            : 4,
+        }
+      : null,
     mediaCleanup: consumes(WorkerQueue.MAINTENANCE) && capabilities[Capability.MEDIA],
     fileStorage: storage ? new FileStorageConfiguration(environment).read() : null,
     imports: consumes(WorkerQueue.IMPORTS)

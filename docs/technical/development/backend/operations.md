@@ -43,6 +43,10 @@ budget the total across all HTTP replicas, realtime, ordinary workers, upgrade
 and administration. A bundled process shares its pool among its selected roles.
 Configure connection and statement deadlines separately from party ownership
 expiry; qualify them together under burst load before changing them.
+Ownership uses `REALTIME_LEASE_DURATION_MS` (8,000 ms by default), with native
+renewal every third of the lease duration. A shorter lease detects loss sooner
+but tolerates less database/process delay; preserve fencing and qualify both
+healthy-load continuity and the crash-recovery gate when tuning it.
 
 ## Identity Recovery and Deployment
 

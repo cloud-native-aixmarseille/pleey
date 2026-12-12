@@ -26,6 +26,48 @@ Spare capacity is configurable, without a mandatory permanent N+1 fleet. Before 
 
 New capacity receives native placements. Do not continuously redistribute healthy parties merely because workers were added. Allow bounded selective handovers for sustained worker pressure when suitable destination capacity exists; use measured thresholds/stabilization and avoid oscillation. Missing metrics are not zero load.
 
+The Phase 04 implementation uses existing native room/connection occupancy
+against the configured worker budgets for this selective path. The candidate
+policy requires at least 90% occupancy for 30 seconds of fresh, complete
+observations. It admits one optional transfer at a time, requires the destination
+to remain at or below 75% of both budgets, and waits 60 seconds after any
+transfer before considering another optional move. A gap, stale observation,
+changed incarnation/generation or controller restart restarts stabilization.
+Pending drains or recovery take precedence. These initial constants require
+native qualification; they do not claim CPU or memory pressure measurement.
+
+The existing fleet inspection supplies per-room demand; it is not another
+placement registry. Parties' application/domain code decides pressure relief.
+Its persistence adapter checks current worker/ownership identities and unfinished
+operations under the existing lock order, then commits one ordinary
+`PartyTransfer` and its pg-boss delivery together. A planned transfer without a
+drain represents this selective path. Colyseus still chooses its destination,
+with the lower destination occupancy limit checked again during local room
+reservation, including native placement fallback. Transfers reuse the same
+Temporal progression, fencing, browser continuation and cleanup as a drain.
+
+Connection budgets apply to joins as well as room creation. Native Colyseus
+adds a joining client to its room before invoking `onJoin`; the synchronous
+process check includes those pending joins and prepared-room reservations.
+After source quiescence, cutover refreshes the destination's reservation from
+the settled source connections before transferring SQL authority. A refusal
+keeps the original authority and permits retry. No database lock spans this
+native RPC. Worker budgets may be configured below the release qualification
+profile; a small configured budget limits that installation's accepted load.
+
+Use the native Colyseus placement callback to filter ready, compatible destinations
+with room/connection capacity, excluding the source. Compare two randomly sampled
+eligible processes by connected/reserved seats, then room count. This avoids
+concurrent creators all choosing the same stale minimum; it does not reserve
+capacity or replace the destination's synchronous admission check. Native room
+listings supplement throttled process counters. Colyseus remains the only
+placement and room-discovery registry. The workstation run that concentrated six
+of eight preparations on one worker motivated this implementation refinement on
+2026-12-12; the capacity evidence below records its qualification. See the
+[Colyseus placement extension](https://docs.colyseus.io/server#select-process-id-to-create-room)
+and the established
+[two-choice balancing pattern](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#random).
+
 ### Planned handover
 
 1. Close new placement/admission on the retiring instance and establish a durable operation for its current incarnation. Existing parties continue while destination preparation runs.
@@ -34,6 +76,15 @@ New capacity receives native placements. Do not continuously redistribute health
 4. Transfer exclusive durable authority, activate the destination and establish readiness. The old owner stops writes and publication. Short database transactions protect the transition; never hold SQL locks across room creation, network calls or browser reattachment.
 5. Browsers resolve the current owner, reattach under current identity/membership/controller checks and reconcile uncertain answers. Recovery cannot depend on receiving a final notification from the old socket.
 6. Dispose transferred source rooms and verify that the exact source is drained before releasing optional removal. Recheck incarnation, operation generation, current removal intent and final-fleet capacity. A canceled operation cannot restore old authority after a committed transfer.
+
+The initial drain policy permits two simultaneous party transfers, including
+destination reattachment. Reconciliation fills freed slots atomically with their
+durable start delivery. Waiting parties continue on the source; cancellation,
+unknown capacity or pending recovery prevents starting another transfer. This
+bounds reconnect bursts at the cost of a longer total drain. It does not delay a
+party's transfer until that party ends. The persistence adapter locks only
+untracked candidate ownership rows when slots are available, preserving the
+ownership-before-transfer lock order of already running handovers.
 
 A drained instance has no executable resident room, pending seat, queued/in-flight mutation, ownership lease/write authority or pending post-commit projection. Former active parties have verified successors; naturally completed parties need none. A hook return, successful remote call or in-memory flag is not durable handover proof.
 
@@ -62,6 +113,13 @@ Configure running-conflict and completed-execution reuse policies explicitly. Du
 A dedicated preparation activity queue is consumed by eligible realtime instances with a ready native matchmaker. Use Colyseus room creation and suitable remote room calls; do not create a second placement registry. Qualify remote-creation fallback, draining/capacity races and route readiness. A retiring process must not accidentally create its successor locally. Retiring realtime instances stop accepting new preparation activities.
 
 Keep dispatch and room creation before the gameplay pause, and avoid a separate activity between every critical cutover action. Healthy source parties continue if Temporal/preparation is delayed. Activities reconcile committed effects after uncertain results; engine completion or timeout cannot replace the ownership fence or stop a late external effect.
+
+After successful planned destination activation, the application requests a prompt
+native source disconnect through the existing authorized Colyseus room RPC. Its
+bounded failure does not undo activation or establish source settlement. Fleet
+reconciliation still verifies actual source cleanup before authorizing removal.
+This keeps a platform command out of the normal client-notification path while
+preserving recovery when the notification or its acknowledgement is lost.
 
 Startup and bounded Temporal-scheduled reconciliation find expired ownership and unfinished operations without browser activity or a message from the lost source. Use native retries and durable operation facts, not a parallel custom workflow engine. Cadence, budgets and exact integration remain qualification items.
 
@@ -253,6 +311,313 @@ The [native workflow documentation](https://docs.nestjs.com/reliability/workflow
 An isolated disposable probe used Node 26.13.1, Nest common/core 12.6.3, `@nestjs/workflows` 0.0.5, `@nestjs/drizzle` 0.0.2, Drizzle 0.45.4 and PGlite 0.6.1. Three separate Nest contexts shared one embedded client under explicit external ownership. The coordinator started a version-1 child absent from its own context; a version-2-only worker did not claim it; a version-1 worker completed it and the parent resumed. Repeating the completed start identity did not rerun the synthetic effect. The probe passed and its temporary files were removed. Manual worker draining, shared-process PGlite and a synthetic effect do not prove separate-process failure recovery, PostgreSQL concurrency, Colyseus integration, clock-skew tolerance, production latency or Kubernetes rollout.
 
 The validated Temporal choice accepts additional infrastructure to reuse native deployment/version controls. The Nest alternative would require a replacement operating model for version availability, retirement, status/recovery access and deployment automation, so it is not introduced in this program. Keep one coordination engine and the approved Phase 02/03 pg-boss foundation. The isolated probe is not a production benchmark; a future engine change requires an explicit ADR review and coordinated updates to service requirements, release handling and implementation plans.
+
+## Phase 04 qualification, 2026-12-12
+
+The following evidence records the implemented candidate, not an unconditional
+release guarantee. The final Kubernetes run, published-artifact CI and inherited
+physical-device release review remain open. Local capacity measurements use the
+workstation requested by the owner; they do not waive any approved timing gate.
+Release dispatch requires the latest successful `capacity/workstation` status
+and an evidence URL on the exact source commit. Automatic correctness CI remains
+independent; an absent or failed workstation result prevents release planning.
+
+### Persistence and runtime decisions
+
+Production Compose uses a `postgres` bootstrap administrator, a restricted Pleey
+owner and a separate Temporal owner with two databases. A PostgreSQL 19 rehearsal
+verified that neither application role could connect to the other's databases.
+PostgreSQL forbids demoting its original bootstrap superuser. Existing Compose
+data therefore uses native `pg_dump` and `pg_restore --no-owner --role=pleey` into
+a fresh cluster. The rehearsal preserved a Phase 03 account, ended party,
+participant and 1,200-point result, then applied the Phase 04 restore command
+without modifying the source database. See the
+[recovery procedure](../../deployment/recovery.md) and
+[PostgreSQL's bootstrap-role restriction](https://www.postgresql.org/docs/19/sql-alterrole.html).
+
+Upgrade orchestration completes historical conversion and final schema migration
+before current runtime initialization. Restoration revokes sessions, rotates the
+installation epoch, invalidates old authority and cancels unfinished lifecycle
+operations while preserving terminal history. Worker retirement retains history
+and requires successful route removal before excluding the worker from active
+reconciliation. Native migration, restore and generation-fencing regressions cover
+these boundaries.
+
+Completed rooms become eligible for execution retirement once their worker has
+durable removal intent, including while its drain is deferred. Waiting for the
+draining state creates a cycle on the final worker: its completed rooms demand
+successor capacity before they can be released. The parties policy owns this
+eligibility; persistence rechecks terminal state and authority under its existing
+locks. Active parties still require safe transfer, and disposal never removes
+party history. The focused policy regression failed before this correction.
+
+Immutable worker/drain parent rows use `FOR NO KEY UPDATE`: this retains state
+exclusion without deadlocking their children's foreign-key checks. A native
+regression reproduced SQLSTATE `40P01` before the correction. Ownership fencing,
+identity-first lock order and final lease checks after blocking reads remain
+mandatory. Projection reads acquire the party lock before a separate joined
+read, preventing a concurrent round transition from returning mismatched facts.
+See [PostgreSQL row locks](https://www.postgresql.org/docs/19/explicit-locking.html#LOCKING-ROWS).
+
+Admission, answers and reattachment readiness share the existing bounded command
+lane. Each application policy receives locked facts and decides individual
+outcomes; valid effects share a transaction. No authorization cache or parallel
+handover-admission implementation was introduced. Round-completion hints invoke
+the existing atomic policy and fall back to a fresh projection if stale.
+Colyseus visibility uses native `StateView.has` before adding an existing object,
+preserving small patches without changing privacy authorization.
+
+A native reconnect retains its connection record while Pleey resets its visibility
+grant for fresh authorization. Publication therefore checks the current native
+view, even when no shared game state changed. The production browser journey
+reproduced a missing post-reconnect snapshot before this correction and passed
+afterward (28.5 seconds). It covered a durably accepted answer with a lost reply,
+a failed lazy route, private-party reconnection and safe reload availability.
+
+Retired rooms use the native shutdown code. Clients retain continuation proof and
+skip the closed seat; ordinary network recovery still attempts native
+reconnection. Placement uses Colyseus room listings, process counters and native
+preparation reservations. Final capacity reservation runs in the destination's
+existing command lane before source cutover; no database lock spans that RPC.
+
+The native process failure matrix covered destination/source loss on either side
+of cutover (four cases, 40.89 seconds). It preserved committed receipts, replaced
+failed preparation and distinguished interrupted rounds from committed handover.
+A separate two-build Temporal check covered pinned work, promotion and rollback
+(5.01 seconds). Both builds used the candidate workflow/activity contract; future
+workflow changes still require compatibility qualification.
+
+The retained single-worker regression passed with 200 native players and ordinary
+background work: 600 confirmations, p95 117.40 ms and p99 203.97 ms. Native
+Prometheus rule tests cover expired observations, partial Pod coverage and
+version-scoped demand. Metrics use `DescribeWorkerDeploymentVersion` statistics
+and current SDK slots, not the deprecated enhanced task-queue API.
+
+### Packaged deployment evidence
+
+The frozen dependency tree excludes webpack's unused optional Sharp peer through
+a scoped pnpm override; processing roles retain their explicit Sharp dependency.
+All production-role native image checks passed on AMD64, including Temporal's
+native bridge, OpenDAL and processing binaries. ARM64 and published-image scans
+remain CI requirements. The actual development Compose setup passed frontend/API
+readiness with two serving, routed realtime processes. Its shutdown rehearsal
+exposed a missing relay dependency: realtime must stop before its start-delivery
+worker. With that dependency, an empty installation drained and shut down normally.
+
+The final packaged candidate passed all four Compose scenarios in 561.29 seconds:
+promotion/rollback, interrupted CLI execution, native retirement, refused hooks,
+cancellation, reduction/replacement, browser recovery and multi-store restore.
+Both source workers initially hosted parties. After correcting shutdown ordering,
+the existing drain/replacement case passed again in a 122.67-second focused run,
+followed by normal Compose shutdown with its lifecycle hooks enabled.
+Readiness follows initial version registration, avoiding a startup dependency
+cycle. The native OS lock protects concurrent release commands.
+
+The earlier Kubernetes candidate passed version promotion/rollback, cancellation, handover and abrupt
+loss (three scenarios, 243.22 seconds). Required executable versions remained
+until Temporal reported drainage. The test shortens only the optional delay after
+drainage, not the native safety grace. Retained-data uninstall/reinstall preserved
+database/controller UIDs, history, receipts, the journal and installation epoch.
+Native poller history can outlive stopped Pods; removal allows seven minutes and
+never clears finalizers. This installation-removal wait does not change gameplay
+gates. The upstream [poller history default](https://github.com/temporalio/temporal/blob/main/common/dynamicconfig/constants.go)
+is five minutes.
+
+The HPA/Prometheus Adapter exercise retained three replicas after observations
+expired, despite lowering the minimum to two. Restoring OTLP delivery permitted
+reduction to two ready realtime and coordination replicas. The exercise used a
+one-core realtime CPU request and shortened test stabilization windows; these are
+not production sizing recommendations.
+
+On `c73d30c4`, both native image architectures passed the complete Compose,
+browser, filesystem and guide suites. Kubernetes passed its three distributed
+scenarios (247.02 seconds) and retained-data removal/reinstall (303.07 seconds
+for removal), but autoscaling setup still failed: a realtime surge Pod remained
+Pending with `Insufficient cpu`, so complete fresh demand was unavailable.
+The preceding upgrade rehearsal left its separate databases and storage running
+in `pleey-upgrade`. The fixture now removes that namespace after all preservation
+assertions and retains the chart's normal CPU requests, while keeping the same
+600m scaling threshold. Failure artifacts include node reservations, all namespace
+Pod inventory and HPA state. The corrected fixture still requires native
+qualification; this evidence does not establish a production sizing limit.
+
+The Compose disaster-restore case passed in 72.06 seconds. Pleey and both Temporal
+databases were restored to a new PostgreSQL server; source databases remained
+unchanged. A committed answer survived, recovered play paused, old guest access
+was revoked, and an old-epoch workflow failed non-retryably without changing new
+ownership. Restore preserves engine database/configuration identities and waits
+for retained Schedule access before consumers start. Native membership convergence
+was observed at approximately 40 seconds; this is separate from the healthy-engine
+worker-crash gate.
+
+A separate native Compose rehearsal passed with Temporal on its own PostgreSQL
+server. Only that server held the two Temporal stores; the owner had no superuser,
+database-creation, role-creation, replication or row-security-bypass privileges.
+Native schema and namespace bootstrap succeeded. This qualifies dedicated-server
+configuration and isolation, not a dedicated-server capacity comparison. The
+capacity measurements below use the approved shared-server arrangement.
+
+The deployed browser case passed in 65.45 seconds using Chromium, a 390 by 844
+touch viewport, 200 ms latency and 200,000/32,000 bytes per second download/upload
+limits. It hid the committed answer response and final handover notice during
+actual worker replacement. Automatic reattachment reconciled the same durable
+receipt and selected answer; visible sending feedback took 13.8 ms. This is
+browser emulation, not real iPhone Safari or Android Chrome qualification.
+
+The focused Kubernetes permissions/crash case passed in 73.06 seconds. Missing
+exec access for one worker and missing fleet list/watch access preserved traffic
+and ownership. Planned movement retained the answer; SIGKILL targeted the verified
+Node process to prove abrupt loss. Recovery was paused and playable at 11.45
+seconds, with authenticated host control at 11.63 seconds. Cleanup completed at
+12.72 seconds and is measured separately.
+
+### Workstation capacity evidence
+
+On 2026-12-12 the owner selected this workstation for final capacity qualification
+and approved separating it from GitHub's four-CPU CI runner. Automatic CI retains
+correctness and the 200-player mixed-load case. Both large profiles remain
+mandatory release gates with unchanged thresholds and candidate-linked evidence.
+The following earlier measurement predates the native reconnect publication fix;
+subsequent runs exposed latency misses and require renewed qualification.
+
+The earlier native capacity candidate passed both profiles together in 168.55
+seconds, without the profiler. The shared workstation was an i7-10750H with six
+physical cores, twelve logical CPUs and 32.4 GB RAM. Six realtime processes used
+ten PostgreSQL connections each; five separate client processes shared every
+party through native TLS/Traefik. Both profiles included 100 host/observer
+connections, three one-second answer bursts, saturated native import/media
+consumers and guest cleanup. Lease duration was 10 seconds and the reattachment
+window was 1.5 seconds. No unrelated build or test suite ran concurrently.
+
+| Answer population                          | Confirmations | p95 (ms) | p99 (ms) | Maximum (ms) | Failures |
+| ------------------------------------------ | ------------- | -------- | -------- | ------------ | -------- |
+| 2,500 players                              | 7,500         | 200.02   | 223.36   | 238.84       | 0        |
+| 2,650 players                              | 7,950         | 225.83   | 244.63   | 256.71       | 0        |
+| 200-player party within the larger profile | 600           | 238.16   | 240.03   | 241.48       | 0        |
+
+| Recovery p95                    | 2,500 players | 2,650 players | 200-player party          |
+| ------------------------------- | ------------- | ------------- | ------------------------- |
+| Network reattachment            | 543 ms        | 2,113 ms      | 2,113 ms                  |
+| Planned controller reattachment | 2,663 ms      | 2,868 ms      | 2,886 ms                  |
+| Planned shared gameplay pause   | 2,629 ms      | 2,206 ms      | Included in shared pause  |
+| Crash controller recovery       | 12,923 ms     | 13,071 ms     | 10,065 ms                 |
+| Crash host control while paused | 13,002 ms     | 12,918 ms     | Included in host controls |
+
+Every measured recovery succeeded. The larger profile's maximum planned
+controller reattachment was 2,925 ms and maximum crash controller recovery was
+13,133 ms. These measurements establish the declared workstation run, not a
+hardware-independent guarantee or a substitute for packaged/platform and
+actual-device checks. The larger party and planned handover retain limited
+headroom against their respective gates.
+
+Profiling identified hot query-construction overhead as well as native socket
+work. Identity-session, answer and publication adapters now use parameterized
+Drizzle SQL templates for their repeated reads. They retain the same statements,
+lock order, fresh session facts and final authority checks; timestamp and safe
+integer decoding remain explicit adapter mappings. Existing native authorization,
+admission, receipt and identity-race tests passed (11 cases across four files).
+No authorization cache, SQL transaction bypass or relaxed deadline was introduced.
+
+Pressure-policy and native lifecycle checks passed 26 tests in 5.63 seconds.
+The separate native orchestration case passed in 43.18 seconds, including the
+default 30-second stabilization window, automatic pg-boss/Temporal delivery,
+Colyseus placement and source settlement. Both workers remained available after
+the selective transfer. PostgreSQL coverage also proved that concurrent relief
+requests accept one transfer/delivery and defer a competing drain; reconciliation
+cancels an uncommitted selective transfer when its source has a requested drain.
+
+An extended native room regression then demonstrated a fifth connection being
+accepted on a worker configured for four. The synchronous connection check fixed
+that failure; the handover case passed in 9.05 seconds with all four reserved
+connections preserved. Colyseus's supported room lifecycle and its installed
+`_onJoin` implementation were checked to confirm that `clients` already contains
+the joining/reconnecting client before the application hook. The implementation
+uses the public client collection, not private reservation fields.
+
+### Workstation topology comparison (2026-12-13)
+
+The current runtime was compared with six, four and five realtime processes on
+the same workstation. Player counts, five client generators, background work,
+ten database connections per realtime process, lease/reattachment settings and
+all latency gates were unchanged. Six processes missed the 2,500-player answer
+p95 gate at 261 ms. Four improved answer p95 to 177/183 ms for the two profiles,
+but crash recovery exceeded 15 seconds. These results do not isolate hardware
+as the only cause or establish that more replicas always improve latency.
+
+Five realtime processes passed both complete profiles in 185.68 seconds without
+profiling. Answer p95/p99 was 160/174 ms for 2,500 players and 189/206 ms for 2,650;
+the 200-player party's p95/p99 was 204/206 ms. There were no failed answers or
+recoveries. The highest measured recovery p95 values across the profiles were
+2,267 ms for network reattachment, 1,870 ms for planned controller reattachment,
+1,647 ms for planned pause, 14,333 ms for crash controller recovery and 14,284 ms
+for crash host control. Crash recovery retains limited headroom.
+
+That result did not reproduce on commit `a6022917`: the sampled 50-player party
+reached 250.31 ms p95, and the 200-player party reached 289.79 ms. Aggregate
+answers and all recovery timing gates passed, with no failed answers or
+recoveries. It therefore remained unqualified. Optional per-transaction query
+tracing then found delay across multiple database calls, rather than identifying
+a single dominant query. One slow burst was split into two sequential batches.
+
+A follow-up comparison kept five realtime processes and reduced each native
+PostgreSQL pool from ten connections to six. Both complete profiles passed:
+aggregate answer p95/p99 was 168/178 ms and 218/233 ms; the 200-player party was
+233/235 ms. The highest recovery p95 values were 2,240 ms for network recovery,
+2,510 ms for planned controller reattachment, 2,460 ms for planned pause and
+13,742 ms for crash recovery. No answers or recoveries failed. This supports a
+smaller concurrency budget on the shared workstation, not a universal pool size
+or proof that database contention explains every latency variation.
+
+The six-connection budget subsequently passed complete runs, but a repeat on
+`76b21a9d` missed the 2,650-player gate: aggregate p95 was 275.83 ms and the
+200-player party reached 315.43 ms. All answers and recoveries succeeded. The
+commit's capacity status was marked failed; earlier passes did not override it.
+Placement remained balanced, while first-burst persistence and scheduling took
+longer. Four connections improved aggregate p95 to 232.66 ms but the large party
+still missed at 278.14 ms.
+
+Two connections passed a 2,650-player comparison (aggregate p95 148.25 ms,
+large-party p95 117.15 ms) and then both complete profiles in 187.88 seconds.
+The full run measured aggregate p95/p99 of 167.56/191.78 ms for 2,500 players and
+240.14/280.37 ms for 2,650; the 200-player party measured 152.01/153.70 ms.
+All 15,450 answers were confirmed and every recovery passed. The highest p95
+across the profiles was 1,361 ms for network recovery, 2,509 ms for planned
+controller reattachment, 2,489 ms for planned pause and 13,949 ms for crash
+recovery. Aggregate answer latency retains limited headroom; these comparisons
+support a smaller local pool, not a general production default or hardware-only
+explanation.
+
+Use five realtime processes with two PostgreSQL connections each for this
+workstation's qualification fixture and record actual process counts in its
+output. Production settings remain configurable. The comparisons changed only
+fixture resource budgets and diagnostics; application behavior, safety rules and
+thresholds stayed fixed. Final release evidence must still name the exact tested
+commit and declared topology, without optional query tracing or CPU profiling.
+
+### Ownership lease qualification (2026-12-13)
+
+The clean `beefea7f` repeat confirmed every answer and passed network/planned
+recovery, but crash-host recovery reached p95 15,018 ms in the 2,650-player
+profile. The 15,000 ms gate failed; the earlier passing result did not override
+it. A controlled comparison changed only the ownership lease from ten seconds
+to eight, retaining five processes, two database connections per process,
+background work and every acceptance threshold.
+
+Both profiles passed in 181.42 seconds, with all 15,450 answers confirmed and
+no failed recovery. Aggregate answer p95 was 173.97/199.82 ms; the large party
+measured 145.87 ms. The highest crash-recovery p95 was 12,632 ms, leaving more
+room for reconstruction and reattachment inside the fifteen-second budget.
+
+Use an eight-second default for `REALTIME_LEASE_DURATION_MS`; this supersedes
+the ten-second Phase 02 setting recorded in
+[ADR 0032](0032-persist-game-commands-and-fence-runtime-ownership.md#phase-02-answer-burst-qualification-2026-12-03).
+The setting remains configurable. Native Nest renewals occur every `ttl / 3`,
+so this reduces tolerated stalls and increases renewal frequency by 25%.
+PostgreSQL expiry, fencing, conservative local deadlines and the two-second
+store-call timeout remain unchanged. Qualify changes against database round-trip
+and process-stall behavior as well as crash recovery; the comparison does not
+replace final commit/platform qualification.
+See the [native lock guidance](https://docs.nestjs.com/reliability/locks).
 
 ## References
 

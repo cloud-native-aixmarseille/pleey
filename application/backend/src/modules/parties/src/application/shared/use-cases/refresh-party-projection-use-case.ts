@@ -12,7 +12,14 @@ export class RefreshPartyProjectionUseCase {
     private readonly policy: PartyTimerPolicy,
   ) {}
 
-  async execute(authority: PartyAuthority) {
+  async execute(authority: PartyAuthority, completionRoundIdHint?: string) {
+    // The room can already know voting is complete. Persistence rechecks that
+    // hint under locks, avoiding a full projection solely to make the same decision.
+    if (
+      completionRoundIdHint &&
+      (await this.timers.advance(authority, completionRoundIdHint, PartyTimerEvent.COMPLETE))
+    )
+      return this.reader.read(authority);
     const projection = await this.reader.read(authority);
     if (!projection.round) return projection;
     const answered = new Set(

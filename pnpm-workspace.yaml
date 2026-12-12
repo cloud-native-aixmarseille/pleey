@@ -14,6 +14,8 @@ packages:
 storeDir: .cache/pnpm-store
 
 overrides:
+  # Temporal's workflow bundler does not process images. Keep Sharp in processing roles.
+  "minimizer-webpack-plugin>sharp:peer": "-"
   # Security fixes for transitive packages pinned by current framework tooling.
   "minimatch@>=11.0.0 <11.0.7": 11.0.10
   "ws@>=8.0.0 <8.23.0": 8.23.1
@@ -33,6 +35,9 @@ allowBuilds:
   esbuild: true
   sharp: true
   "@nestjs/core": false
+  # Temporal's bundler uses the platform binary installed as an optional dependency.
+  # Do not let SWC's postinstall fetch an untracked WASM fallback.
+  "@swc/core": false
   "@apollo/client": false
   skills: false
 

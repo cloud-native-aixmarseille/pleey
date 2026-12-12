@@ -24,6 +24,16 @@ describe("architecture enforcement", () => {
     expect(violations[0]).toContain("unassigned");
   });
   it.each([
+    [
+      "media",
+      "import { partyTransfers } from '@pleey/backend-database/schema'; database.select().from(partyTransfers);",
+      true,
+    ],
+    [
+      "games",
+      "import { workerInstances } from '@pleey/backend-database/schema'; database.update(workerInstances).set({});",
+      true,
+    ],
     ["media", "database.query.questions.findMany()", true],
     [
       "parties",

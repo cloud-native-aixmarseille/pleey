@@ -155,6 +155,11 @@ export class DrizzlePartyCommandBoundary {
       }
       this.policy.assertWrite(actor, party, participant, control);
       const result = await effect(transaction, { party, participant });
+      // Explicit effects may read or lock additional records. Reject and roll
+      // back their writes if authority or the session expired during that work.
+      const finalizedAt = await lockPartyAuthority(transaction, authority);
+      if (!sessionAccess.current(actor, finalizedAt))
+        throw new PartyCommandNotAvailableError({ reason: 'sessionRevoked' });
       if (result.receipt.revision !== party.revision + 1) throw new OperationalError('PARTY_REVISION_INVARIANT');
       await transaction.update(parties).set({ revision: result.receipt.revision }).where(eq(parties.id, party.id));
       await transaction.insert(partyCommandReceipts).values({

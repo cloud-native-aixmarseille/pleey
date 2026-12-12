@@ -14,7 +14,7 @@ describe('Startup capabilities', () => {
     vi.stubEnv('PLEEY_CAPABILITY_MEDIA', 'false');
     vi.stubEnv('PLEEY_CAPABILITY_IMPORTS', undefined);
     vi.stubEnv('PLEEY_CAPABILITY_CAPTCHA', undefined);
-    vi.stubEnv('PLEEY_CAPABILITY_DISTRIBUTED_PARTIES', undefined);
+    vi.stubEnv('PLEEY_CAPABILITY_DISTRIBUTED_PARTIES', 'true');
     // Act
     const capabilities = await resolveCapabilities(new AppEnvironment());
     // Assert
@@ -23,7 +23,7 @@ describe('Startup capabilities', () => {
       [Capability.MEDIA]: false,
       [Capability.IMPORTS]: false,
       [Capability.CAPTCHA]: false,
-      [Capability.DISTRIBUTED_PARTIES]: false,
+      [Capability.DISTRIBUTED_PARTIES]: true,
     });
     vi.stubEnv('PLEEY_CAPABILITY_EMAIL', 'false');
     expect(capabilities.isEnabled(Capability.EMAIL)).toBe(true);
@@ -35,7 +35,6 @@ describe('Startup capabilities', () => {
     ['PLEEY_CAPABILITY_EMAIL', ''],
     ['PLEEY_CAPABILITY_EMAIL', 'enabled'],
     ['PLEEY_CAPABILITY_EMIAL', 'true'],
-    ['PLEEY_CAPABILITY_DISTRIBUTED_PARTIES', 'true'],
   ])('rejects explicit invalid configuration %s=%s before composing clients', async (key, value) => {
     // Arrange
     onTestFinished(async () => {

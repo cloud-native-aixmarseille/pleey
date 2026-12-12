@@ -6,6 +6,8 @@ const roles = {
   "backend-http": ["/usr/bin/dumb-init", "--", "node", "dist/main.js"],
   "backend-realtime": ["/usr/bin/dumb-init", "--", "node", "dist/main.js"],
   "backend-worker": ["/usr/bin/dumb-init", "--", "node", "dist/main.js"],
+  "backend-coordination": ["/usr/bin/dumb-init", "--", "node", "dist/main.js"],
+  "backend-fleet-control": ["/usr/bin/dumb-init", "--", "node", "dist/main.js"],
   "backend-bundle": ["/usr/bin/dumb-init", "--", "node", "dist/main.js"],
   upgrade: ["node", "dist/main.js"],
   "backend-admin": ["node", "dist/main.js"],
@@ -70,7 +72,7 @@ export function createReleaseManifest({ metadata, version, revision, repository,
     source: { repository: `https://github.com/${repository}`, revision },
     images,
     schema: { engine: "drizzle-postgresql", minimum: schemaVersion, maximum: schemaVersion, migrations },
-    contracts: { publicRuntimeConfiguration: 1, authentication: "better-auth", party: 1 },
+    contracts: { publicRuntimeConfiguration: 1, authentication: "better-auth", party: 2 },
   };
 }
 
@@ -88,9 +90,11 @@ export function releaseDeploymentValues(manifest) {
   const frontend = image("frontend-web");
   return {
     helm: { backend: { roles: backend }, "frontend-web": { image: frontend } },
-    compose: Object.entries(manifest.images)
-      .map(([role, value]) => `PLEEY_${role.toUpperCase().replaceAll("-", "_")}_IMAGE=${value.reference}\n`)
-      .join(""),
+    compose:
+      `PLEEY_RELEASE_VERSION=${manifest.version}\n` +
+      Object.entries(manifest.images)
+        .map(([role, value]) => `PLEEY_${role.toUpperCase().replaceAll("-", "_")}_IMAGE=${value.reference}\n`)
+        .join(""),
     chart: [
       ...Object.entries(backend).flatMap(([role, entry]) =>
         Object.entries(entry.image).map(([key, value]) => ({

@@ -5,7 +5,7 @@ import { OperationalError } from '@pleey/backend-primitives/errors';
 import { GameType } from '@pleey/domain/game';
 import { PartyAnswerOutcome, PartyRoundState, PartySettingsPolicy, PartyStatus } from '@pleey/domain/party';
 
-import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, isNull, or, sql } from 'drizzle-orm';
 import type { PartyProjectionReader } from '../../application/shared/ports/party-projection-reader.js';
 import type { PartyAuthority } from '../../domain/shared/entities/party-authority.js';
 import type { PartyProjection } from '../../domain/shared/entities/party-projection.js';
@@ -29,24 +29,26 @@ export class DrizzlePartyProjectionReader implements PartyProjectionReader {
         .where(and(eq(parties.id, authority.partyId), isNull(parties.deletedAt)))
         .for('share');
       if (!party) throw new OperationalError('PARTY_RECONSTRUCTION_MISSING');
-      const [game] = await transaction
-        .select({ title: games.title, type: games.type })
+      // Take a fresh READ COMMITTED snapshot after acquiring the party lock:
+      // a waited-for transition may have just inserted its current round.
+      const [record] = await transaction
+        .select({
+          game: { title: games.title, type: games.type },
+          host: { name: users.username, id: users.id, avatarMediaId: users.avatarMediaId },
+          round: getTableColumns(roundExecutions),
+        })
         .from(games)
+        .leftJoin(users, eq(users.id, party.hostId))
+        .leftJoin(
+          roundExecutions,
+          party.currentRoundExecutionId
+            ? and(eq(roundExecutions.id, party.currentRoundExecutionId), eq(roundExecutions.partyId, party.id))
+            : sql`false`,
+        )
         .where(eq(games.id, party.gameId));
-      const [host] = await transaction
-        .select({ name: users.username, id: users.id, avatarMediaId: users.avatarMediaId })
-        .from(users)
-        .where(eq(users.id, party.hostId));
-      if (!game || !host) throw new OperationalError('PARTY_RECONSTRUCTION_INVALID');
+      if (!record?.host) throw new OperationalError('PARTY_RECONSTRUCTION_INVALID');
+      const { game, host, round } = record;
       const content = party.playedContent as PlayedPartyContent | null;
-      const round = party.currentRoundExecutionId
-        ? ((
-            await transaction
-              .select()
-              .from(roundExecutions)
-              .where(and(eq(roundExecutions.id, party.currentRoundExecutionId), eq(roundExecutions.partyId, party.id)))
-          )[0] ?? null)
-        : null;
       const participants = await transaction
         .select({
           id: partyParticipants.id,
@@ -94,11 +96,7 @@ export class DrizzlePartyProjectionReader implements PartyProjectionReader {
             .where(and(eq(scores.roundExecutionId, round.id), isNull(scores.deletedAt)))
         : [];
       const stageCount = content?.stages.length ?? (await this.authored.count(transaction, party.gameId));
-      const {
-        rows: [clock],
-      } = await transaction.execute<{ now: number }>(
-        sql`SELECT floor(extract(epoch from clock_timestamp()) * 1000)::bigint AS now`,
-      );
+      const databaseTimeMs = await lockPartyAuthority(transaction, authority);
       return {
         partyId: party.id,
         pin: party.pin,
@@ -117,7 +115,7 @@ export class DrizzlePartyProjectionReader implements PartyProjectionReader {
         content,
         stageCount,
         runtime: persistedPartyLifecycle(party, round, content),
-        databaseTimeMs: Number(clock.now),
+        databaseTimeMs,
         round: round ? { id: round.id, state: round.state, scoringExcluded: round.scoringExcluded } : null,
         participants: participants.map((participant) => ({
           id: participant.id,

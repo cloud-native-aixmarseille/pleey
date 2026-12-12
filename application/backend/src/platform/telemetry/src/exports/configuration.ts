@@ -1,1 +1,5 @@
-export { type OpenTelemetryConfig, TelemetryConfiguration } from '../configuration/telemetry-configuration.js';
+export {
+  type AutoscalingObservationIdentity,
+  type OpenTelemetryConfig,
+  TelemetryConfiguration,
+} from '../configuration/telemetry-configuration.js';

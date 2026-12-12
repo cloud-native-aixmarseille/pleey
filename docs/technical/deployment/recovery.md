@@ -75,6 +75,29 @@ migrations; never point a new PostgreSQL major at an old data directory.
 Restore into a separately provisioned empty database owned by the application
 role. Preserve the old recovery set and original database until verification.
 
+For bundled Compose PostgreSQL, provision the new installation's secrets, including
+its independent `postgres-admin-password`, and start only `postgres` under a new
+Compose project name. This creates a fresh volume, the `postgres` administrator
+and the restricted `pleey` role. Do not start `upgrade` or serving roles before
+restoring the dump. Keep the original project and its volume stopped and intact.
+
+```sh
+docker compose --project-name restored-pleey \
+  --env-file installation.env --env-file compose.images.env \
+  -f docker/compose/production.yaml up -d --wait postgres
+docker compose --project-name restored-pleey \
+  --env-file installation.env --env-file compose.images.env \
+  -f docker/compose/production.yaml exec -T postgres \
+  pg_restore --exit-on-error --single-transaction --no-owner --role=pleey \
+  -U postgres -d pleey < recovery.dump
+```
+
+Use the same new project name for subsequent commands. Restore application
+objects, not the source cluster's administrator roles or grants. An installation
+whose application role was the original PostgreSQL bootstrap superuser requires
+this fresh-cluster procedure before sharing its server with Temporal. PostgreSQL
+does not permit removing superuser status from that bootstrap role.
+
 ```sh
 kubectl -n pleey exec -i NEW_PRIMARY -c postgres -- \
   pg_restore --exit-on-error --no-owner --role=pleey -d RESTORED_DATABASE < recovery.dump
@@ -107,6 +130,9 @@ Accounts, participants, played content, scores, receipts and accepted jobs remai
 Users must sign in again; restored guests cannot recover their former credentials.
 Rerun after a failure while still in maintenance. Ordinary `deploy` and restart
 preserve valid sessions and do not perform disaster invalidation.
+Legacy data conversion finishes before retired columns are removed. Runtime
+initialization and restore invalidation then run against the complete release
+schema, before the data-ready marker permits serving traffic.
 
 For Compose, with the restored database in `installation.env`:
 
@@ -127,7 +153,101 @@ and deploy the matching release images.
 Verify migration completion, readiness and real login/game/media journeys before
 reopening traffic. Application rollback alone never rolls the database back.
 
+## Distributed recovery set
+
+Distributed installations also retain Temporal's persistence and visibility
+databases. Stop fleet control, coordination consumers and Temporal itself, in
+addition to the application writers above, before taking a coordinated logical
+backup. Use the same verified-dump procedure for all three databases and preserve
+the corresponding private objects. For externally managed Temporal, follow its
+provider's recovery procedure and coordinate the recovery point with Pleey.
+
+Restore the engine databases under their original names on a fresh PostgreSQL
+server. Temporal's native schema-version metadata includes the database name.
+Provision restricted roles and empty databases first; restore objects with
+`--no-owner --no-acl --role=OWNER` using the intended owner of each database.
+Preserve the engine cluster identity, history-shard configuration, namespace,
+deployment names and required executable worker versions from the recovery set.
+In Compose, `PLEEY_TEMPORAL_DEPLOYMENT_NAME` preserves the old deployment/task
+queue identity when the new installation uses a different project name.
+
+Rebuild ephemeral discovery and routes: use an empty installation-scoped Valkey
+store and a fresh Compose `realtime-routes` volume. Kubernetes recreates routes
+owned by the replacement Pods. Old worker addresses are not recovery data.
+
+Run the matching upgrade image's `restore` command against Pleey's restored
+database while serving roles remain stopped. It rotates the authority epoch and
+invalidates old worker ownership, transfers and sessions. Then run the matching
+native Temporal schema tasks and start the engine. Require a successful query of
+the retained reconciliation Schedule before enabling Pleey's consumers. For the
+bundled Compose service, use the configured deployment name in this command:
+
+```sh
+docker compose --env-file installation.env --env-file compose.images.env \
+  -f docker/compose/production.yaml -f docker/compose/production.distributed.yaml \
+  run --rm --no-deps --entrypoint sh temporal-namespace /pleey/cli.sh \
+  --command-timeout 10s schedule describe \
+  --schedule-id pleey-DEPLOYMENT_NAME-reconcile-v1
+```
+
+Allow bounded retries while native membership converges; the qualification
+procedure permits up to three minutes. A listening frontend socket or a namespace
+lookup alone does not establish that the engine can dispatch work. If the Schedule
+query still fails, inspect the native membership, matching and database logs and
+keep serving roles stopped. Preserve native engine records and finalizers.
+
+Start the matching release through the normal distributed startup procedure.
+Verify that an unfinished old-epoch workflow cannot change current ownership,
+committed answer receipts remain unchanged, recovered parties pause for their
+host, and old sessions cannot reattach. Reconcile accepted imports/media against
+their matching files as described above before reopening public traffic.
+
 ## Retained Kubernetes data
+
+For a distributed installation, remove coordination workers while their Temporal
+service is still reachable. A single `helm uninstall` can stop the bundled server
+before native worker finalizers finish. Use this ordered maintenance procedure;
+routine autoscaling still uses the automatic lifecycle integration.
+
+1. Stop deployment automation and autoscaling for the affected release. Close
+   new admissions and let its current parties finish. Keep realtime, coordination,
+   the start-delivery pool and fleet control running until accepted operations
+   settle. Do not terminate workflows to make removal appear complete.
+2. Stop frontend/HTTP workloads. Reduce the realtime CloneSet to zero and wait
+   for native drain gates to finish. Stop ordinary-worker pools after their
+   accepted work has settled.
+3. Pause the installation's reconciliation Schedule through the native Temporal
+   CLI. Its ID is `pleey-<TEMPORAL_DEPLOYMENT_NAME>-reconcile-v1`. Verify that no
+   workflows remain running on `<TEMPORAL_DEPLOYMENT_NAME>-coordination-v1`.
+   Keep the server and fleet controller available during this check.
+4. Delete the release-owned `WorkerDeployment`, wait for native finalizers, then
+   delete its `Connection`. Stop fleet control and remove the Helm release only
+   after these deletions succeed. Never clear finalizers to bypass an unavailable
+   Temporal service.
+
+For release `pleey` in namespace `pleey`, with the Temporal CLI configured for
+the installation's address, namespace and authentication:
+
+```sh
+temporal schedule pause --schedule-id 'pleey-pleey/pleey-coordination-reconcile-v1'
+temporal workflow list --query 'ExecutionStatus = "Running" AND TaskQueue = "pleey/pleey-coordination-coordination-v1"'
+```
+
+After the workflow list is empty, with shell error handling enabled:
+
+```sh
+kubectl -n pleey delete workerdeployment/pleey-coordination \
+  --ignore-not-found --wait=true --timeout=7m
+kubectl -n pleey delete connection/pleey-coordination \
+  --ignore-not-found --wait=true --timeout=90s
+kubectl -n pleey scale deployment/pleey-backend-fleet-control --replicas=0
+helm uninstall pleey -n pleey --wait --timeout=3m
+```
+
+Native poller history can delay deletion after all worker Pods have stopped. If
+the wait times out, inspect the controller and Temporal state, leave the server
+running and retry the same deletion. The application stores and shared cluster
+controllers must remain available until removal is verified.
 
 The bundled PostgreSQL Cluster and SeaweedFS data PVCs are retained when the
 application release is removed. Externally provisioned Secrets and shared
@@ -135,6 +255,19 @@ controllers/CRDs/Gateway also remain independently owned. Record their names,
 UIDs and Helm ownership before removal. Reinstall with the same release name,
 namespace, storage settings and Secret references to reconnect the data.
 Changing those identities creates a different installation; it is not recovery.
+
+Reinstall with the retained configuration and matching images, wait for the
+native coordination version to become ready, then explicitly resume the Schedule:
+
+```sh
+temporal schedule unpause --schedule-id 'pleey-pleey/pleey-coordination-reconcile-v1'
+```
+
+Fleet startup preserves an intentional Schedule pause. Verify reachable worker
+routes, application readiness and normal operations before reopening traffic or
+restoring autoscaling/deployment automation. Reinstallation against intact data
+does not rotate the authority epoch or revoke sessions; disaster restoration uses
+the separate `restore` procedure above.
 
 Deletion of the namespace, retained Cluster/PVCs, or provider data is a separate
 destructive action. `helm uninstall` is not a substitute for a backup.

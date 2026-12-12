@@ -6,7 +6,7 @@ import { v7 as uuidv7 } from "uuid";
 import { publicOrigin, resolveGraphqlUrl } from "../helpers/auth";
 import { completeSecurityCheck } from "../helpers/captcha";
 import { executeGraphql } from "../helpers/party";
-import { readPlayerLoad } from "../helpers/player-network";
+import { readPlayerLoad, recordAnswerFeedback } from "../helpers/player-network";
 
 test("preserves private play and durable scores across lost confirmations and an asset failure", async ({
   browser,
@@ -170,21 +170,7 @@ test("preserves private play and durable scores across lost confirmations and an
     await page.getByRole("button", { name: "Start party", exact: true }).click();
     const answer = guest.getByRole("button", { name: "Correct", exact: true });
     await expect(answer).toBeEnabled();
-    await answer.evaluate((button) => {
-      button.addEventListener(
-        "click",
-        () => {
-          performance.mark("answer-click");
-          const observer = new MutationObserver(() => {
-            if (button.getAttribute("aria-busy") !== "true" || !button.textContent?.includes("Sending...")) return;
-            observer.disconnect();
-            requestAnimationFrame(() => performance.measure("answer-feedback", "answer-click"));
-          });
-          observer.observe(button, { attributes: true, childList: true, subtree: true });
-        },
-        { once: true },
-      );
-    });
+    await recordAnswerFeedback(answer);
     const admittedConnections = connections;
     expect(admittedConnections).toBeGreaterThan(0);
     holdConfirmations = true;

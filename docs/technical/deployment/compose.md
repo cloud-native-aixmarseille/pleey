@@ -25,6 +25,7 @@ ports stay private. Provision these files in the secrets directory:
 | Files                               | Contents                                                                                                    |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `postgres-password`, `database-url` | Matching password and `postgresql://pleey:PASSWORD@postgres:5432/pleey` URI; URL-encode password characters |
+| `postgres-admin-password`           | Independent PostgreSQL bootstrap administrator password; never mounted into serving roles                   |
 | `better-auth-secret`                | Cryptographically random secret containing at least 32 bytes                                                |
 | `tls.crt`, `tls.key`                | Valid certificate chain for the public domain and matching private key                                      |
 
@@ -45,7 +46,9 @@ The `upgrade` task completes before serving roles start. Each role checks the
 committed schema before becoming ready. Check `logs upgrade`, then the
 failing role's logs if startup fails. HTTP and realtime each allow ten database
 connections; the ordinary worker allows five. Budget additional connections when
-changing replica counts. Run exactly one realtime instance in this release.
+changing replica counts. Run exactly one realtime instance when distributed
+parties are disabled. The application database role has no cluster-administration
+privileges; database provisioning uses the separate administrator credential.
 
 For an existing installation, follow [maintenance and recovery](recovery.md)
 before upgrading. Retained media requires the same durable storage overlay on
@@ -70,17 +73,17 @@ for that installation. They enable the capability and configure only its require
 services and credentials. Capabilities are resolved at process startup; recreate
 all serving roles after changing them.
 
-| Capability | Additional Compose file                  | Additional settings and secret files                                                                |
-| ---------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Media      | `docker/compose/production.media.yaml`   | Also include one storage overlay below                                                              |
-| Imports    | `docker/compose/production.imports.yaml` | Also include one storage overlay below                                                              |
-| Email      | `docker/compose/production.email.yaml`   | `PLEEY_SMTP_HOST`, `PLEEY_SMTP_FROM`, optional port/security settings; `smtp-user`, `smtp-password` |
-| CAPTCHA    | `docker/compose/production.captcha.yaml` | `cap-secret`, `valkey-url`, `valkey.conf`                                                           |
+| Capability          | Additional Compose file                      | Additional settings and secret files                                                                |
+| ------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Media               | `docker/compose/production.media.yaml`       | Also include one storage overlay below                                                              |
+| Imports             | `docker/compose/production.imports.yaml`     | Also include one storage overlay below                                                              |
+| Email               | `docker/compose/production.email.yaml`       | `PLEEY_SMTP_HOST`, `PLEEY_SMTP_FROM`, optional port/security settings; `smtp-user`, `smtp-password` |
+| CAPTCHA             | `docker/compose/production.captcha.yaml`     | `cap-secret`, `valkey-url`, `valkey.conf`                                                           |
+| Distributed parties | `docker/compose/production.distributed.yaml` | See distributed setup below; requires Valkey, Temporal and fleet control                            |
 
 For example, append `-f docker/compose/production.storage.yaml -f docker/compose/production.media.yaml`
 after the base file to enable media with S3 storage. Append
 `-f docker/compose/production.imports.yaml` to enable imports using that same store.
-Distributed parties are unavailable in this release.
 
 ### File storage
 
@@ -137,6 +140,124 @@ user pleey on >PROVISIONED_PASSWORD ~* &* +@all
 `cap-secret` is an independent random secret of at least 32 bytes. To use external
 Valkey, set `PLEEY_BUNDLED_VALKEY_REPLICAS=0` and provide its authenticated URI
 in `valkey-url`.
+
+## Distributed parties
+
+Use the distributed overlay with the same project name for every invocation.
+The host running release commands needs the supported Node version and the
+native `flock` command. Run those commands from one management host using one
+persistent state directory per installation. The directory serializes Compose
+changes; party ownership remains in PostgreSQL.
+
+The Temporal deployment name defaults to `<COMPOSE_PROJECT_NAME>-coordination`.
+Set `PLEEY_TEMPORAL_DEPLOYMENT_NAME` explicitly when recovering under a different
+Compose project name. Preserve the original value and namespace so retained
+workflows keep their existing task queues and version routing.
+
+Add these installation settings:
+
+```dotenv
+COMPOSE_PROJECT_NAME=pleey
+PLEEY_REALTIME_REPLICAS=2
+PLEEY_DOCKER_SOCKET_GID=REPLACE_WITH_SOCKET_GROUP_ID
+```
+
+Read the socket's group with `stat -c %g /var/run/docker.sock`. Only fleet control
+mounts that socket; it requires permission to inspect containers and execute
+their bounded lifecycle command. Treat its Docker access as host administration.
+Realtime, HTTP and ordinary workers receive no platform credentials.
+
+Provision `fleet-control-token` and `temporal-postgresql-password` as independent
+random secrets. Provision the Valkey files described above, even when CAPTCHA is
+disabled. The bundled Temporal service uses separate persistence and visibility
+databases and a restricted role on the existing PostgreSQL server. Its schema
+and namespace tasks run before distributed workers start.
+
+For a fresh installation:
+
+```sh
+docker compose --env-file installation.env --env-file compose.images.env \
+  -f docker/compose/production.yaml -f docker/compose/production.distributed.yaml \
+  up -d
+node docker/compose/distributed.mjs coordination /srv/pleey/compose-state \
+  --env-file installation.env --env-file compose.images.env \
+  -f docker/compose/production.yaml -f docker/compose/production.distributed.yaml
+docker compose --env-file installation.env --env-file compose.images.env \
+  -f docker/compose/production.yaml -f docker/compose/production.distributed.yaml \
+  up -d --wait --wait-timeout 240
+```
+
+The second command starts an immutable coordination version and promotes it
+through Temporal's native API. Wait for all realtime processes only after that
+registration: initial routing may require the native reconciliation schedule.
+Keep the release's `PLEEY_RELEASE_VERSION` and
+matching image references from `compose.images.env`; a build identifier cannot
+be reused for different code. The dedicated short pg-boss pool delivers
+coordination starts separately from ordinary background processing.
+
+Traefik routes each live room to its worker. Fleet control publishes its
+installation-owned route files atomically and verifies reachability before
+admission. Workers' control endpoints remain on loopback. Several parties share
+each realtime process; increasing the replica count adds placement capacity.
+Healthy parties stay where they are. Sustained occupancy near a configured
+worker budget can trigger one selective handover when another worker has
+headroom. The shared [capacity policy](../architecture/adr/0035-operate-game-workers-with-safe-drain-and-recovery.md#decision)
+requires fresh observations, stabilization and a cooldown; it does not select
+Compose replica counts.
+
+### Change worker counts or replace images
+
+Change `PLEEY_REALTIME_REPLICAS` in the installation settings, then run:
+
+```sh
+node docker/compose/distributed.mjs realtime /srv/pleey/compose-state \
+  --env-file installation.env --env-file compose.images.env \
+  -f docker/compose/production.yaml -f docker/compose/production.distributed.yaml
+```
+
+The command prepares overlap capacity when images or runtime settings change,
+then uses native Compose `pre_stop` hooks to transfer parties before removing
+the exact old container. Reduction may be deferred if the final fleet lacks
+capacity or a dependency is unavailable. The command retries within a bounded
+budget. A failed or interrupted command may have completed some effects; rerun
+it to reconcile current containers and durable operations.
+
+Use the same command with the desired retained count to cancel a deferred
+reduction. The explicit `cancel` action also cancels retained drains. Cancellation
+does not undo a committed party transfer. Forced Engine stops and host loss
+follow crash recovery: parties recover automatically and wait for the host to
+continue.
+
+Compose uses configured replica counts. Load-based count selection is supplied
+by the Kubernetes integration. Use the wrapper for distributed count/image
+changes; direct `up --force-recreate` does not prepare replacement capacity.
+
+### Coordination versions and external services
+
+Run the `coordination` action for a compatible new release before replacing
+realtime processes. It promotes the new version for new operations, retains old
+executables for pinned operations, and removes only versions Temporal reports
+as drained. If its retirement wait expires, the old versions remain available.
+Run the `retire` action with the same arguments to reconcile their removal later.
+Do not delete retained coordination containers or reset workflows to finish an
+upgrade. Database-incompatible releases use the maintenance procedure below.
+
+To use a dedicated PostgreSQL server for bundled Temporal, append
+`docker/compose/temporal.postgresql.yaml`, set
+`PLEEY_TEMPORAL_POSTGRES_HOST`, and provision the configured restricted role and
+both databases there. Use the same `temporal-postgresql-password` secret; the
+application role is not used for Temporal schema changes.
+
+To use an existing Temporal service instead, append
+`docker/compose/temporal.external.yaml`, set `PLEEY_TEMPORAL_ADDRESS` and
+`PLEEY_TEMPORAL_NAMESPACE`, and provision `temporal-api-key`. TLS is enabled by
+default. The namespace must already exist; the overlay checks it and disables
+the bundled server and schema provisioning. An empty API-key file is permitted
+only when the selected service requires no API key.
+
+Keep all selected overlays on subsequent commands. Follow
+[backup and recovery](recovery.md) before changing persistence or installation
+identity.
 
 ## Operations
 

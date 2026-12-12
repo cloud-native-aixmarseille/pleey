@@ -1,0 +1,35 @@
+---
+# Use after production.distributed.yaml for an already provisioned Temporal namespace.
+x-connection: &connection
+  TEMPORAL_ADDRESS: ${PLEEY_TEMPORAL_ADDRESS:?Set the external Temporal address}
+  TEMPORAL_NAMESPACE: ${PLEEY_TEMPORAL_NAMESPACE:?Set the provisioned namespace}
+  TEMPORAL_TLS: ${PLEEY_TEMPORAL_TLS:-true}
+  TEMPORAL_API_KEY_FILE: /run/secrets/temporal-api-key
+services:
+  backend-realtime:
+    environment: *connection
+    secrets: [temporal-api-key]
+  backend-coordination:
+    environment: *connection
+    secrets: [temporal-api-key]
+  backend-worker-coordination:
+    environment: *connection
+    secrets: [temporal-api-key]
+  backend-fleet-control:
+    environment: *connection
+    secrets: [temporal-api-key]
+  temporal-databases:
+    deploy: { replicas: 0 }
+  temporal-schema:
+    deploy: { replicas: 0 }
+  temporal:
+    deploy: { replicas: 0 }
+  temporal-namespace:
+    environment: *connection
+    secrets: [temporal-api-key]
+    depends_on: !reset {}
+    entrypoint: [sh, /pleey/cli.sh]
+    command: [--command-timeout, 10s, operator, namespace, describe]
+secrets:
+  temporal-api-key:
+    file: ${PLEEY_SECRETS_DIRECTORY}/temporal-api-key

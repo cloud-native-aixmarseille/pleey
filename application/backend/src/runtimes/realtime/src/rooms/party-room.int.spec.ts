@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { matchMaker } from '@colyseus/core';
+import { matchMaker, Protocol } from '@colyseus/core';
 import { DatabaseMediaAssetStatus, mediaAssets, questions, requestLimits } from '@pleey/backend-database/schema';
 import { GameErrorCode } from '@pleey/domain/errors';
 import {
@@ -78,15 +78,15 @@ describe('PartyRoom', () => {
     // Arrange + Act + Assert: exercise the native boundary and always release the fixture.
     try {
       await fixture.open(process.env.PLEEY_TEST_DATABASE_URL);
-      const futureClient = await fixture.database.user(true);
+      const previousClient = await fixture.database.user(true);
       await expect(
-        fixture.client(futureClient.headers).joinOrCreate<PartyRoomState>('party', {
-          protocolVersion: PARTY_PROTOCOL_VERSION + 1,
+        fixture.client(previousClient.headers).joinOrCreate<PartyRoomState>('party', {
+          protocolVersion: PARTY_PROTOCOL_VERSION - 1,
           partyId: fixture.party.party.id,
           intent: PartyConnectionIntent.JOIN,
           commandId: uuidv7(),
-          displayName: 'Future client',
-          avatarSeed: 'future',
+          displayName: 'Previous client',
+          avatarSeed: 'previous',
         }),
       ).rejects.toMatchObject({ code: 426, message: 'CLIENT_UPDATE_REQUIRED' });
       const first = await fixture.join((await fixture.database.user(true)).headers);
@@ -105,12 +105,22 @@ describe('PartyRoom', () => {
         roundExecutionId: first.state.common.roundExecutionId,
         selectedActionId: fixture.quiz.answers[0].id,
       };
+      const patches: number[] = [];
+      const receive = first.connection.events.onmessage;
+      first.connection.events.onmessage = (event: MessageEvent<ArrayBuffer>) => {
+        const bytes = new Uint8Array(event.data);
+        if (bytes[0] === Protocol.ROOM_STATE_PATCH) patches.push(bytes.byteLength);
+        return receive?.(event);
+      };
       // Act
       const receipt = await first.request(PartyCommandKind.ANSWER, answer);
       await waitForPartyState(
         first,
         (state) => state.personal.get(playerConnection.participantId)?.selectedActionId === answer.selectedActionId,
       );
+      // One answer changes the revision and the player's selection, not the unchanged party/content snapshot.
+      expect(patches.length).toBeGreaterThan(0);
+      expect(patches.reduce((sum, bytes) => sum + bytes, 0)).toBeLessThan(512);
       expect(first.state.common.phase).toBe('stage');
       await second.request(PartyCommandKind.ANSWER, { ...answer, commandId: uuidv7() });
       await waitForPartyState(first, (state) => state.common.phase === PartyRuntimePhase.RESULT);

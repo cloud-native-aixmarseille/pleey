@@ -24,6 +24,10 @@ export enum PartyCommandKind {
   PASSWORD = "password",
 }
 
+export enum PartyLifecycleMessage {
+  READY = "handover-ready",
+}
+
 export enum PartyRoundState {
   READING = "READING",
   OPEN = "OPEN",
@@ -82,6 +86,7 @@ export interface PartyRealtimePersonal {
 }
 export interface PartyRealtimeState {
   readonly common?: {
+    readonly handoverOperationId?: string;
     readonly partyId: string;
     readonly pin: string;
     readonly isPrivate: boolean;
@@ -132,9 +137,10 @@ export interface PartyRealtimeState {
   readonly connections: ReadonlyMap<string, PartyRealtimeConnection>;
 }
 
-export const PARTY_PROTOCOL_VERSION = 1;
+export const PARTY_PROTOCOL_VERSION = 2;
 
 export interface PartyConnectionRequest {
+  readonly reconnectionProof?: string;
   readonly protocolVersion: number;
   readonly partyId: string;
   readonly intent: PartyConnectionIntent;

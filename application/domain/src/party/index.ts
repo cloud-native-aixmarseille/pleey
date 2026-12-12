@@ -12,6 +12,7 @@ export {
   PartyCommandKind,
   PartyConnectionIntent,
   PartyHostAction,
+  PartyLifecycleMessage,
   PartyMediaStatus,
   PartyParticipantStatus,
   PartyRoundState,

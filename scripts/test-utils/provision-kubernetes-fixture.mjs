@@ -53,10 +53,17 @@ if (process.env.REGISTRY_TOKEN && process.env.REGISTRY_USER) {
 }
 const password = generate();
 const valkeyPassword = generate();
+const temporalPassword = generate();
 const accessKey = generate();
 const secretKey = generate();
 secret("pleey", "pleey-postgresql-bootstrap", { username: "pleey", password }, "kubernetes.io/basic-auth");
 secret("pleey", "pleey-valkey", { password: valkeyPassword });
+secret(
+  "pleey",
+  "pleey-temporal-postgresql",
+  { username: "temporal", password: temporalPassword },
+  "kubernetes.io/basic-auth",
+);
 secret("pleey", "pleey-storage", {
   seaweedfs_s3_config: JSON.stringify({
     identities: [
@@ -73,6 +80,7 @@ secret("pleey", "pleey-runtime", {
   VALKEY_URL: `redis://default:${valkeyPassword}@pleey-valkey:6379`,
   BETTER_AUTH_SECRET: generate(),
   CAP_SECRET: generate(),
+  FLEET_CONTROL_TOKEN: generate(),
   FILE_STORAGE_S3_ACCESS_KEY_ID: accessKey,
   FILE_STORAGE_S3_SECRET_ACCESS_KEY: secretKey,
 });
@@ -173,7 +181,7 @@ writeFileSync(
           caBundleSecret: { name: "pleey-postgresql-ca", key: "ca.crt" },
         },
         roles: Object.fromEntries(
-          ["http", "realtime", "worker", "bundle", "admin", "upgrade"].map((role) => [
+          ["http", "realtime", "worker", "bundle", "admin", "upgrade", "coordination", "fleet-control"].map((role) => [
             role,
             {
               image: image(role === "upgrade" ? role : `backend-${role}`),

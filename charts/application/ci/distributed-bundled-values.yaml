@@ -1,0 +1,29 @@
+# Overlay on distributed-values.yaml. Credentials are provisioned before Helm.
+backend:
+  config:
+    environment:
+      TEMPORAL_ADDRESS: pleey-temporal-frontend.pleey.svc.cluster.local:7233
+postgresql:
+  cluster:
+    postgresql:
+      parameters:
+        max_connections: "200"
+    roles:
+      - name: temporal
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        passwordSecret: {name: pleey-temporal-postgresql}
+  databases:
+    - name: temporal
+      owner: temporal
+      databaseReclaimPolicy: retain
+    - name: temporal_visibility
+      owner: temporal
+      databaseReclaimPolicy: retain
+valkey:
+  enabled: true
+temporal:
+  enabled: true

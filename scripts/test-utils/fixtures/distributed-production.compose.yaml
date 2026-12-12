@@ -1,0 +1,15 @@
+---
+# Only the explicitly disposable qualification fixture uses host loopback access.
+services:
+  postgres:
+    ports: ["127.0.0.1::5432"]
+  temporal:
+    ports: ["127.0.0.1::7233"]
+  backend-fleet-control:
+    environment:
+      FLEET_ROUTE_PROBE_ORIGIN: https://gateway:8443
+      NODE_EXTRA_CA_CERTS: /run/secrets/tls.crt
+    secrets: [tls.crt]
+networks:
+  proxy:
+    ipam: !reset {}

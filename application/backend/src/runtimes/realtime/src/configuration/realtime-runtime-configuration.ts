@@ -1,4 +1,7 @@
+import type { DistributedRealtimeConfiguration } from './distributed-realtime-configuration.js';
+
 export interface RealtimeRuntimeConfiguration {
+  readonly distributed?: DistributedRealtimeConfiguration;
   readonly port: number;
   readonly mediaEnabled?: boolean;
   readonly commandFingerprintSecret: string;

@@ -34,6 +34,7 @@ export class DrizzleRecoverParty implements RecoverParty {
           )[0] ?? null)
         : null;
       if (party.currentRoundExecutionId && !round) throw new OperationalError('PARTY_RECONSTRUCTION_INVALID');
+      await lockPartyAuthority(transaction, authority, 'update');
       const decision = this.policy.decide(party.endedAt !== null, round?.state ?? null);
       if (decision && round) {
         if (decision.round) {

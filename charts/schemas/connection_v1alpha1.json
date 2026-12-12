@@ -1,0 +1,93 @@
+{
+  "properties": {
+    "apiVersion": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "metadata": {
+      "type": "object"
+    },
+    "spec": {
+      "properties": {
+        "apiKeySecretRef": {
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "name": {
+              "default": "",
+              "type": "string"
+            },
+            "optional": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "key"
+          ],
+          "type": "object",
+          "x-kubernetes-map-type": "atomic"
+        },
+        "hostPort": {
+          "pattern": "^([a-zA-Z0-9.-]+:[0-9]+|(dns|xds|passthrough)://[a-zA-Z0-9._/:-]+)$",
+          "type": "string"
+        },
+        "mutualTLSSecretRef": {
+          "properties": {
+            "name": {
+              "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "tls": {
+          "properties": {
+            "caCertSecretRef": {
+              "properties": {
+                "name": {
+                  "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            },
+            "serverName": {
+              "pattern": "^[a-zA-Z0-9.-]+$",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "hostPort"
+      ],
+      "type": "object",
+      "x-kubernetes-validations": [
+        {
+          "message": "Only one of mutualTLSSecretRef or apiKeySecretRef may be set",
+          "rule": "!(has(self.mutualTLSSecretRef) && has(self.apiKeySecretRef))"
+        },
+        {
+          "message": "tls.caCertSecretRef cannot be combined with mutualTLSSecretRef; bundle the CA into that secret's own ca.crt key instead",
+          "rule": "!(has(self.mutualTLSSecretRef) && has(self.tls) && has(self.tls.caCertSecretRef))"
+        }
+      ]
+    },
+    "status": {
+      "type": "object"
+    }
+  },
+  "type": "object",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "description": "From the upstream connections.temporal.io CRD. "
+}

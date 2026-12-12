@@ -1,0 +1,39 @@
+{{- define "pleey.backend.autoscaling" -}}
+minReplicas: {{ .minReplicas }}
+maxReplicas: {{ .maxReplicas }}
+metrics: {{ toYaml .metrics | nindent 2 }}
+behavior: {{ toYaml .behavior | nindent 2 }}
+{{- end -}}
+{{- if and .Values.roles.realtime.enabled .Values.roles.realtime.autoscaling.enabled }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "pleey.backend.name" . }}-backend-realtime
+  labels:
+    {{- include "pleey.backend.roleLabels" (dict "root" . "role" "realtime") | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps.kruise.io/v1alpha1
+    kind: CloneSet
+    name: {{ include "pleey.backend.name" . }}-backend-realtime
+  {{- include "pleey.backend.autoscaling" .Values.roles.realtime.autoscaling | nindent 2 }}
+---
+{{- end }}
+{{- if and .Values.roles.coordination.enabled .Values.roles.coordination.autoscaling.enabled }}
+apiVersion: temporal.io/v1alpha1
+kind: WorkerResourceTemplate
+metadata:
+  name: {{ include "pleey.backend.name" . }}-coordination-autoscaling
+  labels:
+    {{- include "pleey.backend.roleLabels" (dict "root" . "role" "coordination") | nindent 4 }}
+spec:
+  workerDeploymentRef:
+    name: {{ include "pleey.backend.name" . }}-coordination
+  # Native controller attaches and retires one scaler per executable version.
+  template:
+    apiVersion: autoscaling/v2
+    kind: HorizontalPodAutoscaler
+    spec:
+      scaleTargetRef: {}
+      {{- include "pleey.backend.autoscaling" .Values.roles.coordination.autoscaling | nindent 6 }}
+{{- end }}

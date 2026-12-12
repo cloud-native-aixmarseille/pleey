@@ -42,11 +42,6 @@ export class DrizzlePartyTimerPersistence implements PartyTimerPersistence {
         .where(and(eq(roundExecutions.id, roundExecutionId), eq(roundExecutions.partyId, party.id)))
         .for('update');
       if (!round) return false;
-      const {
-        rows: [clock],
-      } = await transaction.execute<{ now: number }>(
-        sql`SELECT floor(extract(epoch from clock_timestamp()) * 1000)::bigint AS now`,
-      );
       let counts = { admitted: 0, answered: 0 };
       if (event === PartyTimerEvent.COMPLETE) {
         // Read durable membership and answer counts under the same lock as every party mutation.
@@ -59,12 +54,15 @@ export class DrizzlePartyTimerPersistence implements PartyTimerPersistence {
           FROM party_participants p WHERE p.party_id = ${party.id} AND p.status = ${PartyParticipantStatus.ADMITTED}`);
         counts = observed;
       }
+      // The party/round locks may outwait a valid lease. Recheck authority and
+      // capture the decision clock only after every potentially blocking read.
+      const nowMs = await lockPartyAuthority(transaction, authority);
       const decision = this.policy.decide(
         {
           status: PartyStatus[party.status.toUpperCase() as keyof typeof PartyStatus],
           phase: party.phase,
           roundState: round.state,
-          nowMs: Number(clock.now),
+          nowMs,
           readingEndsAtMs: round.readingEndsAt?.getTime() ?? null,
           closesAtMs: round.closesAt?.getTime() ?? null,
           allowOptionChangeAfterVoting: Boolean(

@@ -2,9 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ValkeyCaptchaFixture } from '../../test-utils/fixtures/integration/valkey-captcha.fixture.js';
 
 const valkeyUrl = process.env.CAPTCHA_TEST_VALKEY_URL;
-const describeWithValkey = valkeyUrl ? describe : describe.skip;
-
-describeWithValkey('ValkeyCaptchaStore', () => {
+describe.skipIf(!valkeyUrl)('ValkeyCaptchaStore', () => {
   it('atomically rejects duplicate nonces across independent connections and expires them', async () => {
     // Arrange
     const fixture = new ValkeyCaptchaFixture(valkeyUrl ?? '');

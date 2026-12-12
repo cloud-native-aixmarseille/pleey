@@ -130,6 +130,7 @@ export class PostgresReleaseUpgrade extends ReleaseUpgrade {
     private readonly database: PostgresDatabase,
     private readonly convertData: (database: Database) => Promise<void>,
     private readonly checkPrerequisites: (database: Database) => Promise<void>,
+    private readonly initializeRuntime: (database: Database) => Promise<void>,
     private readonly signal: AbortSignal,
   ) {
     super();
@@ -159,9 +160,14 @@ export class PostgresReleaseUpgrade extends ReleaseUpgrade {
         convertData: async () => {
           await this.convertData(target);
         },
-        verifyAndActivate: async () => {
+        completeSchema: async () => {
           // Native SQL asserts conversion completeness, archives old context and retires old columns atomically.
           await migratePostgres(target, { migrationsFolder: migrationDirectory });
+        },
+        initializeRuntime: async () => {
+          await this.initializeRuntime(target);
+        },
+        verifyAndActivate: async () => {
           this.signal.throwIfAborted();
           await target
             .insert(tables.installationState)

@@ -761,9 +761,116 @@ export const partyOwnership = pgTable(
     leaseToken: text('lease_token'),
     generation: bigint({ mode: 'number' }).notNull().default(0),
     recoveredGeneration: bigint('recovered_generation', { mode: 'number' }).notNull().default(0),
+    transferId: uuid('transfer_id').references((): AnyPgColumn => partyTransfers.id, { onDelete: 'restrict' }),
     expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'date' }).notNull(),
   },
   (table) => [index('party_ownership_expiry_idx').on(table.expiresAt)],
+);
+
+export const workerInstances = pgTable(
+  'worker_instances',
+  {
+    id: uuid().primaryKey(),
+    installationId: uuid('installation_id').notNull(),
+    platformReference: text('platform_reference').notNull(),
+    processId: text('process_id').notNull(),
+    releaseId: text('release_id').notNull(),
+    publicAddress: text('public_address').notNull(),
+    generation: bigint({ mode: 'number' }).notNull().default(1),
+    admission: text().notNull(),
+    drainId: uuid('drain_id').references((): AnyPgColumn => workerDrains.id, { onDelete: 'restrict' }),
+    routeReady: boolean('route_ready').notNull().default(false),
+    registeredAt: timestamp('registered_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('worker_instances_installation_idx').on(table.installationId, table.id),
+    index('worker_instances_reconciliation_idx')
+      .on(table.installationId, table.id)
+      .where(sql`${table.admission} <> 'RETIRED' OR ${table.routeReady}`),
+    check(
+      'worker_instances_generation_check',
+      sql`${table.generation} > 0 AND ${table.generation} <= 9007199254740991`,
+    ),
+    check(
+      'worker_instances_admission_check',
+      sql`${table.admission} IN ('STARTING', 'SERVING', 'DRAINING', 'RETIRED')`,
+    ),
+  ],
+);
+
+export const workerDrains = pgTable(
+  'worker_drains',
+  {
+    id: uuid().primaryKey(),
+    installationId: uuid('installation_id').notNull(),
+    workerInstanceId: uuid('worker_instance_id')
+      .notNull()
+      .references((): AnyPgColumn => workerInstances.id, { onDelete: 'restrict' }),
+    generation: bigint({ mode: 'number' }).notNull(),
+    state: text().notNull(),
+    cancellationRequested: boolean('cancellation_requested').notNull().default(false),
+    deferral: text(),
+    coordinationStartedAt: timestamp('coordination_started_at', { withTimezone: true, mode: 'date' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    terminalAt: timestamp('terminal_at', { withTimezone: true, mode: 'date' }),
+  },
+  (table) => [
+    index('worker_drains_installation_idx').on(table.installationId, table.terminalAt),
+    uniqueIndex('worker_drains_active_worker_key').on(table.workerInstanceId).where(sql`${table.terminalAt} IS NULL`),
+    check(
+      'worker_drains_state_check',
+      sql`${table.state} IN ('REQUESTED', 'DRAINING', 'DEFERRED', 'CANCELED', 'COMPLETED')`,
+    ),
+  ],
+);
+
+export const partyTransfers = pgTable(
+  'party_transfers',
+  {
+    id: uuid().primaryKey(),
+    installationId: uuid('installation_id').notNull(),
+    partyId: uuid('party_id')
+      .notNull()
+      .references((): AnyPgColumn => parties.id, { onDelete: 'restrict' }),
+    drainId: uuid('drain_id').references((): AnyPgColumn => workerDrains.id, { onDelete: 'restrict' }),
+    kind: text().notNull(),
+    state: text().notNull(),
+    sourceWorkerInstanceId: uuid('source_worker_instance_id').references((): AnyPgColumn => workerInstances.id, {
+      onDelete: 'restrict',
+    }),
+    sourceRoomId: text('source_room_id'),
+    destinationWorkerInstanceId: uuid('destination_worker_instance_id').references(
+      (): AnyPgColumn => workerInstances.id,
+      { onDelete: 'restrict' },
+    ),
+    destinationRoomId: text('destination_room_id'),
+    destinationWorkerGeneration: bigint('destination_worker_generation', { mode: 'number' }),
+    sourceGeneration: bigint('source_generation', { mode: 'number' }).notNull(),
+    destinationGeneration: bigint('destination_generation', { mode: 'number' }),
+    previouslyRunning: boolean('previously_running').notNull().default(false),
+    controllers: jsonb().notNull().default([]),
+    activatedAt: timestamp('activated_at', { withTimezone: true, mode: 'date' }),
+    resumeAfter: timestamp('resume_after', { withTimezone: true, mode: 'date' }),
+    sourceSettled: boolean('source_settled').notNull().default(false),
+    coordinationStartedAt: timestamp('coordination_started_at', { withTimezone: true, mode: 'date' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    terminalAt: timestamp('terminal_at', { withTimezone: true, mode: 'date' }),
+  },
+  (table) => [
+    uniqueIndex('party_transfers_active_party_key').on(table.partyId).where(sql`${table.terminalAt} IS NULL`),
+    index('party_transfers_drain_idx').on(table.drainId),
+    index('party_transfers_party_generation_idx').on(table.partyId, table.destinationGeneration),
+    index('party_transfers_reconciliation_idx').on(table.installationId, table.terminalAt, table.createdAt),
+    check('party_transfers_kind_check', sql`${table.kind} IN ('HANDOVER', 'RECOVERY')`),
+    check(
+      'party_transfers_state_check',
+      sql`${table.state} IN ('REQUESTED', 'PREPARED', 'FINISHING', 'TRANSFERRED', 'ACTIVE', 'COMPLETED', 'CANCELED')`,
+    ),
+    check(
+      'party_transfers_different_workers_check',
+      sql`${table.sourceWorkerInstanceId} IS NULL OR ${table.destinationWorkerInstanceId} IS NULL OR ${table.sourceWorkerInstanceId} <> ${table.destinationWorkerInstanceId}`,
+    ),
+  ],
 );
 
 export const identityTransfers = pgTable(

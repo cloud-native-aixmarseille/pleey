@@ -47,6 +47,8 @@ def check_credentials(scenario, workloads):
     """Keep role-specific secrets out of unrelated processes."""
     roles = {pod["containers"][0]["name"] for pod in workloads.values()}
     expected_roles = {"backend-http", "backend-realtime", "backend-worker"}
+    if scenario.startswith("distributed"):
+        expected_roles.update({"backend-coordination", "backend-fleet-control"})
     if scenario == "bundle":
         expected_roles = {"backend-bundle"}
     assert roles == expected_roles
@@ -61,8 +63,13 @@ def check_credentials(scenario, workloads):
         )
         exposed = {item["name"] for item in environment if item["name"].endswith("_FILE")}
         required = {"DATABASE_URL_FILE"}
-        if role != "backend-worker":
+        if role in ("backend-http", "backend-realtime", "backend-bundle"):
             required.add("BETTER_AUTH_SECRET_FILE")
+        if scenario.startswith("distributed"):
+            if role in ("backend-http", "backend-realtime"):
+                required.add("VALKEY_URL_FILE")
+            if role in ("backend-realtime", "backend-coordination", "backend-fleet-control"):
+                required.add("FLEET_CONTROL_TOKEN_FILE")
         if scenario in (
             "capabilities",
             "external-services",
@@ -81,6 +88,42 @@ def check_credentials(scenario, workloads):
             if "email" in queues:
                 required.update({"SMTP_USER_FILE", "SMTP_PASSWORD_FILE"})
         assert exposed == required, f"Unexpected credentials for {scenario}/{name}: {exposed}"
+
+
+def check_distributed_resources(scenario, objects, workloads):
+    """Check native distributed controllers and their credential boundaries."""
+    check_credentials(scenario, workloads)
+    controllers = {r["kind"]: r for r in objects if r["kind"] in ("CloneSet", "WorkerDeployment")}
+    assert set(controllers) == {"CloneSet", "WorkerDeployment"}
+    fleet = next(
+        resource
+        for resource in objects
+        if resource["kind"] == "Deployment"
+        if resource["metadata"]["name"].endswith("-fleet-control")
+    )
+    assert fleet["spec"]["replicas"] == 1 and fleet["spec"]["strategy"]["type"] == "Recreate"
+    for name, pod in workloads.items():
+        native_credentials = [v for v in pod["volumes"] if v["name"] == "kubernetes-api"]
+        assert bool(native_credentials) == name.endswith("-fleet-control")
+        assert pod["automountServiceAccountToken"] is False
+    hook = controllers["CloneSet"]["spec"]["lifecycle"]["preDelete"]
+    assert hook == {"labelsHandler": {"pleey.io/drain-required": "true"}, "markPodNotReady": False}
+    realtime = controllers["CloneSet"]["spec"]["template"]["spec"]["containers"][0]
+    assert "preStop" in realtime["lifecycle"]
+    coordinator = controllers["WorkerDeployment"]["spec"]["deployment"]
+    coordinator_environment = coordinator["template"]["spec"]["containers"][0]["env"]
+    assert not {
+        "TEMPORAL_ADDRESS",
+        "TEMPORAL_NAMESPACE",
+        "TEMPORAL_DEPLOYMENT_NAME",
+        "TEMPORAL_WORKER_BUILD_ID",
+        "TEMPORAL_TLS",
+    } & {v["name"] for v in coordinator_environment}
+    if scenario == "distributed-autoscaling":
+        assert "replicas" not in controllers["CloneSet"]["spec"]
+        assert "replicas" not in controllers["WorkerDeployment"]["spec"]["deployment"]
+        assert len([r for r in objects if r["kind"] == "HorizontalPodAutoscaler"]) == 1
+        assert len([r for r in objects if r["kind"] == "WorkerResourceTemplate"]) == 1
 
 
 def check_resources(scenario, objects):
@@ -110,9 +153,18 @@ def check_resources(scenario, objects):
     workloads = {
         r["metadata"]["name"]: r["spec"]["template"]["spec"]
         for r in objects
-        if r["kind"] == "Deployment"
+        if r["kind"] in ("Deployment", "CloneSet")
         and r["metadata"].get("labels", {}).get("app.kubernetes.io/name", "").startswith("backend-")
     }
+    workloads.update(
+        {
+            resource["metadata"]["name"]: resource["spec"]["deployment"]["template"]["spec"]
+            for resource in objects
+            if resource["kind"] == "WorkerDeployment"
+        }
+    )
+    if scenario.startswith("distributed"):
+        check_distributed_resources(scenario, objects, workloads)
     if scenario in (
         "default",
         "bundle",
@@ -247,6 +299,8 @@ def main():
         "backend.roles.worker.image",
         "backend.roles.bundle.image",
         "backend.roles.admin.image",
+        "backend.roles.coordination.image",
+        "backend.roles.fleet-control.image",
         "backend.roles.upgrade.image",
         "frontend-web.image",
     )
@@ -256,6 +310,26 @@ def main():
         digest_arguments.extend(("--set-string", f"{path}.tag=,{path}.digest={digest}"))
     scenarios = {
         "default": (),
+        "distributed": ("-f", "charts/application/ci/distributed-values.yaml"),
+        "distributed-bundled": (
+            "-f",
+            "charts/application/ci/distributed-values.yaml",
+            "-f",
+            "charts/application/ci/distributed-bundled-values.yaml",
+        ),
+        "distributed-autoscaling": (
+            "-f",
+            "charts/application/ci/distributed-values.yaml",
+            "--set",
+            "backend.roles.realtime.autoscaling.enabled=true",
+            "--set",
+            "backend.roles.coordination.autoscaling.enabled=true",
+            "--set-string",
+            (
+                "backend.config.environment.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT="
+                "http://metrics.monitoring:4318/v1/metrics"
+            ),
+        ),
         **storage_scenarios(directory),
         "capabilities": ("-f", "charts/application/ci/capabilities-values.yaml"),
         "bundle": (
@@ -310,7 +384,22 @@ def main():
         (
             "--set",
             "backend.roles.realtime.replicas=2",
-        ),  # Distributed-party ownership is introduced in Phase 04.
+        ),  # Multiple realtime processes require the distributed capability.
+        ("--set", "backend.roles.realtime.autoscaling.enabled=true"),
+        ("--set", "backend.roles.fleet-control.enabled=true"),
+        ("--set", "backend.roles.coordination.enabled=true"),
+        (
+            "-f",
+            "charts/application/ci/distributed-values.yaml",
+            "--set",
+            "backend.roles.fleet-control.replicas=2",
+        ),
+        (
+            "-f",
+            "charts/application/ci/distributed-values.yaml",
+            "--set",
+            "backend.roles.worker.pools.coordination.queues[1]=maintenance",
+        ),
         ("--set", "backend.roles.bundle.replicas=2"),
         ("--set", "backend.roles.bundle.enabled=true"),
         (

@@ -16,10 +16,22 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      statuses: read
     outputs:
       tag: ${{ steps.plan-release.outputs.tag }}
       name: ${{ steps.plan-release.outputs.name }}
     steps:
+      - name: Require workstation capacity qualification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_REVISION: ${{ github.sha }}
+        run: |
+          qualified=$(gh api "repos/$GH_REPO/commits/$SOURCE_REVISION/status" --jq '.statuses | any(.context == "capacity/workstation" and .state == "success" and (.target_url // "") != "")')
+          if [[ "$qualified" != true ]]; then
+            echo '::error::Run the workstation capacity qualification for this exact commit and record its evidence before starting a release.'
+            exit 1
+          fi
       - id: plan-release
         uses: hoverkraft-tech/ci-github-publish/actions/release/plan@bf24f894f60a3def62a8750f3964d05acb052c11 # 3.1.2
         with:

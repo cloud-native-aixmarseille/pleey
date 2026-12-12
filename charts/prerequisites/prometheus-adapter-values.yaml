@@ -1,0 +1,19 @@
+# Merge these rules into the shared adapter; do not install competing metrics API servers.
+rules:
+  custom:
+    - seriesQuery: '{__name__=~"^pleey:realtime_(room|connection)_occupancy$",namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+          pod: {resource: pod}
+      name: {matches: '^pleey:(.*)$', as: 'pleey_${1}'}
+      metricsQuery: 'max by (<<.GroupBy>>) (<<.Series>>{<<.LabelMatchers>>})'
+  external:
+    - seriesQuery: 'pleey:coordination_demand{namespace!="",temporal_namespace!="",temporal_worker_deployment_name!="",temporal_worker_build_id!="",task_type!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+      name: {matches: '^pleey:(.*)$', as: 'pleey_${1}'}
+      metricsQuery: >-
+        max by (namespace, temporal_namespace, temporal_worker_deployment_name, temporal_worker_build_id, task_type)
+        (<<.Series>>{<<.LabelMatchers>>})

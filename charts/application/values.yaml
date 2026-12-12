@@ -47,6 +47,21 @@ networkPolicy:
         - protocol: TCP
           port: 8333
   externalEgress: []
+  # Required for distributed parties when NetworkPolicy is enabled. Supply the
+  # actual Kubernetes API endpoint CIDR and port for this cluster.
+  fleetApiEgress: []
+  temporalEgress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: temporal
+              app.kubernetes.io/component: frontend
+      ports: [{protocol: TCP, port: 7233}]
+  temporalControllerPeers:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: temporal-system}
+      podSelector:
+        matchLabels: {app.kubernetes.io/name: temporal-worker-controller}
 postgresql:
   enabled: true
   nameOverride: postgresql
@@ -75,6 +90,110 @@ postgresql:
     postgresql:
       parameters:
         max_connections: "100"
+temporal:
+  enabled: false
+  serviceAccount:
+    create: false
+    name: pleey-temporal
+  extraObjects:
+    - |
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata: {name: pleey-temporal}
+      automountServiceAccountToken: false
+  server:
+    image:
+      tag: 1.32.3@sha256:58396de462cc6bba5fc9590412ca1a1e7a112f2a1ae048b1db93b0ca5d8aa3a3
+    replicaCount: 1
+    securityContext: &temporal-pod-security
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+      seccompProfile: {type: RuntimeDefault}
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {cpu: "2", memory: 1Gi}
+    additionalVolumes:
+      - name: generated-config
+        emptyDir: {sizeLimit: 16Mi}
+      - name: database-ca
+        secret:
+          secretName: pleey-postgresql-ca
+          items: [{key: ca.crt, path: ca.crt}]
+    additionalVolumeMounts:
+      - {name: generated-config, mountPath: /etc/temporal/config}
+      - {name: database-ca, mountPath: /etc/pleey/database-ca, readOnly: true}
+    config:
+      logLevel: info
+      persistence:
+        numHistoryShards: 128
+        datastores:
+          default:
+            sql:
+              <<: &temporal-database
+                createDatabase: false
+                manageSchema: true
+                pluginName: postgres12
+                connectAddr: pleey-postgresql-rw:5432
+                connectProtocol: tcp
+                user: temporal
+                existingSecret: pleey-temporal-postgresql  # checkov:skip=CKV_SECRET_6:Kubernetes Secret name, not a credential.
+                secretKey: password
+                maxConnLifetime: 1h
+                tls:
+                  enabled: true
+                  caFile: /etc/pleey/database-ca/ca.crt
+                  serverName: pleey-postgresql-rw
+                  enableHostVerification: true
+              databaseName: temporal
+              maxConns: 5
+              maxIdleConns: 5
+          visibility:
+            sql:
+              <<: *temporal-database
+              databaseName: temporal_visibility
+              maxConns: 3
+              maxIdleConns: 3
+      namespaces:
+        create: true
+        useHelmHooks: false
+        namespace:
+          - {name: pleey, retention: 3d}
+    frontend:
+      containerSecurityContext: &temporal-container-security
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: [ALL]}
+    history:
+      containerSecurityContext: *temporal-container-security
+    matching:
+      containerSecurityContext: *temporal-container-security
+    worker:
+      containerSecurityContext: *temporal-container-security
+  admintools:
+    enabled: false
+    image:
+      tag: 1.32.3@sha256:3543f8b37ea077e2a220e56644ddb87024ad1b4311d217de57faed0b49ef40d5
+    additionalVolumes:
+      - name: database-ca
+        secret:
+          secretName: pleey-postgresql-ca
+          items: [{key: ca.crt, path: ca.crt}]
+    additionalVolumeMounts:
+      - {name: database-ca, mountPath: /etc/pleey/database-ca, readOnly: true}
+  web:
+    enabled: false
+  schema:
+    useHelmHooks: false
+    backoffLimit: 6
+    activeDeadlineSeconds: 600
+    ttlSecondsAfterFinished: 86400
+    securityContext: *temporal-pod-security
+    containerSecurityContext: *temporal-container-security
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+      limits: {cpu: "1", memory: 512Mi}
 valkey:
   enabled: false
   image:
@@ -115,6 +234,7 @@ valkey:
                   values:
                     - backend-http
                     - backend-bundle
+                    - backend-realtime
         ports:
           - protocol: TCP
             port: 6379

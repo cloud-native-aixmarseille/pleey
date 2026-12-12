@@ -1,0 +1,42 @@
+# Optional upstream prometheus-community/prometheus settings. Merge into existing
+# monitoring when available; Pleey does not install or own shared metrics services.
+server:
+  extraFlags: [web.enable-lifecycle, web.enable-otlp-receiver]
+  global:
+    scrape_interval: 5s
+    scrape_timeout: 3s
+    evaluation_interval: 5s
+  retention: 1d
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 1Gi}
+serverFiles:
+  prometheus.yml:
+    rule_files: [/etc/config/pleey-demand.rules.yaml]
+# This example collects only the Kubernetes inventory needed by the demand rules.
+# An existing monitoring installation can retain its other jobs and exporters.
+scrapeConfigs:
+  kubernetes-api-servers: {enabled: false}
+  kubernetes-nodes: {enabled: false}
+  kubernetes-nodes-cadvisor: {enabled: false}
+  kubernetes-service-endpoints: {enabled: false}
+  kubernetes-service-endpoints-slow: {enabled: false}
+  prometheus-pushgateway: {enabled: false}
+  kubernetes-services: {enabled: false}
+  kubernetes-pods: {enabled: false}
+  kubernetes-pods-slow: {enabled: false}
+  pleey-inventory:
+    static_configs:
+      - targets: [prometheus-kube-state-metrics:8080]
+    honor_labels: true
+kube-state-metrics:
+  enabled: true
+  collectors: [pods]
+  metricLabelsAllowlist:
+    - pods=[app.kubernetes.io/name,temporal.io/build-id,temporal.io/deployment-name]
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 250m, memory: 128Mi}
+alertmanager: {enabled: false}
+prometheus-node-exporter: {enabled: false}
+prometheus-pushgateway: {enabled: false}

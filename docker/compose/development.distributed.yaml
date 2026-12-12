@@ -1,0 +1,165 @@
+---
+# Local development exercises native cross-process handover with two realtime workers.
+x-coordination: &coordination
+  PLEEY_CAPABILITY_DISTRIBUTED_PARTIES: "true"
+  TEMPORAL_ADDRESS: temporal:7233
+  TEMPORAL_NAMESPACE: pleey
+  TEMPORAL_DEPLOYMENT_NAME: ${PLEEY_TEMPORAL_DEPLOYMENT_NAME:-${COMPOSE_PROJECT_NAME:-pleey}-coordination}
+  TEMPORAL_WORKER_BUILD_ID: ${APP_VERSION:-dev}
+  FLEET_CONTROL_URL: http://backend-fleet-control:3000
+  FLEET_CONTROL_TOKEN: ${FLEET_CONTROL_TOKEN:-pleey-local-development-fleet-secret-change-before-production}
+services:
+  backend-http:
+    environment:
+      PLEEY_CAPABILITY_DISTRIBUTED_PARTIES: "true"
+  backend-worker:
+    environment:
+      PLEEY_CAPABILITY_DISTRIBUTED_PARTIES: "true"
+  backend-realtime:
+    working_dir: /workspace/docker/images/backend-realtime
+    environment:
+      <<: *coordination
+      VALKEY_URL: redis://valkey:6379
+    deploy:
+      replicas: ${PLEEY_REALTIME_REPLICAS:-2}
+    pre_stop:
+      - command:
+          [node, node_modules/@pleey/backend-realtime/dist/commands/pre-stop.js]
+    depends_on:
+      backend-worker-coordination:
+        condition: service_healthy
+      temporal-coordination-version:
+        condition: service_completed_successfully
+      backend-fleet-control:
+        condition: service_healthy
+      gateway:
+        condition: service_started
+      temporal-namespace:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+  backend-coordination:
+    extends:
+      file: development.yaml
+      service: backend-worker
+    command:
+      [
+        sh,
+        -ec,
+        "pnpm --filter @pleey/image-backend-coordination... build && pnpm --filter @pleey/image-backend-coordination start:dev",
+      ]
+    deploy:
+      replicas: 1
+    environment:
+      <<: *coordination
+      DATABASE_MAX_CONNECTIONS: "2"
+    depends_on:
+      temporal-namespace:
+        condition: service_completed_successfully
+  backend-worker-coordination:
+    extends:
+      file: development.yaml
+      service: backend-worker
+    deploy:
+      replicas: 1
+    environment:
+      <<: *coordination
+      DATABASE_MAX_CONNECTIONS: "3"
+      WORKER_QUEUES: coordination
+    depends_on:
+      temporal-namespace:
+        condition: service_completed_successfully
+  backend-fleet-control:
+    extends:
+      file: development.yaml
+      service: backend-worker
+    command:
+      [
+        sh,
+        -ec,
+        "pnpm --filter @pleey/image-backend-fleet-control... build && pnpm --filter @pleey/image-backend-fleet-control start:dev",
+      ]
+    deploy:
+      replicas: 1
+    environment:
+      <<: *coordination
+      FLEET_PLATFORM: compose
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-pleey}
+      FLEET_COMPOSE_NETWORK: ${COMPOSE_PROJECT_NAME:-pleey}_application
+      FLEET_ROUTES_DIRECTORY: /var/lib/pleey/routes
+      FLEET_ROUTE_PROBE_ORIGIN: http://gateway:8080
+    volumes:
+      - ${PLEEY_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+      - realtime-routes:/var/lib/pleey/routes
+    depends_on:
+      temporal-namespace:
+        condition: service_completed_successfully
+  gateway:
+    command:
+      - --entrypoints.http.address=:8080
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --providers.file.watch=true
+    volumes: !override
+      - ./traefik/routes.development.yaml:/etc/traefik/dynamic/base.yaml:ro
+      - realtime-routes:/etc/traefik/dynamic:ro
+    depends_on:
+      backend-fleet-control:
+        condition: service_started
+  temporal-databases:
+    extends:
+      file: temporal.yaml
+      service: temporal-databases
+    environment:
+      PGUSER: ${POSTGRES_USER:-pleeyapp}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-pleeyapp_password}
+      PGPASSWORD_FILE: ""
+      TEMPORAL_DB_PASSWORD: pleey-local-temporal-password # checkov:skip=CKV_SECRET_6:Public local-development credential, never used by production.
+      TEMPORAL_DB_PASSWORD_FILE: ""
+    secrets: !reset []
+  temporal-schema:
+    extends:
+      file: temporal.yaml
+      service: temporal-schema
+    environment:
+      SQL_PASSWORD: pleey-local-temporal-password # checkov:skip=CKV_SECRET_6:Public local-development credential, never used by production.
+      SQL_PASSWORD_FILE: ""
+    secrets: !reset []
+  temporal:
+    extends:
+      file: temporal.yaml
+      service: temporal
+    environment:
+      POSTGRES_PWD: pleey-local-temporal-password # checkov:skip=CKV_SECRET_6:Public local-development credential, never used by production.
+      POSTGRES_PWD_FILE: ""
+    secrets: !reset []
+  temporal-namespace:
+    extends:
+      file: temporal.yaml
+      service: temporal-namespace
+  temporal-coordination-version:
+    extends:
+      file: temporal.yaml
+      service: temporal-namespace
+    entrypoint: [temporal]
+    command:
+      [
+        --command-timeout,
+        10s,
+        worker,
+        deployment,
+        set-current-version,
+        --deployment-name,
+        "${COMPOSE_PROJECT_NAME:-pleey}-coordination",
+        --build-id,
+        "${APP_VERSION:-dev}",
+        --yes,
+      ]
+    depends_on:
+      backend-coordination:
+        condition: service_healthy
+  valkey:
+    extends:
+      file: development.captcha.yaml
+      service: valkey
+volumes:
+  realtime-routes: {}

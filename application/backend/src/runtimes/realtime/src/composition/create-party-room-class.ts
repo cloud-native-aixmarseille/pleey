@@ -17,6 +17,14 @@ export function createPartyRoomClass(dependencies: PartyRoomDependencies): new (
         throw new ServerError(403, 'PARTY_ACCESS_DENIED');
       const input = z.object({ partyId: z.uuid() }).safeParse(options);
       if (!input.success) throw new ServerError(400, GameErrorCode.VALIDATION_FAILED);
+      if (
+        typeof options === 'object' &&
+        options !== null &&
+        (Object.hasOwn(options, 'preparationOperationId') ||
+          Object.hasOwn(options, 'sourceRoomId') ||
+          Object.hasOwn(options, 'reservedConnections'))
+      )
+        throw new ServerError(400, GameErrorCode.VALIDATION_FAILED);
       let identity: RealtimeIdentity | null;
       try {
         identity = await dependencies.sessions.authenticate(context.headers);
