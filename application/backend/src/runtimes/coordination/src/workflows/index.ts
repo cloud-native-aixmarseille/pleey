@@ -5,7 +5,7 @@ import {
   PartyTransferState,
   WorkerDrainState,
 } from '@pleey/backend-parties/lifecycle';
-import { proxyActivities, sleep } from '@temporalio/workflow';
+import { continueAsNew, proxyActivities, sleep, workflowInfo } from '@temporalio/workflow';
 
 const drains = proxyActivities<DrainCoordinationActivities>({
   startToCloseTimeout: '1m',
@@ -17,6 +17,7 @@ export async function drainWorker(input: CoordinationWorkflowInput): Promise<voi
   for (;;) {
     const drain = await drains.reconcileDrain(input.operation);
     if (drain.state === WorkerDrainState.COMPLETED || drain.state === WorkerDrainState.CANCELED) return;
+    if (workflowInfo().continueAsNewSuggested) return await continueAsNew<typeof drainWorker>(input);
     await sleep('250ms');
   }
 }
@@ -34,6 +35,7 @@ export async function transferParty(input: CoordinationWorkflowInput): Promise<v
     await drains.reconcileTransfer(input.operation);
     const transfer = await rooms.advanceTransfer(input.operation);
     if (transfer.state === PartyTransferState.COMPLETED || transfer.state === PartyTransferState.CANCELED) return;
+    if (workflowInfo().continueAsNewSuggested) return await continueAsNew<typeof transferParty>(input);
     await sleep('50ms');
   }
 }
