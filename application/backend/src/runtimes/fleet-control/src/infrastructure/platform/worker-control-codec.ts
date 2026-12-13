@@ -58,15 +58,14 @@ export const sourceSettlementSchema = z.object({
   settled: z.boolean(),
 });
 export class WorkerControlCodec {
+  // Executed via `docker exec` / `kubectl exec` inside the realtime worker container, so this
+  // path must match @pleey/backend-realtime's build output (src/commands/lifecycle.ts ->
+  // dist/commands/lifecycle.js) and the worker image's node_modules layout.
+  private static readonly realtimeEntrypoint = 'node_modules/@pleey/backend-realtime/dist/commands/lifecycle.js';
   inspect(): readonly string[] {
-    return ['node', 'node_modules/@pleey/backend-realtime/dist/commands/lifecycle.js', 'inspect'];
+    return ['node', WorkerControlCodec.realtimeEntrypoint, 'inspect'];
   }
   command(input: { action: WorkerControlAction } & Record<string, unknown>): readonly string[] {
-    return [
-      'node',
-      'node_modules/@pleey/backend-realtime/dist/commands/lifecycle.js',
-      'lifecycle',
-      JSON.stringify(input),
-    ];
+    return ['node', WorkerControlCodec.realtimeEntrypoint, 'lifecycle', JSON.stringify(input)];
   }
 }
