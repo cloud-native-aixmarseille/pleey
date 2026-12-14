@@ -1,6 +1,6 @@
 # Phase 06: Optional application installation
 
-- Plan status: P06-I/U/V owner validated on 2026-12-01; implementation not started.
+- P06-I/U/V received owner approval on 2026-12-01. Implementation and qualification started on 2026-12-14 after [PR #645](https://github.com/cloud-native-aixmarseille/pleey/pull/645) merged.
 - Approved scope: [ADR 0040](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md).
 - Prerequisite: [Phase 05](phase-05-autoscaling-and-operations.md) merged and deployable.
 - Proposed PR: `feat(web): complete optional application installation`.
@@ -79,7 +79,13 @@ Reuse existing Vitest/Playwright and guide tooling; do not add a PWA test framew
 
 ## Merge and completion
 
-- [ ] Owner validated P06-I/U/V; exact manifest paths and UI wording follow the accepted choices.
+The [implementation observations](../../architecture/adr/0036-add-an-installable-pwa-with-conservative-updates.md#phase-06-verification-on-2026-12-14)
+cover the desktop installation and the production proxy. The
+[release procedure](../../deployment/qualification.md#installed-application)
+tracks the remaining real-device checks. Retain the exact source and results
+with the release candidate.
+
+- [x] Owner validated P06-I/U/V. The manifest opens the home page and the optional [Install Pleey guide](../../../usage/installation.md) is available at `/install`.
 - [ ] P06 acceptance outcomes have actual evidence and final-commit CI passes.
-- [ ] The application remains one online product with optional installation and no new service dependency.
+- [x] The application remains one online product with optional installation and no new service dependency.
 - [ ] All six implementation PRs have their adoption, cleanup, migrations and operating evidence recorded; unresolved work is not hidden by marking modernization complete.

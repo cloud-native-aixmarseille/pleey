@@ -10,4 +10,6 @@ initializeI18n({
   translationResourceComposer: new TranslationResourceComposer(),
 });
 
-void new AppRenderer().render();
+const renderer = new AppRenderer();
+import.meta.hot?.dispose(() => renderer.dispose());
+void renderer.render();

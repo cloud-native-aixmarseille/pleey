@@ -261,6 +261,9 @@ identity.
 
 ## Operations
 
+For compatible upgrades, follow the [web asset retention procedure](./recovery.md#compatible-web-updates)
+before replacing the frontend image.
+
 Console logs and health work without an OpenTelemetry collector. Export to an
 existing collector with `PLEEY_OTLP_ENDPOINT` when needed.
 

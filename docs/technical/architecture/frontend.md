@@ -93,6 +93,13 @@ English, French and affected usage guides together. See [guide authoring](../dev
 
 ## Bootstrap
 
+The bootstrap owns one `BrowserInstallationAdapter` per document. It listens
+before runtime configuration loads. The lazy `/install` route receives the
+application `InstallationPort` through its route factory. Keep native events
+in the adapter and call the one-shot prompt directly from a user gesture.
+The [installation and update contract](./adr/0036-add-an-installable-pwa-with-conservative-updates.md)
+reuses the normal browser identity, recovery and release checks.
+
 The immutable frontend image first loads the public backend configuration with
 `no-store`. Invalid or unavailable configuration displays explicit retry guidance.
 A confirmed unsupported configuration contract displays update guidance. The

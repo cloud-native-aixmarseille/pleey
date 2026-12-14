@@ -18,11 +18,12 @@ import {
 const GUEST_PREFERENCES_SCOPE = 'guest-preferences-menu';
 
 interface GuestPreferencesMenuProps {
+  readonly onNavigate?: () => void;
   readonly appVersion?: string;
   readonly feedbackUrl: string;
 }
 
-export function GuestPreferencesMenu({ appVersion = '', feedbackUrl }: GuestPreferencesMenuProps) {
+export function GuestPreferencesMenu({ appVersion = '', feedbackUrl, onNavigate }: GuestPreferencesMenuProps) {
   const { t } = usePresentationTranslation();
   const [opened, setOpened] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -80,7 +81,12 @@ export function GuestPreferencesMenu({ appVersion = '', feedbackUrl }: GuestPref
 
       {opened ? (
         <AccountMenuDropdown>
-          <AccountMenuPreferencesPanel />
+          <AccountMenuPreferencesPanel
+            onNavigate={() => {
+              close();
+              onNavigate?.();
+            }}
+          />
           {normalizedAppVersion.length > 0 || normalizedFeedbackUrl.length > 0 ? (
             <>
               <AccountMenuDivider />

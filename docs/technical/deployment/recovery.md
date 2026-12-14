@@ -4,6 +4,44 @@ Keep the release manifest, tested configuration, secrets, database backup and
 matching object-storage backup as one recovery set. Protect backups as user
 data. Test restoration into an isolated installation before relying on them.
 
+## Compatible web updates
+
+The [optional installation](../../usage/installation.md) opens the same HTTPS
+origin and uses the same server contracts as a tab. Keep the public host and
+root path stable. Revalidate the manifest and icons. Bypass shared caches for
+HTML, runtime configuration, authentication, GraphQL, private media and realtime
+traffic. Only content-hashed public files under `/assets/` get immutable caching.
+
+An open tab or installed window may first request an older lazy route after a
+deployment. For a compatible cutover, collect `/usr/share/nginx/html/assets/`
+from each supported frontend image by digest. Keep just those public files,
+preserve names and reject collisions with different bytes. Mount the combined
+directory read-only at `/usr/share/nginx/html/retained/assets` on each web
+replica. Nginx looks in the current build first. A missing chunk returns 404.
+
+For example, add this Compose override with `PLEEY_PUBLIC_ASSETS` pointing to
+the prepared absolute directory on the host.
+
+```yaml
+services:
+  frontend-web:
+    volumes:
+      - ${PLEEY_PUBLIC_ASSETS:?}:/usr/share/nginx/html/retained/assets:ro
+```
+
+On Kubernetes, mount the same read-only directory through the deployment
+overlay or serve the combined `/assets/` directory at the gateway. Keep it
+outside the database and user-upload volumes. Before serving new HTML, verify
+that every public route to assets can serve hashes from both builds. A single
+cutover to a prepared web pool avoids mixed replicas. Keep required files for
+the full supported client and rollback window. Recheck both sets on rollback.
+If the files or compatible server contracts cannot be retained, schedule
+maintenance outside active games. Do not rely on a warm browser cache.
+
+When diagnosing a broken shortcut, compare the computed manifest identity to
+the public origin root. Follow the [replacement steps](../../usage/installation.md#remove)
+after the party. Never clear browser data or move cookies to repair a shortcut.
+
 ## Upgrade failure
 
 The `upgrade` image runs reviewed SQL through native Drizzle, converts retained

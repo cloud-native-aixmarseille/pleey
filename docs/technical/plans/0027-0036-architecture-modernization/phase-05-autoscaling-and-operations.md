@@ -1,6 +1,6 @@
 # Phase 05: Ordinary-worker autoscaling and operational qualification
 
-- P05-M/P/O received owner approval on 2026-12-01. Implementation and qualification started on 2026-12-14 after [PR #641](https://github.com/cloud-native-aixmarseille/pleey/pull/641) merged.
+- P05-M/P/O received owner approval on 2026-12-01. Implementation merged in [PR #645](https://github.com/cloud-native-aixmarseille/pleey/pull/645) on 2026-12-14. Each release revision still requires its own [capacity qualification](../../deployment/qualification.md).
 - Approved scope: [ADR 0040](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md).
 - Prerequisite: [Phase 04](phase-04-distributed-parties-and-handover.md) merged and deployable.
 - Proposed PR: `feat(operations): scale ordinary workers from measured demand`.

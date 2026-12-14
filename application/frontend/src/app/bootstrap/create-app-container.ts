@@ -3,6 +3,7 @@ import {
   APPLICATION_SHELL_CONFIG_PORT,
   type ApplicationShellConfigPort,
 } from '../../application/shared/ports/application-shell-config.port';
+import { type InstallationPort, InstallationPortToken } from '../../application/shared/ports/installation.port';
 import {
   type ApplicationRuntimeConfiguration,
   CAPABILITY_VALUES,
@@ -36,8 +37,12 @@ const bootstrapContainerModules = [
   mediaContainerModule,
 ] as const satisfies readonly ContainerModule[];
 
-export function createAppContainer(configuration: ApplicationRuntimeConfiguration): Container {
+export function createAppContainer(
+  configuration: ApplicationRuntimeConfiguration,
+  installation: InstallationPort,
+): Container {
   const container = new Container({ defaultScope: 'Singleton' });
+  container.bind(InstallationPortToken).toConstantValue(installation);
   container
     .bind<ApplicationShellConfigPort>(APPLICATION_SHELL_CONFIG_PORT)
     .toConstantValue(new ApplicationShellConfigAdapter(configuration));

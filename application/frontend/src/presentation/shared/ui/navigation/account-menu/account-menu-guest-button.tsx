@@ -13,7 +13,7 @@ export function AccountMenuGuestButton({ onSignIn }: AccountMenuGuestButtonProps
     <AccountMenuTriggerButton aria-label={t('shared.shell.signInLink')} onClick={onSignIn}>
       <AccountMenuActionRow>
         <AppIcon name="sign-in" size={16} />
-        <span>{t('shared.shell.signInLink')}</span>
+        <span className="mantine-visible-from-xs">{t('shared.shell.signInLink')}</span>
       </AccountMenuActionRow>
     </AccountMenuTriggerButton>
   );

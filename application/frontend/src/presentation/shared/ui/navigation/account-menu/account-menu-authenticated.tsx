@@ -71,7 +71,7 @@ export function AccountMenuAuthenticated({
             </AccountMenuActionRow>
           </AccountMenuActionButton>
           <AccountMenuDivider />
-          <AccountMenuPreferencesPanel />
+          <AccountMenuPreferencesPanel onNavigate={onToggle} />
           {normalizedAppVersion.length > 0 || normalizedFeedbackUrl.length > 0 ? (
             <>
               <AccountMenuDivider />

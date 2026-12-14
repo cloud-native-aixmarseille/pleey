@@ -9,6 +9,48 @@ export const sharedFr = {
     },
   },
   shared: {
+    installation: {
+      title: 'Installer Pleey',
+      intro:
+        'Ouvrez Pleey depuis une icône sur votre appareil. Vous pouvez aussi continuer à jouer dans votre navigateur. Une connexion est nécessaire dans les deux cas.',
+      prompt: 'Installer',
+      accepted: "Vous avez accepté l'installation. Une fois terminée, retrouvez Pleey dans vos applications.",
+      dismissed: 'Installation annulée. Vous pouvez continuer à jouer dans ce navigateur.',
+      standalone: 'Pleey est déjà ouvert dans sa propre fenêtre.',
+      iphone: {
+        title: 'iPhone',
+        instructions:
+          "Dans Safari, touchez Partager, puis Sur l'écran d'accueil. Activez Ouvrir comme app web si proposé, puis touchez Ajouter.",
+      },
+      android: {
+        title: 'Android',
+        instructions:
+          "Dans Chrome, ouvrez le menu et choisissez Ajouter à l'écran d'accueil, puis Installer si possible.",
+      },
+      desktop: {
+        title: 'Ordinateur',
+        instructions:
+          "Dans Chrome ou Edge, cherchez l'icône d'installation dans la barre d'adresse. Dans Safari sur Mac, cliquez sur Fichier, puis Ajouter au Dock.",
+      },
+      launch: 'Rouvrir Pleey',
+      sessions:
+        "L'icône ouvre la page d'accueil. Votre appareil peut utiliser une session distincte. Vous devrez peut-être vous reconnecter ou rejoindre la partie en tant qu'invité. Changer d'application peut interrompre une partie.",
+      updates:
+        'Si Pleey demande une mise à jour, reconnectez-vous et vérifiez les réponses en attente. Attendez la fin du temps de réponse avant de choisir Recharger Pleey.',
+      remove: "Supprimer l'application",
+      removal:
+        "Sur téléphone, appuyez longuement sur l'icône et choisissez Supprimer ou Désinstaller. Sur ordinateur, utilisez le menu de l'application ou placez l'app web Safari dans la corbeille. Conservez les données du site si le choix est proposé.",
+      home: "Retour à l'accueil",
+      guide: {
+        chooseDevice: 'Choisir son appareil',
+        install:
+          "Ouvrez Installer Pleey dans les préférences ou le menu du compte. Utilisez le bouton d'installation ou suivez les étapes pour votre navigateur. Si aucune option ne s'affiche, jouez en ligne dans votre navigateur.",
+        launch:
+          "L'icône ouvre la page d'accueil. Gardez la même session pour reprendre une partie. Reconnectez-vous et vérifiez les réponses en attente avant de recharger Pleey pour une mise à jour.",
+        remove:
+          "Supprimez Pleey depuis le menu de l'appareil ou de l'application. Si un ancien raccourci ouvre une partie précise, remplacez-le depuis l'accueil une fois la partie terminée. Évitez d'effacer les données du site.",
+      },
+    },
     processing: {
       sending: 'Envoi de {{fileName}}...',
       unknown: 'Vérification de la réception de {{fileName}}...',

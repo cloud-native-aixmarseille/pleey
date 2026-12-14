@@ -195,3 +195,44 @@ corresponding prerequisite versions; missing schemas fail qualification.
 Release publication consumes the exact qualified archive and image digests.
 `release-manifest.json`, Compose image settings and Helm image settings must all
 identify those same artifacts. No publication step rebuilds the chart.
+
+## Installed application
+
+Record the release commit, web image digest, public origin, browser and OS
+versions, device, session type, observed results and failures. Use isolated
+test accounts and parties. Never attach credentials, invitation details or
+session tokens. Follow [ADR 0036](../architecture/adr/0036-add-an-installable-pwa-with-conservative-updates.md)
+and the [user instructions](../../usage/installation.md).
+
+1. Run `scripts/run-browser-tests.sh e2e test:ci` and
+   `scripts/run-usage-docs.sh check` against the built images. Inspect the
+   deployed HTTPS origin for redirects, manifest and icon responses, effective
+   CSP, private response caching and service-worker registrations. Check the
+   release history of that origin before retiring a separately deployed worker.
+   Record cold and repeat player transfers and answer feedback from
+   `game-delivery.spec.ts`.
+2. On real iPhone Safari, Android Chrome and a supported desktop browser, check
+   both languages, narrow screens, keyboard and screen-reader access. Dismiss
+   an offer and continue playing. Install through the available browser UI,
+   launch from the OS, verify the home page and remove the app. Check a prior
+   shortcut and the one-time replacement procedure where needed.
+3. Repeat with a registered user and a guest in a password-protected party.
+   Record whether the browser shares its session with the installed window.
+   Confirm access only with valid membership. Verify deliberate controller
+   takeover, password-free reattachment for admitted players, sign-out and
+   revocation. Test a new admission separately.
+4. On both phones switch apps for 30 seconds and for more than five minutes
+   during live play. Degrade the connection, interrupt a submitted answer
+   before confirmation and reconnect. Verify pending feedback, one durable
+   result, correct scores and no forced reload. A simulated viewport cannot
+   establish OS suspension, cookie sharing or removal behavior.
+5. Exercise a [compatible web update](./recovery.md#compatible-web-updates)
+   with an installed window and a tab open, suspended and reconnecting.
+   Load a previously unused route from the earlier build. Test a missing chunk
+   separately from an incompatible runtime response. Confirm that only the
+   latter reports a required update, and that timed play or an unresolved
+   command blocks the reload action. Once safe, explicitly reload and verify
+   the new build and the same app identity.
+
+Keep actual device and two-release evidence with the candidate. A green
+browser job alone does not qualify an installed mobile release.

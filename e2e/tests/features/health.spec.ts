@@ -25,6 +25,7 @@ test.describe("Smoke Tests", () => {
     const response = await page.goto("/");
     expect(response?.headers()["cache-control"]).toContain("no-store");
     expect(response?.headers()["x-content-type-options"]).toBe("nosniff");
+    expect(response?.headers()["content-security-policy"]).toContain("manifest-src 'self'");
 
     // Verify the page loads
     await expect(page).toHaveTitle(/Pleey|Quiz/i);
@@ -39,6 +40,35 @@ test.describe("Smoke Tests", () => {
 
     expect(response.ok()).toBeTruthy();
     expect(response.status()).toBe(200);
+  });
+
+  test("serves a public, stable app identity and both icon purposes over the gateway @smoke", async ({
+    page,
+    request,
+  }) => {
+    await page.goto("/install");
+    const link = page.locator('link[rel="manifest"]');
+    await expect(link).toHaveAttribute("href", "/favicon/site.webmanifest");
+    const response = await request.get("/favicon/site.webmanifest", { maxRedirects: 0 });
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toContain("application/manifest+json");
+    expect(response.headers()["cache-control"]).toContain("no-cache");
+    const manifest = await response.json();
+    expect(manifest).toMatchObject({ id: "/", start_url: "/", scope: "/", name: "Pleey", display: "standalone" });
+    for (const purpose of ["any", "maskable"]) {
+      for (const size of [192, 512]) {
+        const icon = manifest.icons.find(
+          (entry: { purpose: string; sizes: string }) => entry.purpose === purpose && entry.sizes === `${size}x${size}`,
+        );
+        expect(icon.src).toMatch(/^\/favicon\/[\w-]+\.png$/);
+        const file = await request.get(icon.src, { maxRedirects: 0 });
+        expect(file.headers()["content-type"]).toContain("image/png");
+        const png = await file.body();
+        expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([size, size]);
+      }
+    }
+    expect((await request.get("/favicon/missing.png")).status()).toBe(404);
+    expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
   });
 
   test("should have backend readiness probe responding @smoke", async ({ request }) => {
@@ -56,6 +86,8 @@ test.describe("Smoke Tests", () => {
     const configuration = await response.json();
     expect(Object.keys(configuration).sort()).toEqual(["appVersion", "capabilities", "contractVersion", "feedbackUrl"]);
     expect(configuration.contractVersion).toBe(1);
+    const session = await request.get("/api/auth/get-session");
+    expect(session.headers()["cache-control"]).toContain("no-store");
     await page.goto("/");
 
     await waitForHomePageReady(page);
@@ -64,6 +96,11 @@ test.describe("Smoke Tests", () => {
     if (configuration.feedbackUrl) {
       await expect(page.locator(`a[href="${configuration.feedbackUrl}"]`)).toBeVisible();
     }
+    await page.getByRole("menuitem", { name: "Install Pleey" }).press("Enter");
+    await expect(page.getByRole("heading", { name: "Install Pleey", level: 1 })).toBeFocused();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await page.getByRole("link", { name: "Back to the home page" }).click();
+    await waitForHomePageReady(page);
   });
 
   test("distinguishes bootstrap recovery from a required client update", async ({ page }) => {
