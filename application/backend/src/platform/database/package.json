@@ -65,7 +65,7 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "uuid": "^14.0.3",
-    "rate-limiter-flexible": "11.6.2"
+    "rate-limiter-flexible": "11.7.1"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",

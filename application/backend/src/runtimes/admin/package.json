@@ -39,7 +39,7 @@
     "@pleey/backend-database": "workspace:*",
     "@pleey/backend-identity": "workspace:*",
     "@pleey/backend-workspaces": "workspace:*",
-    "auth": "1.7.29"
+    "auth": "1.7.30"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
