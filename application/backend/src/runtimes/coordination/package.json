@@ -39,7 +39,7 @@
     "format": "biome format --config-path biome.json --write ."
   },
   "dependencies": {
-    "@nestjs/common": "^12.5.1",
+    "@nestjs/common": "^12.6.3",
     "@pleey/backend-bootstrap": "workspace:*",
     "@pleey/backend-configuration": "workspace:*",
     "@pleey/backend-parties": "workspace:*",
@@ -62,6 +62,6 @@
     "@vitest/coverage-v8": "^5.1.1",
     "typescript": "^6.0.3",
     "vitest": "^5.1.1",
-    "@nestjs/testing": "^12.5.1"
+    "@nestjs/testing": "^12.6.3"
   }
 }
