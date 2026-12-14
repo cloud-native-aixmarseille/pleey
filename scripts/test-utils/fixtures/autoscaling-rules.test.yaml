@@ -2,6 +2,64 @@
 rule_files: [/rules/pleey-demand.rules.yaml]
 evaluation_interval: 5s
 tests:
+  - name: database counts use the newest whole observation for each queue across replicas
+    interval: 5s
+    input_series:
+      - series: 'pleey_worker_expected_queues{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="one"}'
+        values: "2x8"
+      - series: 'pleey_worker_captured_at_seconds{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="one",queue="work"}'
+        values: "0 5 10 15 20 25 30 35 40"
+      - series: 'pleey_worker_ready_jobs{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="one",queue="work"}'
+        values: "3 0 0 0 0 0 0 0 0"
+      - series: 'pleey_worker_active_jobs{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="one",queue="work"}'
+        values: "1 1 0 0 0 0 0 0 0"
+      - series: 'pleey_worker_captured_at_seconds{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="one",queue="cleanup"}'
+        values: "_ 5 10 90 10 10 10 10 10"
+      - series: 'pleey_worker_ready_jobs{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="one",queue="cleanup"}'
+        values: "0 2 0 0 0 _ 0 0 0"
+      - series: 'pleey_worker_active_jobs{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="one",queue="cleanup"}'
+        values: "0 1 0 0 0 0 0 0 0"
+      - series: 'pleey_worker_expected_queues{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="two"}'
+        values: "2x8"
+      - series: 'pleey_worker_captured_at_seconds{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="two",queue="work"}'
+        values: "0x8"
+      - series: 'pleey_worker_ready_jobs{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="two",queue="work"}'
+        values: "3x8"
+      - series: 'pleey_worker_active_jobs{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="two",queue="work"}'
+        values: "1x8"
+    promql_expr_test:
+      - { expr: pleey:worker_demand, eval_time: 0s, exp_samples: [] }
+      - expr: pleey:worker_demand
+        eval_time: 5s
+        exp_samples:
+          - labels: 'pleey:worker_demand{namespace="pleey",worker_pool="jobs",worker_bindings="a"}'
+            value: 4
+      - expr: pleey:worker_demand
+        eval_time: 10s
+        exp_samples:
+          - labels: 'pleey:worker_demand{namespace="pleey",worker_pool="jobs",worker_bindings="a"}'
+            value: 0
+      - { expr: pleey:worker_demand, eval_time: 15s, exp_samples: [] }
+      - { expr: pleey:worker_demand, eval_time: 25s, exp_samples: [] }
+      - { expr: pleey:worker_demand, eval_time: 40s, exp_samples: [] }
+  - name: exporter outage expires even a recently captured idle queue
+    interval: 5s
+    input_series:
+      - series: 'pleey_worker_expected_queues{namespace="pleey",worker_pool="mail",worker_bindings="b",pod="one"}'
+        values: "1"
+      - series: 'pleey_worker_captured_at_seconds{namespace="pleey",worker_pool="mail",worker_bindings="b",pod="one",queue="send"}'
+        values: "0"
+      - series: 'pleey_worker_ready_jobs{namespace="pleey",worker_pool="mail",worker_bindings="b",pod="one",queue="send"}'
+        values: "0"
+      - series: 'pleey_worker_active_jobs{namespace="pleey",worker_pool="mail",worker_bindings="b",pod="one",queue="send"}'
+        values: "0"
+    promql_expr_test:
+      - expr: pleey:worker_demand
+        eval_time: 5s
+        exp_samples:
+          - labels: 'pleey:worker_demand{namespace="pleey",worker_pool="mail",worker_bindings="b"}'
+            value: 0
+      - { expr: pleey:worker_demand, eval_time: 15s, exp_samples: [] }
   - name: realtime demand expires despite repeated scrapes of retained gauges
     interval: 5s
     input_series:

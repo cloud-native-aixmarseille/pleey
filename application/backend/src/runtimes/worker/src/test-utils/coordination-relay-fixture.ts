@@ -8,7 +8,7 @@ import { WorkerQueue } from '../worker-queues.js';
 
 export class CoordinationRelayFixture {
   private context?: TestingModule;
-  async open(databaseUrl: string, connection: CoordinationConnectionConfiguration) {
+  async open(databaseUrl: string, connection: CoordinationConnectionConfiguration, persistQueueStats = false) {
     this.context = await Test.createTestingModule({
       imports: [
         registerDatabase({
@@ -19,6 +19,7 @@ export class CoordinationRelayFixture {
         }),
         JobModule.register({
           mode: JobClientMode.WORKER,
+          persistQueueStats,
           instanceName: 'relay-qualification',
           requiredQueues: [COORDINATION_START_QUEUE],
         }),

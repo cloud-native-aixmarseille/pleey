@@ -10,6 +10,24 @@ app.kubernetes.io/instance: {{ .Release.Name | quote }}
 app.kubernetes.io/name: backend-http
 {{- end -}}
 
+{{- define "pleey.backend.workerAutoscaling" -}}
+{{- $enabled := false -}}
+{{- range .Values.roles.worker.pools -}}
+{{- if .autoscaling -}}{{- $enabled = true -}}{{- end -}}
+{{- end -}}
+{{- if $enabled -}}true{{- end -}}
+{{- end -}}
+
+{{- define "pleey.backend.workerName" -}}
+{{- printf "%s-backend-worker-%s" (include "pleey.backend.name" .root) .pool -}}
+{{- end -}}
+
+{{/* A previous binding must not supply a smaller queue set during a rollout. */}}
+{{- define "pleey.backend.workerBindings" -}}
+{{- $env := .root.Values.config.environment -}}
+{{- list (sortAlpha .queues) $env.PLEEY_CAPABILITY_MEDIA $env.PLEEY_CAPABILITY_IMPORTS | toJson | sha256sum | trunc 16 -}}
+{{- end -}}
+
 {{- define "pleey.backend.labels" -}}
 {{ include "pleey.backend.selector" . }}
 app.kubernetes.io/part-of: pleey

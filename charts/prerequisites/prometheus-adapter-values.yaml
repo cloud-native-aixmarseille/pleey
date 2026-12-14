@@ -9,6 +9,14 @@ rules:
       name: {matches: '^pleey:(.*)$', as: 'pleey_${1}'}
       metricsQuery: 'max by (<<.GroupBy>>) (<<.Series>>{<<.LabelMatchers>>})'
   external:
+    - seriesQuery: 'pleey:worker_demand{namespace!="",worker_pool!="",worker_bindings!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+      name: {matches: '^pleey:(.*)$', as: 'pleey_${1}'}
+      metricsQuery: >-
+        max by (namespace, worker_pool, worker_bindings)
+        (<<.Series>>{<<.LabelMatchers>>} and (timestamp(<<.Series>>{<<.LabelMatchers>>}) > time() - 15))
     - seriesQuery: 'pleey:coordination_demand{namespace!="",temporal_namespace!="",temporal_worker_deployment_name!="",temporal_worker_build_id!="",task_type!=""}'
       resources:
         overrides:

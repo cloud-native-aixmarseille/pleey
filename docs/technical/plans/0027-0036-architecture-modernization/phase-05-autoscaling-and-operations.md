@@ -1,6 +1,6 @@
 # Phase 05: Ordinary-worker autoscaling and operational qualification
 
-- Plan status: Design review complete. P05-M/P/O owner validated on 2026-12-01; implementation not started.
+- P05-M/P/O received owner approval on 2026-12-01. Implementation and qualification started on 2026-12-14 after [PR #641](https://github.com/cloud-native-aixmarseille/pleey/pull/641) merged.
 - Approved scope: [ADR 0040](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md).
 - Prerequisite: [Phase 04](phase-04-distributed-parties-and-handover.md) merged and deployable.
 - Proposed PR: `feat(operations): scale ordinary workers from measured demand`.
@@ -91,10 +91,10 @@ Run relevant existing unit/integration suites, root lint/build/documentation che
 
 ## Merge and handoff
 
-- [ ] Owner validated P05-M/P/O and measured settings are documented.
-- [ ] Ordinary autoscaling is optional, complete and independent of distributed-party enablement.
+- [x] Owner validated P05-M/P/O. [ADR 0035](../../architecture/adr/0035-operate-game-workers-with-safe-drain-and-recovery.md#ordinary-worker-experiments-2026-12-14) records measured settings and limitations.
+- [x] [Ordinary autoscaling](../../deployment/kubernetes.md#ordinary-jobs) is optional and independent of distributed parties.
 - [ ] P05 outcomes have actual final-artifact evidence; required CI passes.
-- [ ] Existing fixed/embedded/distributed behavior remains supported without a replacement queue or lifecycle framework.
+- [ ] Fixed and distributed behavior remains supported. Persistent embedded production remains deferred under ADR 0043.
 - [ ] Phase 06 can add installation UX without changing operational correctness.
 
 Integration reference: [Kubernetes Horizontal Pod Autoscaling](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/). Pleey-specific demand aggregation and stabilization remain subject to the actual gates above.

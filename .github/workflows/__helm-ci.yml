@@ -24,7 +24,8 @@ permissions: {}
 jobs:
   validate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # Include the worker HPA rollout, stabilization and return to fixed replicas.
+    timeout-minutes: 55
     permissions:
       contents: read
       packages: read

@@ -47,8 +47,15 @@ and verified TLS routing for native distributed tests. It can wrap the storage
 harness when both sets of services are needed. The distributed load command is
 `PLEEY_RUN_LOAD_TESTS=true pnpm --filter @pleey/e2e test:contracts contracts/distributed-party-load.spec.ts`.
 It exercises the 2,500/2,650-player profiles, including ordinary background work,
-planned handover and abrupt worker loss. Run capacity qualification independently
-from image builds and other test suites; retain the hardware, network and timing
+planned handover and abrupt worker loss. All supervisors persist native statistics
+during these runs. Retain the queue snapshots and oldest ready age, completed
+imports and media per elapsed second, PostgreSQL client counts and limits,
+fixture RSS and realtime event-loop measurements alongside game timings. A
+missing snapshot during startup is unknown. Both queues must have observations
+by the end of recovery. The mixed test uses fixed consumer counts and shares
+the database with Temporal. Use the separate cluster test for replica behavior.
+Run capacity qualification separately from image builds and other test
+suites. Retain the hardware, network and timing
 evidence with the candidate release.
 Automatic GitHub CI runs the correctness suites and the 200-player mixed-load
 case. The 2,500/2,650-player cases are mandatory release checks on the declared
@@ -158,15 +165,20 @@ The autoscaling fixture retains the chart's normal CPU requests and uses a
 600-millicore CPU scaling target, independent of those reservations. The completed
 upgrade rehearsal removes its isolated namespace before distributed tests, so its
 databases and storage do not consume later rollout/surge capacity on the four-CPU
-runner. The autoscaling exercise interrupts only metrics export, verifies that missing demand
-prevents reduction, then restores export and requires safe reduction. These
-fixture resource settings are not production sizing recommendations.
+runner. The autoscaling exercise queues twelve maintenance jobs with consumption
+paused, verifies one deduplicated external value and three ready replicas, then
+interrupts metrics export. Resume consumption while demand is unavailable.
+Counts must hold beyond the stabilization interval. Restore export and require
+reduction and a switch back to fixed counts on the original Deployment.
+Use these settings only in an isolated fixture.
 The ordered removal scenario keeps Temporal reachable while native worker
 finalizers complete, checks retained data and shared controller identities,
 then reinstalls and explicitly resumes the retained reconciliation Schedule.
 
 The Compose restore scenario restores Pleey and Temporal's persistence/visibility
-databases into a fresh server. It verifies preserved receipts, invalidated sessions,
+databases into a fresh server. One queued job and one abandoned active attempt
+must survive the backup in their original states and complete after recovery
+under their original IDs. It verifies preserved receipts, invalidated sessions,
 paused party recovery and rejection of an old-epoch workflow whose first execution
 occurs after restoration. Ephemeral Valkey and routing state are rebuilt. Native
 Schedule queries establish engine readiness before application consumers start.

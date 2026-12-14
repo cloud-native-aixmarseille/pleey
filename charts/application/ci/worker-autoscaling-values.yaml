@@ -1,0 +1,24 @@
+backend:
+  config:
+    environment:
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: http://prometheus-server.monitoring.svc/api/v1/otlp/v1/metrics
+    databaseConnectionBudget:
+      maxConnections: 100
+      reservedConnections: 20
+  roles:
+    worker:
+      pools:
+        maintenance:
+          autoscaling:
+            minReplicas: 1
+            maxReplicas: 4
+            targetJobsPerReplica: 4
+            scaleDownStabilizationSeconds: 120
+networkPolicy:
+  externalEgress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: monitoring}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: prometheus, app.kubernetes.io/component: server}
+      ports: [{protocol: TCP, port: 9090}]

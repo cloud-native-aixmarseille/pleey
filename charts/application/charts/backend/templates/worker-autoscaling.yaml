@@ -1,0 +1,40 @@
+{{- range $poolName, $pool := .Values.roles.worker.pools }}
+{{- with $pool.autoscaling }}
+{{- $context := dict "root" $ "role" "worker" "pool" $poolName "queues" $pool.queues }}
+{{- $name := include "pleey.backend.workerName" $context }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "pleey.backend.roleLabels" $context | nindent 4 }}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: {{ $name }}}
+  minReplicas: {{ .minReplicas }}
+  maxReplicas: {{ .maxReplicas }}
+  metrics:
+    - type: External
+      external:
+        metric:
+          name: pleey_worker_demand
+          selector:
+            matchLabels:
+              worker_pool: {{ $name | quote }}
+              worker_bindings: {{ include "pleey.backend.workerBindings" $context | quote }}
+        target: {type: AverageValue, averageValue: {{ .targetJobsPerReplica | quote }}}
+    {{- with .targetCPUUtilizationPercentage }}
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: {{ . }}}
+    {{- end }}
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies: [{type: Pods, value: 2, periodSeconds: 30}]
+    scaleDown:
+      stabilizationWindowSeconds: {{ .scaleDownStabilizationSeconds }}
+      policies: [{type: Pods, value: 1, periodSeconds: 30}]
+---
+{{- end }}
+{{- end }}

@@ -111,8 +111,9 @@ accepted image/audio/video transformations.
 capabilities. A binding includes its native retry/failure/reconciliation queues;
 do not split those across independently configured pools. Kubernetes defines
 named pools under `backend.roles.worker.pools`. Keep one definition per enabled
-binding and budget total connections as the sum of pool replicas times their
-per-process pool limits, plus HTTP, realtime and operational connections.
+binding. For distributed parties, reserve a separate `coordination` pool.
+Budget simultaneous maxima, rollout overlap and shared database users as
+described in [worker sizing and autoscaling](../../deployment/kubernetes.md#ordinary-jobs).
 
 ## Media delivery
 

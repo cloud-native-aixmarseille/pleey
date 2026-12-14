@@ -40,6 +40,9 @@ export async function startServingProcess(
   const databaseConfiguration = readDatabaseConfiguration(environment);
   const probePort = environment.has('PORT') ? environment.getPort('PORT') : 3000;
   const telemetry = new TelemetryConfiguration(environment).read();
+  const persistQueueStats = environment.getBooleanOrDefault('WORKER_QUEUE_STATS_ENABLED', false);
+  if (persistQueueStats && selected.length !== 1)
+    throw new AppConfigurationError('Worker autoscaling requires separate serving processes');
   const startup = new AbortController();
   let database: PostgresDatabase | undefined;
   let application: INestApplication | undefined;
@@ -129,6 +132,7 @@ export async function startServingProcess(
           ? [
               JobModule.register({
                 requiredQueues: queues,
+                persistQueueStats,
                 mode: runtimes.some((runtime) => runtime.jobs?.consume) ? JobClientMode.WORKER : JobClientMode.PRODUCER,
                 instanceName: selected.join('-'),
               }),

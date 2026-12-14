@@ -109,16 +109,13 @@ Use an externally provisioned persistent claim with access modes matching all
 readers/writers. Keep `seaweedfs.enabled=false` and `routing.media.enabled=false`.
 Independent pods on multiple nodes require shared durable storage.
 
-Configure fixed ordinary-worker pools under `backend.roles.worker.pools`.
-Each entry has `queues`, `replicas`, optional per-binding `concurrency`,
-resources and a database connection budget. Supported logical bindings are
-`maintenance`, `email`, `imports` and `media`; each includes its native failure
-and reconciliation consumers. Every enabled binding belongs to exactly one
-pool definition. Pools use separate Deployments and one worker image. The
-[capability example](../../../charts/application/ci/capabilities-values.yaml)
-reserves maintenance/email capacity. Ordinary-worker pools use fixed counts;
-their autoscaling remains in Phase 05. Distributed realtime and coordination
-workers have the separate optional configuration below.
+Configure ordinary workers under `backend.roles.worker.pools`. Each pool has
+`queues`, fixed `replicas` (default one) or `autoscaling`, optional per-binding `concurrency`,
+resources and a database connection budget. Assign each enabled binding once.
+Keep `maintenance` and `email` separate from `imports` and `media`, as in the
+[fixed example](../../../charts/application/ci/capabilities-values.yaml).
+Distributed installations also reserve a pool exclusively for `coordination`
+start delivery. All pools use one image with a Deployment per pool.
 
 See [storage and processing](../development/backend/storage-and-processing.md)
 for provider settings, connection budgeting and retention.
@@ -187,13 +184,71 @@ and realtime activity contracts; retaining a workflow image does not make an
 incompatible activity consumer safe. Preserve the release manifest and allow
 capacity for overlapping versions.
 
-## Optional distributed-worker autoscaling
+## Optional worker autoscaling
+
+### Ordinary jobs
+
+Separate PostgreSQL consumers can scale independently of distributed parties.
+Compose and the bundled process keep configured counts. Fixed pools need no
+monitoring service. To enable one HPA, first set up the [metrics path](#metrics-path).
+Merge the [worker example](../../../charts/application/ci/worker-autoscaling-values.yaml)
+into your installation values, preserving existing network egress rules. Omit
+`replicas` on each autoscaled pool. Render the merged values, review the connection budget and
+apply with the usual Helm upgrade procedure.
+
+The HPA targets the pool's existing Deployment. Exclude its replica field
+from GitOps reconciliation. Keep at least one consumer and set explicit
+`minReplicas`, `maxReplicas`, `targetJobsPerReplica` and
+`scaleDownStabilizationSeconds`. Choose the target from measured processing
+times, concurrency and acceptable wait. The example uses four jobs per Pod
+and 120 seconds of stabilization. Growth is bounded at two Pods per 30 seconds,
+reduction at one per 30 seconds. Optional `targetCPUUtilizationPercentage`
+requires CPU requests and metrics-server. To return to fixed counts, omit
+`autoscaling` from the complete values (or clear an inherited object with
+`null`), set `replicas` and verify the HPA disappears and the Deployment
+reaches its desired count before retiring any dedicated metrics resources.
+
+Set `backend.config.databaseConnectionBudget.maxConnections` within the actual
+PostgreSQL limit. The chart adds all enabled serving roles and pools at
+their simultaneous maxima, one surge Pod per rolling workload, and at least
+two concurrent coordination versions. Raise `coordinationVersions` for more
+retained versions. Set `reservedConnections` for PostgreSQL reserved slots,
+maintenance, upgrades, terminating connections, other clients and any shared
+Temporal stores including rollouts. Count both persistence and visibility
+pools for every Temporal server process. The chart cannot discover external
+clients. Verify actual usage and CPU, memory, storage and delivery headroom
+before increasing a limit.
+
+Enabling any ordinary HPA turns on native pg-boss monitoring across all
+supervisors, including fixed pools and realtime. Supervision runs every five
+seconds, monitoring targets ten seconds and native retention is one day with
+partition cleanup. Only the selected pools export demand. Every five seconds
+each reads the latest snapshot per bound native queue. Missing or invalid
+data, a failed read or a batch taking over two seconds withholds the batch.
+
+The raw gauges share `namespace`, `pod`, `worker_pool` and `worker_bindings`.
+`pleey_worker_expected_queues` counts native queues. The other gauges also
+carry `queue`. Use `pleey_worker_ready_jobs` and `pleey_worker_active_jobs`
+for counts, `pleey_worker_oldest_ready_seconds` for wait age when present and
+`pleey_worker_captured_at_seconds` for database observation time in Unix seconds.
+The rules match each batch, take the newest snapshot per queue across replicas
+and require every queue before summing ready and active jobs. Future work,
+retained completions and terminal failures contribute nothing. A real empty
+pool reports zero. The external metric `pleey_worker_demand` is unavailable
+when a required observation is 30 seconds old or more, over one second ahead,
+or collection or rule evaluation is 15 seconds old. Keep clocks synchronized.
+Missing demand blocks reduction. A valid CPU signal can still request growth.
+See [worker diagnosis](../development/backend/operations.md#ordinary-worker-diagnosis).
+
+### Distributed workers
 
 Enable `backend.roles.realtime.autoscaling.enabled` and/or
 `backend.roles.coordination.autoscaling.enabled` only with a working metrics
 path. Fixed counts require no metrics service. HPA owns enabled replica counts;
 leave their workload `replicas` fields out of GitOps patches. The native Temporal
 Worker Controller creates a separate HPA for each managed coordination version.
+
+### Metrics path
 
 Use the cluster's metrics-server for CPU, Prometheus Adapter for custom/external
 metrics, and a compatible OTLP HTTP metrics endpoint. Set
@@ -206,8 +261,8 @@ For example, Prometheus's native OTLP receiver uses
 
 Merge [Pleey's recording rules](../../../charts/prerequisites/pleey-demand.rules.yaml)
 and [adapter rules](../../../charts/prerequisites/prometheus-adapter-values.yaml)
-into existing services. kube-state-metrics must expose Pod phases and these Pod
-labels: `app.kubernetes.io/name`, `temporal.io/build-id` and
+into existing services. For distributed scaling, configure kube-state-metrics
+to expose Pod phases and the labels `app.kubernetes.io/name`, `temporal.io/build-id` and
 `temporal.io/deployment-name`. Use one Pleey installation per namespace. Keep
 metric labels and source timestamps through the OTLP pipeline; a fresh scrape
 cannot make an old observation current.
@@ -235,6 +290,8 @@ The adapter's values must identify that Prometheus server and the cluster's
 trusted API-serving certificate configuration. Reuse an existing metrics-server
 with trusted kubelet certificates. The disposable Kind test configuration is not
 a production certificate setup.
+
+### Distributed demand
 
 Realtime demand measures room and connection occupancy, including prepared-room
 reservations. Coordination demand combines native version-scoped backlog and

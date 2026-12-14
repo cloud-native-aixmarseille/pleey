@@ -38,6 +38,7 @@ process.on('message', async (input) => {
           }),
           JobModule.register({
             mode: JobClientMode.WORKER,
+            persistQueueStats: input.persistQueueStats,
             instanceName: input.instanceName,
             requiredQueues: runtime.jobs.requiredQueues,
           }),

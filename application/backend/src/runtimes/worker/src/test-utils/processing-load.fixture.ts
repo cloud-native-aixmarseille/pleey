@@ -28,7 +28,7 @@ import { OrganizationRole } from '@pleey/domain/organization';
 import { ProcessingStatus } from '@pleey/domain/processing';
 import type { ProjectId } from '@pleey/domain/project';
 import { ThemeMediaTarget } from '@pleey/domain/theme';
-import { count, eq } from 'drizzle-orm';
+import { count, eq, sql } from 'drizzle-orm';
 import sharp from 'sharp';
 import { v7 as uuidv7 } from 'uuid';
 import { ImportProcessingModule } from '../composition/import-processing-module.js';
@@ -46,7 +46,7 @@ export class ProcessingLoadFixture {
   private database?: Database;
   readonly failures: Error[] = [];
 
-  async prepare(database: Database, submissions = 20): Promise<void> {
+  async prepare(database: Database, submissions = 20, persistQueueStats = false): Promise<void> {
     this.database = database;
     this.files = await FileStorageFixture.create();
     const files = this.files;
@@ -65,7 +65,11 @@ export class ProcessingLoadFixture {
     } finally {
       await migrator.stop();
     }
-    this.jobs = createJobClient(database, { mode: JobClientMode.WORKER, instanceName: 'processing-load' });
+    this.jobs = createJobClient(database, {
+      mode: JobClientMode.WORKER,
+      instanceName: 'processing-load',
+      persistQueueStats,
+    });
     this.jobs.on('error', (error) => {
       this.failures.push(error);
     });
@@ -161,6 +165,26 @@ export class ProcessingLoadFixture {
       consumers: workers.filter((worker) => worker.name === name).length,
       observedAt: Date.now(),
     }));
+  }
+
+  async capacity() {
+    const jobs = this.jobs;
+    assert(jobs && this.database);
+    const snapshots = await Promise.all(
+      [importQueue.name, MEDIA_PROCESSING_QUEUE].map(async (name) => {
+        const [snapshot] = await jobs.getQueueStats(name, { limit: 1 });
+        if (!snapshot) return { name, observed: false };
+        const { readyCount, activeCount, readyOldestSeconds, capturedOn } = snapshot;
+        return { name, observed: true, readyCount, activeCount, readyOldestSeconds, capturedOn };
+      }),
+    );
+    const {
+      rows: [postgres],
+    } = await this.database.execute(sql`
+      SELECT count(*)::int AS connections, current_setting('max_connections')::int AS maximum
+      FROM pg_stat_activity WHERE backend_type = 'client backend'
+    `);
+    return { snapshots, postgres, rssBytes: process.memoryUsage.rss(), observedAt: Date.now() };
   }
 
   async completed(): Promise<{ imports: number; media: number; failed: number }> {
