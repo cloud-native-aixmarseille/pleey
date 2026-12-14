@@ -1,6 +1,6 @@
 # Phase 04: Distributed parties and safe handover
 
-- Plan status: P04-W/A/N/Q/P owner validated on 2026-12-01; implementation started on 2026-12-07 after PR #633 merged. Release qualification remains required.
+- P04-W/A/N/Q/P received owner approval on 2026-12-01. Implementation merged in [PR #641](https://github.com/cloud-native-aixmarseille/pleey/pull/641) on 2026-12-14. Each release revision still requires capacity qualification.
 - Structural refinement: [ADR 0042 B15](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md#b15-runtime-specific-adapter-ownership-validated-2026-12-02), validated on 2026-12-02, assigns native SDK adapters to their consuming realtime, worker, coordination and fleet-control runtimes.
 - Approved scope: [ADR 0040](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md).
 - Prerequisite: [Phase 03](phase-03-media-imports-and-storage.md) merged and deployable.

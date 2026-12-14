@@ -7,7 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 const directory = resolve(process.argv[2]);
 const archive = resolve(process.argv[3]);
 assert(process.env.KUBECONFIG, "Provide the isolated qualification KUBECONFIG.");
-const run = (binary, args) => execFileSync(binary, args, { encoding: "utf8", timeout: 240000 });
+const run = (binary, args, input) => execFileSync(binary, args, { encoding: "utf8", timeout: 240000, input });
 const kubectl = (...args) => run("kubectl", ["-n", "pleey", ...args]);
 const get = (resource) => JSON.parse(kubectl("get", resource, "-o", "json"));
 const raw = (path) => JSON.parse(kubectl("get", "--raw", path));
@@ -48,7 +48,28 @@ const metricsEgress = [
     ports: [{ protocol: "TCP", port: 9090 }],
   },
 ];
-const install = (minimum, exporting) => {
+const workerName = "pleey-backend-worker-maintenance";
+const workerResource = `deployment/${workerName}`;
+const originalWorker = get(workerResource);
+assert.equal(originalWorker.spec.replicas, 1);
+// Hold real sweep jobs until the HPA consumes their recorded demand. The one
+// fixed relay pool remains independent. This namespace is disposable.
+function maintenanceBacklog(action) {
+  run(
+    "kubectl",
+    ["-n", "pleey", "exec", "-i", workerResource, "--", "node", "-", action],
+    readFileSync(new URL("./fixtures/maintenance-jobs.cjs", import.meta.url), "utf8"),
+  );
+}
+
+const install = (minimum, exporting, fixed = false) => {
+  values.backend.config.databaseConnectionBudget = { maxConnections: 200, reservedConnections: 72 };
+  values.backend.roles.worker.pools.maintenance = fixed
+    ? { queues: ["maintenance"], replicas: 1 }
+    : {
+        queues: ["maintenance"],
+        autoscaling: { minReplicas: 1, maxReplicas: 3, targetJobsPerReplica: 4, scaleDownStabilizationSeconds: 30 },
+      };
   for (const role of ["realtime", "coordination"]) {
     values.backend.roles[role].autoscaling = {
       enabled: true,
@@ -93,13 +114,15 @@ const scalers = () => {
   const coordination = hpAs.find((hpa) => hpa.spec.scaleTargetRef.name === version.deployment.name);
   const realtime = hpAs.find((hpa) => hpa.metadata.name === "pleey-backend-realtime");
   assert(realtime && coordination, "Both native role autoscalers must exist.");
-  return { realtime, coordination, version };
+  const worker = hpAs.find((hpa) => hpa.metadata.name === workerName);
+  assert(worker, "The maintenance Deployment must have its own HPA.");
+  return { realtime, coordination, worker, version };
 };
 const realtimeDemand = () =>
   raw(
     "/apis/custom.metrics.k8s.io/v1beta1/namespaces/pleey/pods/*/pleey_realtime_room_occupancy?labelSelector=app.kubernetes.io%2Fname%3Dbackend-realtime",
   ).items;
-const coordinationDemand = (hpa) =>
+const externalDemand = (hpa) =>
   hpa.spec.metrics.map((metric) => {
     const labels = metric.external.metric.selector.matchLabels;
     const query = new URLSearchParams({
@@ -107,7 +130,7 @@ const coordinationDemand = (hpa) =>
         .map(([key, value]) => `${key}=${value}`)
         .join(","),
     });
-    return raw(`/apis/external.metrics.k8s.io/v1beta1/namespaces/pleey/pleey_coordination_demand?${query}`).items;
+    return raw(`/apis/external.metrics.k8s.io/v1beta1/namespaces/pleey/${metric.external.metric.name}?${query}`).items;
   });
 const active = (hpa) =>
   hpa.status?.conditions?.some((condition) => condition.type === "ScalingActive" && condition.status === "True");
@@ -119,11 +142,13 @@ const replicas = (hpa) => get(`${hpa.spec.scaleTargetRef.kind}/${hpa.spec.scaleT
 
 const startedAt = performance.now();
 let exporting = true;
+let held = true;
 try {
+  maintenanceBacklog("hold");
   install(3, true);
   await until("native role/version metrics and active HPAs", () => {
-    const { realtime, coordination, version } = scalers();
-    const observations = [realtime, coordination].map((hpa) => ({
+    const { realtime, coordination, worker, version } = scalers();
+    const observations = [realtime, coordination, worker].map((hpa) => ({
       name: hpa.metadata.name,
       active: active(hpa),
       replicas: replicas(hpa),
@@ -133,7 +158,13 @@ try {
       observations.every((observation) => observation.active && observation.replicas >= 3),
       JSON.stringify(observations),
     );
-    const demands = coordinationDemand(coordination);
+    const [pool] = externalDemand(worker);
+    assert.equal(pool.length, 1);
+    assert.equal(get(workerResource).metadata.uid, originalWorker.metadata.uid);
+    assert.equal(get(workerResource).status.readyReplicas, 3);
+    // The pending cohort is database-wide, even when three Pods report it.
+    assert(Number(pool[0].value) >= 12 && Number(pool[0].value) < 24, JSON.stringify(pool));
+    const demands = externalDemand(coordination);
     assert(
       demands.every((items) => items.length === 1),
       "Each version/kind has one deduplicated demand series.",
@@ -149,16 +180,24 @@ try {
   exporting = false;
   install(3, false);
   await until("stale observations reach HPA as unavailable", () => {
-    const { realtime, coordination } = scalers();
-    return unavailable(realtime) && unavailable(coordination);
+    const { realtime, coordination, worker } = scalers();
+    return [realtime, coordination, worker].every(unavailable);
   });
   const stale = scalers();
-  const counts = [replicas(stale.realtime), replicas(stale.coordination)];
+  const counts = [replicas(stale.realtime), replicas(stale.coordination), replicas(stale.worker)];
+  assert.equal(counts[2], 3);
+  maintenanceBacklog("resume");
+  held = false;
+  const releasedAt = performance.now();
   // Only now remove the floor that would otherwise mask unsafe reduction.
   install(2, false);
-  await until("both HPAs observe the lower floor with unavailable demand", () => {
-    const { realtime, coordination } = scalers();
-    return [realtime, coordination].every((hpa) => hpa.spec.minReplicas === 2 && unavailable(hpa));
+  await until("HPAs hold without demand beyond the worker stabilization window", () => {
+    const { realtime, coordination, worker } = scalers();
+    return (
+      [realtime, coordination].every((hpa) => hpa.spec.minReplicas === 2 && unavailable(hpa)) &&
+      unavailable(worker) &&
+      performance.now() - releasedAt > worker.spec.behavior.scaleDown.stabilizationWindowSeconds * 1000
+    );
   });
   const failed = scalers();
   assert.equal(
@@ -168,7 +207,9 @@ try {
   );
   writeFileSync(join(directory, "autoscaling-unavailable.json"), JSON.stringify({ counts, ...failed }, null, 2));
   assert(
-    [replicas(failed.realtime), replicas(failed.coordination)].every((count, index) => count >= counts[index]),
+    [replicas(failed.realtime), replicas(failed.coordination), replicas(failed.worker)].every(
+      (count, index) => count >= counts[index],
+    ),
     "Missing metrics must not cause reduction; another valid signal may still justify growth.",
   );
   install(2, true);
@@ -176,23 +217,40 @@ try {
   await until(
     "fresh demand restores ordinary HPA reduction",
     () => {
-      const { realtime, coordination } = scalers();
-      return [realtime, coordination].every((hpa) => {
+      const { realtime, coordination, worker } = scalers();
+      return [realtime, coordination, worker].every((hpa) => {
         const target = get(`${hpa.spec.scaleTargetRef.kind}/${hpa.spec.scaleTargetRef.name}`);
+        const desired = hpa.spec.minReplicas;
         return (
           active(hpa) &&
-          target.spec.replicas === 2 &&
-          target.status?.replicas === 2 &&
-          target.status?.readyReplicas === 2
+          target.spec.replicas === desired &&
+          target.status?.replicas === desired &&
+          target.status?.readyReplicas === desired
         );
       });
     },
     180000,
   );
+  const reduced = scalers();
+  install(2, true, true);
+  const fixed = get(workerResource);
+  assert.equal(fixed.metadata.uid, originalWorker.metadata.uid);
+  assert.equal(fixed.spec.replicas, 1);
+  assert(!get("hpa").items.some((hpa) => hpa.metadata.name === workerName));
   writeFileSync(
     join(directory, "autoscaling-qualified.json"),
-    JSON.stringify({ elapsedMs: performance.now() - startedAt, ...scalers() }, null, 2),
+    JSON.stringify(
+      {
+        elapsedMs: performance.now() - startedAt,
+        ...reduced,
+        peakWorker: initial.worker,
+        fixedWorker: fixed.spec.replicas,
+      },
+      null,
+      2,
+    ),
   );
 } finally {
+  if (held) maintenanceBacklog("resume");
   if (!exporting) install(2, true);
 }

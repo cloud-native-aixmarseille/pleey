@@ -52,6 +52,31 @@ const containers = docker([
   .split(/\s+/)
   .filter((id) => id !== postgres);
 if (containers.length) docker(["rm", "--force", ...containers]);
+// No other consumer can race these two supported jobs. Leave one attempt in
+// flight at the recovery point, with only native expiry/retry to recover it.
+const deliveries = JSON.parse(
+  compose(["run", "--rm", "--no-deps", "-T", "--entrypoint", "node", "backend-worker", "-", "restore"], {
+    input: readFileSync(new URL("./fixtures/maintenance-jobs.cjs", import.meta.url), "utf8"),
+  }),
+);
+assert.equal(deliveries.length, 2);
+for (const id of deliveries) assert.match(id, /^[0-9a-f-]{36}$/);
+const workState = (server) =>
+  docker([
+    "exec",
+    server,
+    "psql",
+    "-X",
+    "-At",
+    "-U",
+    "postgres",
+    "-d",
+    originalDatabase,
+    "-c",
+    `SELECT string_agg(state::text, ',' ORDER BY id = '${deliveries[1]}')
+     FROM pgboss.job WHERE id IN ('${deliveries[0]}','${deliveries[1]}');`,
+  ]).trim();
+assert.equal(workState(postgres), "active,created");
 const sourceEpoch = () =>
   docker([
     "exec",
@@ -182,6 +207,7 @@ writeFileSync(restoredCredential, originalUrl.href, { mode: 0o444, flag: "wx" })
 override.secrets = { ...override.secrets, "database-url": { file: restoredCredential } };
 writeFileSync(overridePath, JSON.stringify(override));
 compose(["run", "--rm", "--no-deps", "upgrade", "node", "dist/main.js", "restore"]);
+assert.equal(workState(target), "active,created", "Restore must retain both accepted deliveries.");
 compose(["up", "-d", "--wait", "--wait-timeout", "180", "temporal"]);
 // A listening frontend socket is insufficient after restoring native membership.
 // Require the retained Schedule's native query path before enabling Pleey writers.
@@ -212,5 +238,10 @@ for (;;) {
 compose(["up", "-d"]);
 run(process.execPath, ["docker/compose/distributed.mjs", "coordination", join(directory, "state"), ...options]);
 compose(["up", "-d", "--wait", "--wait-timeout", "180"]);
+const retryDeadline = AbortSignal.timeout(90000);
+while (workState(target) !== "completed,completed") {
+  retryDeadline.throwIfAborted();
+  await setTimeout(1000, undefined, { signal: retryDeadline });
+}
 assert.equal(sourceEpoch(), originalEpoch, "Restoration must not invalidate the original database.");
 writeFileSync(join(backup, "stores.json"), JSON.stringify(stores, null, 2));

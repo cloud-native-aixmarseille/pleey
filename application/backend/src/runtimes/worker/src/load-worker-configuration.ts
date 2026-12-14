@@ -1,6 +1,7 @@
 import { AppConfigurationError, type AppEnvironment, CoordinationConfiguration } from '@pleey/backend-configuration';
 import { FileStorageConfiguration } from '@pleey/backend-file-storage/configuration';
 import { MediaConfiguration } from '@pleey/backend-media/configuration';
+import { TelemetryConfiguration } from '@pleey/backend-telemetry/configuration';
 import { Capability, type CapabilityValues } from '@pleey/domain/capabilities';
 import type { WorkerRuntimeConfiguration } from './composition/worker-runtime-module.js';
 import type { WorkerMailConfiguration } from './worker-mail-configuration.js';
@@ -11,6 +12,12 @@ export function loadWorkerConfiguration(
   capabilities: CapabilityValues,
 ): WorkerRuntimeConfiguration {
   const queues = readWorkerQueues(environment, capabilities);
+  const identity = new TelemetryConfiguration(environment).readAutoscalingIdentity();
+  if (
+    identity &&
+    (!environment.getBooleanOrDefault('WORKER_QUEUE_STATS_ENABLED', false) || !environment.has('WORKER_QUEUES'))
+  )
+    throw new AppConfigurationError('Worker autoscaling requires persisted statistics and explicit WORKER_QUEUES');
   const consumes = (queue: WorkerQueue) => queues.includes(queue);
   const storage =
     consumes(WorkerQueue.MEDIA) ||
@@ -18,6 +25,11 @@ export function loadWorkerConfiguration(
     (consumes(WorkerQueue.MAINTENANCE) && (capabilities[Capability.MEDIA] || capabilities[Capability.IMPORTS]));
   return {
     queues,
+    autoscaling: identity && {
+      ...identity,
+      worker_pool: environment.getRequiredString('WORKER_POOL'),
+      worker_bindings: environment.getRequiredString('WORKER_BINDINGS'),
+    },
     coordination: consumes(WorkerQueue.COORDINATION)
       ? {
           connection: new CoordinationConfiguration(environment).read(),

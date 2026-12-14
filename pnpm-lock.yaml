@@ -1430,6 +1430,9 @@ importers:
       '@nestjs/mail':
         specifier: ^0.0.2
         version: 0.0.2(@nestjs/common@12.5.1(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.5.1(@nestjs/common@12.5.1(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
       '@pleey/backend-bootstrap':
         specifier: workspace:*
         version: link:../../platform/bootstrap
@@ -1460,6 +1463,9 @@ importers:
       '@pleey/backend-primitives':
         specifier: workspace:*
         version: link:../../platform/primitives
+      '@pleey/backend-telemetry':
+        specifier: workspace:*
+        version: link:../../platform/telemetry
       '@pleey/backend-themes':
         specifier: workspace:*
         version: link:../../modules/themes

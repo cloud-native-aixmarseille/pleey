@@ -11,6 +11,7 @@ export enum JobClientMode {
 export interface JobClientOptions {
   readonly mode: JobClientMode;
   readonly instanceName: string;
+  readonly persistQueueStats?: boolean;
 }
 
 /** Borrow the root database client. The database module remains its sole lifecycle owner. */
@@ -28,6 +29,16 @@ export function jobClientConfiguration(options: JobClientOptions): ConstructorOp
     instanceName: options.instanceName,
     migrate: options.mode === JobClientMode.MIGRATION,
     supervise: options.mode === JobClientMode.WORKER,
+    // All supervisors compete for the same database-wide monitor pass, including
+    // realtime and fixed pools. The winner must persist the counts it claims.
+    ...(options.mode === JobClientMode.WORKER && options.persistQueueStats
+      ? {
+          persistQueueStats: true,
+          queueStatRetentionDays: 1,
+          superviseIntervalSeconds: 5,
+          monitorIntervalSeconds: 10,
+        }
+      : {}),
     schedule: options.mode === JobClientMode.WORKER,
     registerInstance: options.mode !== JobClientMode.MIGRATION,
   };

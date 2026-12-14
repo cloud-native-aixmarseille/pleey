@@ -59,6 +59,7 @@ export class DistributedRealtimeProcess {
       readonly maximumParties?: number;
       readonly maximumConnections?: number;
       readonly databaseMaxConnections?: number;
+      readonly persistQueueStats?: boolean;
     } = {},
   ) {
     this.routed = Boolean(options.publicOrigin);
@@ -81,6 +82,7 @@ export class DistributedRealtimeProcess {
         type: 'start',
         databaseUrl,
         databaseMaxConnections: options.databaseMaxConnections ?? 6,
+        persistQueueStats: options.persistQueueStats,
         instanceName: `distributed-test-${this.realtimePort}`,
         direct: !this.routed,
         environment: {

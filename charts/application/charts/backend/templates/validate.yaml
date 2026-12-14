@@ -17,6 +17,11 @@
 {{- if gt (int $autoscaling.minReplicas) (int $autoscaling.maxReplicas) -}}{{- fail (printf "%s autoscaling requires minReplicas <= maxReplicas" $name) -}}{{- end -}}
 {{- if and $autoscaling.enabled (empty $env.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT) -}}{{- fail (printf "%s autoscaling requires OTEL_EXPORTER_OTLP_METRICS_ENDPOINT and its qualified Prometheus Adapter path" $name) -}}{{- end -}}
 {{- end -}}
+{{- if include "pleey.backend.workerAutoscaling" . -}}
+{{- if or (not .Values.roles.worker.enabled) .Values.roles.bundle.enabled -}}{{- fail "worker autoscaling requires separate PostgreSQL workers" -}}{{- end -}}
+{{- if empty $env.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT -}}{{- fail "worker autoscaling requires OTEL_EXPORTER_OTLP_METRICS_ENDPOINT and Prometheus Adapter" -}}{{- end -}}
+{{- include "pleey.backend.checkConnectionBudget" . -}}
+{{- end -}}
 {{- if .Values.roles.worker.enabled -}}
 {{- $expected := list "maintenance" -}}
 {{- if $distributed -}}{{- $expected = append $expected "coordination" -}}{{- end -}}
@@ -25,6 +30,12 @@
 {{- end -}}
 {{- $assigned := dict -}}
 {{- range $poolName, $pool := .Values.roles.worker.pools -}}
+{{- if $pool.autoscaling -}}
+{{- if gt (int $pool.autoscaling.minReplicas) (int $pool.autoscaling.maxReplicas) -}}{{- fail (printf "worker pool %s requires minReplicas <= maxReplicas" $poolName) -}}{{- end -}}
+{{- end -}}
+{{- if and (or (has "media" $pool.queues) (has "imports" $pool.queues)) (or (has "maintenance" $pool.queues) (has "email" $pool.queues)) -}}
+{{- fail "processing requires a separate worker pool from maintenance and email" -}}
+{{- end -}}
 {{- if and (has "coordination" $pool.queues) (ne (len $pool.queues) 1) -}}{{- fail "coordination delivery requires its own worker pool" -}}{{- end -}}
 {{- range $queue := $pool.queues -}}
 {{- if not (has $queue $expected) -}}{{- fail (printf "worker pool %s binds disabled or unknown queue %s" $poolName $queue) -}}{{- end -}}

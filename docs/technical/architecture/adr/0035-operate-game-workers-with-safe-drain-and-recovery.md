@@ -619,6 +619,41 @@ and process-stall behavior as well as crash recovery; the comparison does not
 replace final commit/platform qualification.
 See the [native lock guidance](https://docs.nestjs.com/reliability/locks).
 
+### Ordinary worker experiments (2026-12-14)
+
+The Phase 05 fixture used a single local Kind node (Kubernetes 1.37.3),
+PostgreSQL 19, pg-boss 12.40.1, the native OTLP receiver and Prometheus
+Adapter. Distributed parties were off. A maintenance pool initially ran with
+one fixed replica. Twelve real sweep jobs were held alongside startup work.
+With a target of four jobs per replica, bounds of one to three and a 30-second
+downscale stabilization window, the first observed demand of 13 requested
+three replicas at 34.4 seconds. All three were ready at 42.7 seconds.
+
+Removing the test receiver endpoints left existing connections alive. After
+restarting the test workers to break them, the HPA reported unavailable demand.
+The three replicas remained while consumption resumed with export disabled for
+over 35 seconds. Restoring export yielded a real zero and reductions to two and
+one. Returning to fixed mode preserved the Deployment UID.
+
+In a second run an 80-second exclusive lock on the disposable statistics table
+blocked observation independently of game tables. The HPA held three replicas
+on unavailable demand. Samples during the outage showed up to 13 of 100 client
+connections and four lock waiters. It observed zero after release and reached
+one ready replica about 52 seconds after the lock expired.
+
+A separate test inserted a single empty maintenance snapshot dated 100 seconds
+ahead of database time. The adapter withheld the pool metric and the HPA held
+all three replicas. The workstation also experienced memory pressure and
+monitoring restarts during this run. Its recovery time cannot isolate clock
+skew. The controller returned to one ready replica when fresh data returned.
+
+The [metric contract](../../deployment/kubernetes.md#ordinary-jobs) allows
+three nominal monitoring intervals for the source and three export intervals
+for collection. The [rule tests](../../../../scripts/test-utils/fixtures/autoscaling-rules.test.yaml)
+exercise partial, future, stale, duplicate and idle inputs. Connection limits,
+wait targets and stabilization require installation-specific load measurements.
+These experiments establish the control behavior on this fixture only.
+
 ## References
 
 - [Colyseus scalability](https://docs.colyseus.io/scalability)

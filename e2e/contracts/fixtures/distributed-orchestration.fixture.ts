@@ -33,6 +33,7 @@ export class DistributedOrchestrationFixture {
     publicOrigin: string,
     private readonly leaseDurationMs = 3000,
     private readonly realtimeDatabaseConnections = 6,
+    readonly persistQueueStats = false,
   ) {
     this.database = new NativeWorkerLifecycleFixture(publicOrigin);
   }
@@ -89,7 +90,7 @@ export class DistributedOrchestrationFixture {
       await this.startProcess(privateOptions.valkeyUrl);
     fleetConnection.url = await this.fleet.open(this.databaseUrl, this.configuration, this.processes);
     this.configuration = { ...this.configuration, port: Number(new URL(fleetConnection.url).port) };
-    await this.relay.open(this.databaseUrl, this.configuration.connection);
+    await this.relay.open(this.databaseUrl, this.configuration.connection, this.persistQueueStats);
   }
   async startProcess(valkeyUrl: string) {
     const process = new DistributedRealtimeProcess();
@@ -100,6 +101,7 @@ export class DistributedOrchestrationFixture {
       admit: false,
       leaseDurationMs: this.leaseDurationMs,
       databaseMaxConnections: this.realtimeDatabaseConnections,
+      persistQueueStats: this.persistQueueStats,
       maximumParties: this.maximumParties,
     });
     return process;

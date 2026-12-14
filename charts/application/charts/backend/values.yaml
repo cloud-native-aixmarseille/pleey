@@ -152,7 +152,6 @@ roles:
     pools:
       maintenance:
         queues: [maintenance]
-        replicas: 1
     resources:
       requests:
         cpu: 100m

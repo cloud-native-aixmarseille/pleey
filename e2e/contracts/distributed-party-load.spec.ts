@@ -48,13 +48,14 @@ describe.runIf(
       await Promise.all(
         fixture.generators.map((generator) => generator.request({ type: "start-measurement" }, "measurement-started")),
       );
+      const started = performance.now();
       await fixture.startBackground();
       const pressure = [];
       for (let sample = 0; sample < 3; sample++) {
         const before = await fixture.processing.backlog();
         const burst = await fixture.burst(sample);
         const after = await fixture.processing.backlog();
-        pressure.push({ before, after });
+        pressure.push({ before, after, capacity: await fixture.processing.capacity() });
         for (const queue of [...before, ...after]) {
           expect(queue.queued).toBe(true);
           expect(queue.consumers).toBe(1);
@@ -81,7 +82,7 @@ describe.runIf(
       const clients = await Promise.all(
         fixture.generators.map((generator) => generator.request({ type: "stop-measurement" }, "measurement-complete")),
       );
-      const processing = await fixture.processing.completed();
+      const processing = { ...(await fixture.processing.completed()), elapsedMs: performance.now() - started };
       const summarize = (selected: readonly PartyBurstReport[]) => {
         const outcomes = selected.flatMap((party) => party.outcomes);
         const durations = outcomes.map((outcome) => outcome.duration).sort((a, b) => a - b);
@@ -124,6 +125,7 @@ describe.runIf(
       const planned = await fixture.handover(profiles);
       const crash = await fixture.crashRecovery();
       const remainingPressure = await fixture.processing.backlog();
+      const capacity = await fixture.processing.capacity();
       const recoverySummary = (outcomes: readonly Pick<PartyRecoveryReport, "duration" | "failure">[]) => {
         const durations = outcomes.map((outcome) => outcome.duration).sort((a, b) => a - b);
         return {
@@ -154,10 +156,13 @@ describe.runIf(
           coordination: { planned: planned.coordination, crash: crash.coordination },
           largestControllers: planned.controllers.filter((row) => row.partyId === fixture.parties[0].id),
           remainingPressure,
+          capacity,
+          processing: { ...(await fixture.processing.completed()), elapsedMs: performance.now() - started },
           failures: [...network, ...planned.controllers, ...crash.controllers].filter((row) => row.failure),
         })}\n`,
       );
       for (const queue of remainingPressure) expect.soft(queue.queued).toBe(true);
+      for (const snapshot of capacity.snapshots) expect.soft(snapshot.observed).toBe(true);
       for (const result of [
         recovery.network,
         recovery.plannedControllers,

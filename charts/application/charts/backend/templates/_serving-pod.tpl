@@ -46,13 +46,23 @@ spec:
         - {name: realtime, containerPort: 3001}
         {{- end }}
       env:
-        {{- if and (hasKey $role "autoscaling") $role.autoscaling.enabled }}
+        {{- if and (has $name (list "worker" "realtime")) (include "pleey.backend.workerAutoscaling" $root) }}
+        - name: WORKER_QUEUE_STATS_ENABLED
+          value: "true"
+        {{- end }}
+        {{- if or $pool.autoscaling (and (hasKey $role "autoscaling") $role.autoscaling.enabled) }}
         - name: AUTOSCALING_METRICS_ENABLED
           value: "true"
         - name: POD_NAME
           valueFrom: {fieldRef: {fieldPath: metadata.name}}
         - name: POD_NAMESPACE
           valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+        {{- if $pool.autoscaling }}
+        - name: WORKER_POOL
+          value: {{ include "pleey.backend.workerName" $context | quote }}
+        - name: WORKER_BINDINGS
+          value: {{ include "pleey.backend.workerBindings" $context | quote }}
+        {{- end }}
         {{- end }}
         {{- if $poolName }}
         - name: WORKER_QUEUES

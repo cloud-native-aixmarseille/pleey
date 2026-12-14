@@ -74,7 +74,8 @@ export class DistributedPartyLoadFixture {
   readonly parties: LoadParty[] = [];
 
   constructor(private readonly origin: string) {
-    this.orchestration = new DistributedOrchestrationFixture(origin, this.leaseDurationMs, 2);
+    // Every native supervisor participates in monitoring the same PostgreSQL queues.
+    this.orchestration = new DistributedOrchestrationFixture(origin, this.leaseDurationMs, 2, true);
   }
 
   async open(
@@ -160,9 +161,9 @@ export class DistributedPartyLoadFixture {
         playerCount,
       });
     }
-    await this.background.prepare(fixture.database.database);
+    await this.background.prepare(fixture.database.database, fixture.persistQueueStats);
     // Keep both real consumers backlogged through the burst, network and lifecycle scenarios.
-    await this.processing.prepare(fixture.database.database, 80);
+    await this.processing.prepare(fixture.database.database, 80, fixture.persistQueueStats);
   }
 
   async startBackground() {

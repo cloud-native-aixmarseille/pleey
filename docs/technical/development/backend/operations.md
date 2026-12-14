@@ -122,3 +122,76 @@ storage interface supports S3-compatible services and persistent filesystem.
 Current authorization, private delivery, bounded processing and protected cleanup
 apply to both providers. See [file storage and durable processing](./storage-and-processing.md)
 for settings, limits, worker pools, retention and recovery.
+
+## Ordinary worker diagnosis
+
+Use the runbook shipped with the deployed release. Record the image digests,
+schema version, affected queue, replica counts and time range. Check readiness
+and worker logs for `DURABLE_JOBS_OPERATION_FAILED` or
+`DURABLE_JOBS_OPERATION_WARNING`. With read access to Pleey's database, take
+two samples across a monitoring interval. These native summaries work with
+external export disabled.
+
+```sql
+SELECT name, monitor_on, ready_count, ready_oldest_seconds, active_count,
+       deferred_count, failed_count
+FROM pgboss.queue ORDER BY name;
+
+SELECT count(*) AS clients, current_setting('max_connections') AS maximum,
+       count(*) FILTER (WHERE wait_event_type = 'Lock') AS waiting_on_locks
+FROM pg_stat_activity WHERE backend_type = 'client backend';
+```
+
+- **Ready count and wait age rising.** Verify that a ready worker binds the
+  queue, that monitoring advances and that completions continue. Check CPU
+  throttling, memory, connection waits, storage latency and provider limits.
+  If a dependency is saturated, restore it or lower per-Pod concurrency first.
+  With measured spare capacity, increase the fixed count or the HPA ceiling
+  within budget. Check that age falls and game latency stays within limits.
+- **Active work stops advancing.** Inspect the affected Pod's termination
+  events, subprocess timeouts and downstream errors. Preserve a healthy
+  consumer. A terminating worker stops claiming and gives pg-boss up to
+  20 seconds to settle work. Allow for shutdown overhead in the Pod grace
+  period. Let native expiry, retry and reconciliation finish interrupted work.
+  Check the submission or handover receipt before taking another action.
+  Never reset a job's state or replay an uncertain side effect by hand.
+- **Failed delivery or exhausted processing.** Restore SMTP, Temporal or private
+  storage connectivity and check whether retries remain. For an uncertain mail
+  send, check provider acceptance and the existing proof lifetime. For a start
+  delivery, check the operation's workflow ID and reconciliation status.
+  For a terminal import or media failure, check the authorized submission,
+  correct the input or dependency and explicitly submit again only when a new
+  request is intended. Keep private bytes and reset links out of diagnostics.
+- **Drain deferred.** Check eligible destination capacity, PostgreSQL, Valkey,
+  Temporal and route readiness. Keep the source available. Restore the missing
+  prerequisite and confirm the same drain advances through reconciliation.
+  Follow [distributed operations](../../deployment/kubernetes.md#distributed-parties)
+  before removing any worker. Ordinary queue replicas cannot replace game
+  capacity.
+
+### Autoscaler holds its count
+
+Only for an [autoscaled pool](../../deployment/kubernetes.md#ordinary-jobs),
+use the release namespace and generated Deployment name. These examples use
+release and namespace `pleey`.
+
+```sh
+kubectl -n pleey describe hpa pleey-backend-worker-maintenance
+kubectl -n pleey get deployment pleey-backend-worker-maintenance
+kubectl get --raw '/apis/external.metrics.k8s.io/v1beta1/namespaces/pleey/pleey_worker_demand?labelSelector=worker_pool%3Dpleey-backend-worker-maintenance'
+```
+
+```sql
+SELECT DISTINCT ON (name) name, captured_on, now() - captured_on AS age,
+       ready_count, active_count, ready_oldest_seconds
+FROM pgboss.queue_stats ORDER BY name, captured_on DESC;
+```
+
+Compare HPA selectors with the current pool and binding labels. Expect one
+fresh value for that pair. If snapshots stop, check supervisor rollout, clock
+skew, lock waits and statement timeouts. If snapshots advance, check OTLP
+egress, Prometheus ingestion and rule evaluation, then the adapter API.
+Restore the missing observation and confirm demand reappears. Allow for
+stabilization and CPU demand before expecting reduction. Keep sufficient
+fixed capacity during an extended outage. Never substitute zero for missing
+observations.

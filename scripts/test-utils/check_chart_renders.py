@@ -126,6 +126,38 @@ def check_distributed_resources(scenario, objects, workloads):
         assert len([r for r in objects if r["kind"] == "WorkerResourceTemplate"]) == 1
 
 
+def check_worker_scaling(scenario, objects, workloads):
+    """Fixed pools keep their counts without activating persisted observations."""
+    if scenario in ("default", "capabilities", "bundle"):
+        assert not any(r["kind"] == "HorizontalPodAutoscaler" for r in objects)
+        for pod in workloads.values():
+            env_names = {v["name"] for v in pod["containers"][0]["env"]}
+            assert "WORKER_QUEUE_STATS_ENABLED" not in env_names
+    if scenario not in ("default", "worker-autoscaling"):
+        return
+    name = "pleey-backend-worker-maintenance"
+    [worker] = [r for r in objects if r["kind"] == "Deployment" and r["metadata"]["name"] == name]
+    if scenario == "default":
+        assert worker["spec"]["replicas"] == 1
+        return
+    assert "replicas" not in worker["spec"]
+    [hpa] = [r["spec"] for r in objects if r["kind"] == "HorizontalPodAutoscaler"]
+    assert hpa["scaleTargetRef"] == {"apiVersion": "apps/v1", "kind": "Deployment", "name": name}
+    for workload, pod in workloads.items():
+        env = {v["name"]: v.get("value") for v in pod["containers"][0]["env"]}
+        supervisor = pod["containers"][0]["name"] in ("backend-worker", "backend-realtime")
+        assert (env.get("WORKER_QUEUE_STATS_ENABLED") == "true") == supervisor
+        assert (env.get("AUTOSCALING_METRICS_ENABLED") == "true") == (workload == name)
+        if workload == name:
+            [metric] = hpa["metrics"]
+            external = metric["external"]
+            assert external["metric"]["selector"]["matchLabels"] == {
+                "worker_pool": env["WORKER_POOL"],
+                "worker_bindings": env["WORKER_BINDINGS"],
+            }
+            assert external["target"]["type"] == "AverageValue"
+
+
 def check_resources(scenario, objects):
     """Check release ownership and capability-dependent resources."""
     identities = [
@@ -165,6 +197,7 @@ def check_resources(scenario, objects):
     )
     if scenario.startswith("distributed"):
         check_distributed_resources(scenario, objects, workloads)
+    check_worker_scaling(scenario, objects, workloads)
     if scenario in (
         "default",
         "bundle",
@@ -308,7 +341,9 @@ def main():
     digest_arguments = []
     for path in image_paths:
         digest_arguments.extend(("--set-string", f"{path}.tag=,{path}.digest={digest}"))
+    worker_scaling = ("-f", "charts/application/ci/worker-autoscaling-values.yaml")
     scenarios = {
+        "worker-autoscaling": worker_scaling,
         "default": (),
         "distributed": ("-f", "charts/application/ci/distributed-values.yaml"),
         "distributed-bundled": (
@@ -380,6 +415,28 @@ def main():
         print(f"Validated deterministic {scenario}: {len(objects)} resources.", flush=True)
 
     for args in [
+        *(
+            (*worker_scaling, "--set", setting)
+            for setting in (
+                "backend.roles.worker.enabled=false",
+                "backend.roles.worker.pools.maintenance.replicas=2",
+                "backend.roles.worker.pools.maintenance.autoscaling.minReplicas=0",
+                "backend.roles.worker.pools.maintenance.autoscaling.minReplicas=5",
+                "backend.roles.worker.pools.maintenance.autoscaling.targetJobsPerReplica=0",
+                "backend.config.environment.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=",
+                "backend.config.databaseConnectionBudget.maxConnections=101",
+                "backend.config.databaseConnectionBudget.maxConnections=74",
+                "backend.roles.worker.pools.maintenance.databaseMaxConnections=11",
+            )
+        ),
+        (
+            "-f",
+            "charts/application/ci/capabilities-values.yaml",
+            "--set",
+            "backend.roles.worker.pools.media=null",
+            "--set",
+            "backend.roles.worker.pools.maintenance.queues[1]=media",
+        ),
         ("--set", "postgresql.fullnameOverride=" + "p" * 51),
         (
             "--set",

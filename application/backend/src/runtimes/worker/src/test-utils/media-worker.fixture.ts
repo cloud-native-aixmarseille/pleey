@@ -3,7 +3,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { getDrizzleToken } from '@pleey/backend-database/runtime';
 import { FileStorageModule, FileStorageProvider } from '@pleey/backend-file-storage/infrastructure';
 import { PgBoss } from '@pleey/backend-jobs/runtime';
-import { CleanupMediaAssetsUseCase } from '@pleey/backend-media/application';
+import { CleanupMediaAssetsUseCase, MediaProcessingFiles } from '@pleey/backend-media/application';
 import { MediaProcessingModule } from '../composition/media-processing-module.js';
 import { WorkerRuntimeModule } from '../composition/worker-runtime-module.js';
 import { WorkerQueue } from '../worker-queues.js';
@@ -18,12 +18,17 @@ export class MediaWorkerFixture {
   static async open(serverUrl?: string): Promise<MediaWorkerFixture> {
     return new MediaWorkerFixture(await MediaPublicationFixture.open(serverUrl));
   }
-  async start() {
+  async start(beforePolling?: (files: MediaProcessingFiles) => void) {
     const module = await this.compile([
       FileStorageModule.register(this.storage()),
       MediaProcessingModule.register({ timeoutMs: 30000, concurrency: 1, memoryLimitMb: 512 }),
     ]);
+    beforePolling?.(module.get(MediaProcessingFiles));
     await module.init();
+  }
+  async stop() {
+    await this.module?.close();
+    this.module = undefined;
   }
   async maintenance(): Promise<CleanupMediaAssetsUseCase> {
     const module = await this.compile([
@@ -60,7 +65,7 @@ export class MediaWorkerFixture {
   }
   async close() {
     try {
-      await this.module?.close();
+      await this.stop();
     } finally {
       await this.media.close();
     }

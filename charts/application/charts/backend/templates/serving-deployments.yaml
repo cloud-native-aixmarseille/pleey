@@ -9,11 +9,13 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "pleey.backend.name" $ }}-backend-{{ $name }}{{ if $poolName }}-{{ $poolName }}{{ end }}
+  name: {{ if $poolName }}{{ include "pleey.backend.workerName" $context }}{{ else }}{{ include "pleey.backend.name" $ }}-backend-{{ $name }}{{ end }}
   labels:
     {{- include "pleey.backend.roleLabels" $context | nindent 4 }}
 spec:
-  replicas: {{ $role.replicas }}
+  {{- if not $pool.autoscaling }}
+  replicas: {{ default 1 $role.replicas }}
+  {{- end }}
   # One realtime incarnation; HTTP and ordinary consumers can roll independently.
   {{- if or (eq $name "realtime") (eq $name "bundle") }}
   strategy: {type: Recreate}

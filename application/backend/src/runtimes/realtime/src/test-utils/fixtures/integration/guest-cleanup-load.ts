@@ -21,7 +21,7 @@ export class GuestCleanupLoad {
   completed = 0;
   readonly failures: Error[] = [];
 
-  async prepare(database: Database): Promise<void> {
+  async prepare(database: Database, persistQueueStats = false): Promise<void> {
     const migrator = createJobClient(database, { mode: JobClientMode.MIGRATION, instanceName: 'load-migration' });
     migrator.on('error', (error) => {
       this.failures.push(error);
@@ -34,7 +34,11 @@ export class GuestCleanupLoad {
     } finally {
       await migrator.stop();
     }
-    this.jobs = createJobClient(database, { mode: JobClientMode.WORKER, instanceName: 'load-cleanup' });
+    this.jobs = createJobClient(database, {
+      mode: JobClientMode.WORKER,
+      instanceName: 'load-cleanup',
+      persistQueueStats,
+    });
     this.jobs.on('error', (error) => {
       this.failures.push(error);
     });

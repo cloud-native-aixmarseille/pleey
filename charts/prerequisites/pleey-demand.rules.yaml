@@ -4,6 +4,35 @@ groups:
   - name: pleey-demand
     interval: 5s
     rules:
+      # All consumers see database-wide counts. Match the raw OTLP batch before
+      # choosing the most recent source snapshot for each queue.
+      - record: pleey:worker_fresh
+        expr: >-
+          (pleey_worker_captured_at_seconds > time() - 30)
+          and (pleey_worker_captured_at_seconds <= time() + 1)
+          and (timestamp(pleey_worker_captured_at_seconds) > time() - 15)
+          and (timestamp(pleey_worker_captured_at_seconds) == timestamp(pleey_worker_ready_jobs))
+          and (timestamp(pleey_worker_captured_at_seconds) == timestamp(pleey_worker_active_jobs))
+          and (timestamp(pleey_worker_captured_at_seconds) == ignoring(queue) group_left timestamp(pleey_worker_expected_queues))
+      - record: pleey:worker_queue_demand
+        expr: >-
+          max by (namespace, worker_pool, worker_bindings, queue) (
+            (pleey_worker_ready_jobs + pleey_worker_active_jobs)
+            and (
+              pleey:worker_fresh
+              == on(namespace, worker_pool, worker_bindings, queue) group_left
+              max by (namespace, worker_pool, worker_bindings, queue) (pleey:worker_fresh)
+            )
+          )
+      - record: pleey:worker_demand
+        expr: >-
+          sum by (namespace, worker_pool, worker_bindings) (pleey:worker_queue_demand)
+          and (
+            count by (namespace, worker_pool, worker_bindings) (pleey:worker_queue_demand)
+            == max by (namespace, worker_pool, worker_bindings) (
+              pleey_worker_expected_queues and ignoring(queue) pleey:worker_fresh
+            )
+          )
       - record: pleey:realtime_expected
         expr: >-
           max by (namespace, pod) (
