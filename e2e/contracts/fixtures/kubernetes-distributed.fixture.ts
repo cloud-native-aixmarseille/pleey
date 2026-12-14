@@ -10,6 +10,7 @@ import {
   PatchStrategy,
   RbacAuthorizationV1Api,
   setHeaderOptions,
+  type V1ObjectMeta,
   type V1Pod,
   type V1PodTemplateSpec,
   type V1PolicyRule,
@@ -19,9 +20,9 @@ import { readDatabaseConfiguration } from "@pleey/backend-database/configuration
 import { createDatabase } from "@pleey/backend-database/runtime";
 
 export interface CoordinationDeployment {
-  readonly metadata: { readonly uid: string; readonly resourceVersion: string; readonly generation: number };
+  readonly metadata: { readonly uid: string; readonly generation: number };
   readonly spec: {
-    readonly deployment: { readonly template: V1PodTemplateSpec };
+    readonly deployment: { readonly replicas: number; readonly template: V1PodTemplateSpec };
     readonly sunset: { readonly scaledownDelay: string; readonly deleteDelay: string };
   };
   readonly status?: {
@@ -30,6 +31,16 @@ export interface CoordinationDeployment {
     readonly targetVersion?: { readonly buildID: string };
     readonly deprecatedVersions?: readonly { readonly buildID: string; readonly status: string }[];
   };
+}
+
+// Controllers can update status between GET and PATCH. Guard the workload's identity
+// and desired state without rejecting an unrelated status update.
+function workloadPreconditions(metadata: V1ObjectMeta | undefined) {
+  assert(metadata?.uid && metadata.generation !== undefined);
+  return [
+    { op: "test", path: "/metadata/uid", value: metadata.uid },
+    { op: "test", path: "/metadata/generation", value: metadata.generation },
+  ];
 }
 
 /** Only used by the explicitly enabled qualification Job in the isolated test namespace. */
@@ -88,14 +99,13 @@ export class KubernetesDistributedFixture {
       name: "pleey-backend-realtime",
     };
     const current = (await this.objects.getNamespacedCustomObject(parameters, this.options)) as {
-      metadata: { uid: string; resourceVersion: string };
+      metadata: V1ObjectMeta;
     };
     await this.objects.patchNamespacedCustomObject(
       {
         ...parameters,
         body: [
-          { op: "test", path: "/metadata/uid", value: current.metadata.uid },
-          { op: "test", path: "/metadata/resourceVersion", value: current.metadata.resourceVersion },
+          ...workloadPreconditions(current.metadata),
           { op: "replace", path: "/spec/replicas", value: replicas },
           {
             op: "add",
@@ -169,26 +179,25 @@ export class KubernetesDistributedFixture {
     }
   }
 
-  async coordinationReplicas(replicas: number | null) {
-    const parameters = {
+  private get coordinationTarget() {
+    return {
       group: "temporal.io",
       version: "v1alpha1",
       namespace: this.namespace,
       plural: "workerdeployments",
       name: "pleey-coordination",
     };
-    const current = (await this.objects.getNamespacedCustomObject(parameters, this.options)) as {
-      metadata: { uid: string; resourceVersion: string };
-    };
+  }
+
+  async coordinationReplicas(replicas: number) {
+    const current = await this.coordinationDeployment();
+    if (current.spec.deployment.replicas === replicas) return;
     await this.objects.patchNamespacedCustomObject(
       {
-        ...parameters,
+        ...this.coordinationTarget,
         body: [
-          { op: "test", path: "/metadata/uid", value: current.metadata.uid },
-          { op: "test", path: "/metadata/resourceVersion", value: current.metadata.resourceVersion },
-          replicas === null
-            ? { op: "remove", path: "/spec/deployment/replicas" }
-            : { op: "add", path: "/spec/deployment/replicas", value: replicas },
+          ...workloadPreconditions(current.metadata),
+          { op: "replace", path: "/spec/deployment/replicas", value: replicas },
         ],
       },
       setHeaderOptions("Content-Type", PatchStrategy.JsonPatch, this.options),
@@ -197,13 +206,7 @@ export class KubernetesDistributedFixture {
 
   async coordinationDeployment(): Promise<CoordinationDeployment> {
     return (await this.objects.getNamespacedCustomObject(
-      {
-        group: "temporal.io",
-        version: "v1alpha1",
-        namespace: this.namespace,
-        plural: "workerdeployments",
-        name: "pleey-coordination",
-      },
+      this.coordinationTarget,
       this.options,
     )) as CoordinationDeployment;
   }
@@ -212,14 +215,9 @@ export class KubernetesDistributedFixture {
     const current = await this.coordinationDeployment();
     await this.objects.patchNamespacedCustomObject(
       {
-        group: "temporal.io",
-        version: "v1alpha1",
-        namespace: this.namespace,
-        plural: "workerdeployments",
-        name: "pleey-coordination",
+        ...this.coordinationTarget,
         body: [
-          { op: "test", path: "/metadata/uid", value: current.metadata.uid },
-          { op: "test", path: "/metadata/resourceVersion", value: current.metadata.resourceVersion },
+          ...workloadPreconditions(current.metadata),
           { op: "replace", path: "/spec/deployment/template", value: template },
           { op: "replace", path: "/spec/sunset", value: sunset },
         ],
@@ -234,11 +232,7 @@ export class KubernetesDistributedFixture {
     await this.apps.patchNamespacedDeployment(
       {
         ...target,
-        body: [
-          { op: "test", path: "/metadata/uid", value: current.metadata?.uid },
-          { op: "test", path: "/metadata/resourceVersion", value: current.metadata?.resourceVersion },
-          { op: "replace", path: "/spec/replicas", value: replicas },
-        ],
+        body: [...workloadPreconditions(current.metadata), { op: "replace", path: "/spec/replicas", value: replicas }],
       },
       setHeaderOptions("Content-Type", PatchStrategy.JsonPatch, this.options),
     );
@@ -300,11 +294,9 @@ export class KubernetesDistributedFixture {
 
   async close() {
     try {
+      // Restore this fixed-size release. Autoscaling runs after a fresh Helm install.
       await this.coordinationReplicas(1);
       await this.scale(2);
-      // Remove this test client's static override. The native controller defaults to one;
-      // the next Helm configuration must be free to delegate counts to its per-version HPA.
-      await this.coordinationReplicas(null);
     } finally {
       await this.database.$client.end();
     }
