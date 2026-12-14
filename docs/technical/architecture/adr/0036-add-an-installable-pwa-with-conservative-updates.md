@@ -4,7 +4,7 @@
 - Proposed date: 2026-11-23
 - Accepted date: N/A
 - Owner validation: Validated, completed on 2026-11-30.
-- Implementation: Planned, gameplay baseline in Phase 02, distributed qualification in Phase 04 and optional installation in Phase 06; production qualification and formal adoption remain pending.
+- Implementation: Phase 02 and Phase 04 merged. Phase 06 installation is under qualification. Production qualification and formal adoption remain pending.
 
 ## Context
 
@@ -62,6 +62,37 @@ Keep compatibility checks and safe-update eligibility in the application boundar
 The trade-off is that an already open, compatible client may not use new features until its next ordinary reload. Retaining required public assets and proving update/failure behavior are release responsibilities. Installation adds no independent update service or alternative application lifecycle.
 
 Check deployed service-worker history before release. If a Pleey-owned worker was actually deployed, retire its registrations and owned caches safely without clearing unrelated storage or authentication. Do not build retirement machinery for a worker that never existed. Service-worker activation/offline acceptance cases are outside this scope.
+
+### Phase 06 verification on 2026-12-14
+
+The history of the application, package manifests, container and chart sources through
+[`4a43017b4`](https://github.com/cloud-native-aixmarseille/pleey/commit/4a43017b498b53aceaffc9a61b277045d70315b2)
+showed no Pleey service-worker registration or worker asset. No retirement code
+was added. Operators still need to check independently customized origins.
+
+Headed Chromium 156.0.8078.4 computed different identities for the previous
+manifest at `/` and `/identity/sign-in`. It reported an invalid start URL
+and no suitable standard icon. With the new manifest, both routes and
+`/install` resolved to the origin root with no installability errors.
+The [user guide](../../../usage/installation.md) covers replacing a route-specific
+shortcut. No site storage or session material is migrated.
+
+On the isolated HTTPS Compose deployment, Chromium's DevTools Protocol installed
+the app, launched it with the standalone window preference and uninstalled it.
+The installed window recognized an existing registered session and respected
+sign-out on reload. A guest resumed a private party without repeating the
+password after reload and relaunch. Explicit control passed from the app to
+a tab and back. A frozen browser tab resumed after the web image changed and loaded the earlier
+sign-in chunk from the [retained public assets](../../deployment/recovery.md#compatible-web-updates).
+
+The production Vite build reported 575.42 kB gzip for the main script
+(572.76 kB on the previous build) and 0.92 kB for the lazy installation
+screen. The latter was absent from the player entry path. In one Compose
+`game-delivery.spec.ts` run with 200 ms latency, 200,000 B/s down and
+32,000 B/s up, cold and repeat script transfers were 775,127 and 0 bytes.
+Controls appeared at 5.36 s and 0.60 s respectively. The sending indicator
+took 21.6 ms. These are fixture observations. The [release checks](../../deployment/qualification.md#installed-application)
+still require real phones.
 
 ## Implementation gates
 

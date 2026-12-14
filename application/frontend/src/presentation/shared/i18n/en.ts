@@ -9,6 +9,47 @@ export const sharedEn = {
     },
   },
   shared: {
+    installation: {
+      title: 'Install Pleey',
+      intro:
+        'Open Pleey from an icon on your device. You can also keep playing in your browser. Both need a network connection.',
+      prompt: 'Install',
+      accepted: 'You accepted the installation. Look for Pleey in your apps when it finishes.',
+      dismissed: 'Installation dismissed. You can keep using this browser.',
+      standalone: 'Pleey is already running in its own window.',
+      iphone: {
+        title: 'iPhone',
+        instructions:
+          'In Safari, tap Share, then Add to Home Screen. Turn on Open as Web App if offered, then tap Add.',
+      },
+      android: {
+        title: 'Android',
+        instructions: 'In Chrome, open the menu and choose Add to home screen, then Install if available.',
+      },
+      desktop: {
+        title: 'Computer',
+        instructions:
+          'In Chrome or Edge, look for the install icon in the address bar. In Safari on Mac, choose File, then Add to Dock.',
+      },
+      launch: 'Opening Pleey again',
+      sessions:
+        'The icon opens the home page. Your device may use a separate session. You may need to sign in or rejoin as a guest. Switching apps can interrupt a game.',
+      updates:
+        'If Pleey asks you to update, reconnect and check pending answers first. Wait until timed play ends, then choose Reload Pleey.',
+      remove: 'Removing the app',
+      removal:
+        'On a phone, press and hold the icon and choose Remove or Uninstall. On a computer, use the app menu to uninstall, or move the Safari web app to the Trash. Keep site data if prompted.',
+      home: 'Back to the home page',
+      guide: {
+        chooseDevice: 'Choose your device',
+        install:
+          'Open Install Pleey in preferences or your account menu. Use the install button when available, or follow the steps for your browser. If no option appears, play online in your browser.',
+        launch:
+          'The icon opens the home page. Use the same session to resume a party. Reconnect and confirm pending answers before reloading for an update.',
+        remove:
+          'Use your device or app menu to remove Pleey. If an old shortcut opens a specific party, replace it from the home page after play. Avoid clearing site data.',
+      },
+    },
     processing: {
       sending: 'Uploading {{fileName}}...',
       unknown: 'Checking acceptance of {{fileName}}...',

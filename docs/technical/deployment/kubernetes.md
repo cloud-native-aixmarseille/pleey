@@ -338,6 +338,8 @@ all enabled serving roles so they read the new values. The public runtime endpoi
 allowlisted settings with `no-store`; the same frontend image works across
 installations. Browser tabs read changed settings on their next normal reload.
 
+For compatible upgrades, [stage the public web assets](./recovery.md#compatible-web-updates)
+before rolling out new frontend replicas.
 Use maintenance for incompatible upgrades and retain verified backups. Do not
 change database major versions in place or remove/reinstall the old chart as
 an upgrade strategy. Follow the [recovery procedure](./recovery.md), preserving

@@ -88,7 +88,7 @@ export function AppShellHeader({
           <>
             <hr style={drawerDividerStyle} />
             <div style={drawerControlsStyle}>
-              <GuestPreferencesMenu appVersion={appVersion} feedbackUrl={feedbackUrl} />
+              <GuestPreferencesMenu appVersion={appVersion} feedbackUrl={feedbackUrl} onNavigate={navHandlers.close} />
             </div>
           </>
         ) : null}

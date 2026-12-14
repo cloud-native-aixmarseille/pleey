@@ -26,4 +26,10 @@ for server decisions, localized disabled-action reasons, and access refresh.
 
 ## End user documentation
 
+The [optional installation flow](../../architecture/adr/0036-add-an-installable-pwa-with-conservative-updates.md)
+shares the normal application bootstrap, server identity and safe reload rules.
+Keep the public launch route independent of the current party and verify
+[installed behavior](../../deployment/qualification.md#installed-application)
+when changing navigation, browser lifecycle or release compatibility.
+
 See [guide authoring, generation and validation](./user-guides.md).
