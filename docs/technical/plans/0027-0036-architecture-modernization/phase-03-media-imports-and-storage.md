@@ -2,7 +2,7 @@
 
 Apply [business module ownership](../../development/index.md#business-module-ownership) and [ADR 0046](../../architecture/adr/0046-enforce-business-module-ownership.md): owners supply atomic operations and plain requirements; shared pipelines do not implement peer rules.
 
-- Plan status: P03-N/S/Q/R owner validated on 2026-12-01; implementation delivered in PR #633 from merged Phase 02 commit `84138833e74b86aa3af65cc191a26736869650ef` (2026-12-05). Final artifact CI governs merge.
+- Plan status: P03-N/S/Q/R owner validated on 2026-12-01. [PR #633](https://github.com/cloud-native-aixmarseille/pleey/pull/633) merged on 2026-12-07.
 - Structural refinement: [ADR 0042 B15](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md#b15-runtime-specific-adapter-ownership-validated-2026-12-02), validated on 2026-12-02, assigns processing adapters to the worker runtime and keeps rules/ports in their business modules.
 - Upgrade refinement: P03-M in [ADR 0044](../../architecture/adr/0044-isolate-release-migrations-from-serving-code.md) was owner validated on 2026-12-05: `@pleey/upgrade` and its image replace `backend-migrate`; required conversions complete before activation. The ADR records the implemented boundary and local qualification.
 - Responsibility refinement: [ADR 0045](../../architecture/adr/0045-enforce-business-rule-ownership.md) applies to the Phase 03 audit and inherited runtime code; core policies own decisions, while adapters retain atomicity and native integration.
@@ -149,9 +149,6 @@ Mocks supplement but do not replace real S3/SeaweedFS and persistent filesystem 
 - [x] No request, UI or accepted job depends on Temporal or a future fleet implementation.
 - [x] The Phase 04 handoff retains the finalized storage, job publication, identity and persistence boundaries.
 
-Merge requires successful CI on the final commit, including native AMD64/ARM64
-images, mixed-load acceptance and Helm recovery. Use the live checks on
-[PR #633](https://github.com/cloud-native-aixmarseille/pleey/pull/633) for that gate;
-local checks and earlier commits' CI are not substitutes.
+The final [CI](https://github.com/cloud-native-aixmarseille/pleey/actions/runs/47836282717) passed, including native AMD64 and ARM64 images, mixed-load acceptance and Helm recovery.
 
 Integration reference: [official OpenDAL Node binding](https://opendal.apache.org/docs/nodejs/). Available binding capabilities must still pass the provider and image gates above.

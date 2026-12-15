@@ -1,10 +1,11 @@
 # ADR 0037: Configure optional product capabilities without deployment profiles
 
-- Status: Proposed
+- Status: Accepted
 - Proposed date: 2026-11-25
-- Accepted date: N/A
+- Accepted date: 2026-12-05
 - Owner validation: Validated, completed on 2026-11-30.
-- Implementation: Planned across the six-phase program; production qualification and formal adoption remain pending.
+- Implementation: [PR #623](https://github.com/cloud-native-aixmarseille/pleey/pull/623) introduced startup capabilities. [PR #633](https://github.com/cloud-native-aixmarseille/pleey/pull/633) delivered media and imports with S3-compatible and filesystem storage. [PR #641](https://github.com/cloud-native-aixmarseille/pleey/pull/641) added distributed parties. Native Azure Blob and Google Cloud Storage remain deferred.
+- Production scope: [ADR 0043](./0043-require-postgresql-for-production-persistence.md) supersedes the persistent PGlite provisions below. Production requires PostgreSQL.
 
 ## Context
 

@@ -1,6 +1,6 @@
 # Phase 02: Coordinated core runtime cutover
 
-- Plan status: Original P02-A/T/N/D/C/U choices validated on 2026-11-30 and P02-B/E/H on 2026-12-01; implementation in progress from merged Phase 01 commit `9a65767327920b18d1c530fb2de946ba67c2312c` (2026-12-03). [ADR 0042 B08](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md#b08-process-topology-and-startup-composition-validated-2026-12-02) and [B09](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md#b09-common-bootstrap-and-image-recipes-validated-2026-12-02) validate common serving startup and image recipes on 2026-12-02, replacing the dedicated combined executable. B07 locations and B11-B16 technical/module/runtime ownership and the Nest injection-decorator allowance are validated. B16 supersedes P02-A's mandatory plain-class/factory pattern on 2026-12-02; no structural choice remains pending. [ADR 0043](../../architecture/adr/0043-require-postgresql-for-production-persistence.md) supersedes persistent PGlite production support on 2026-12-03. PostgreSQL is the production provider; native lifecycle guarantees remain required.
+- Plan status: Original P02-A/T/N/D/C/U choices validated on 2026-11-30 and P02-B/E/H on 2026-12-01. The cutover merged on 2026-12-05. [ADR 0042 B08](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md#b08-process-topology-and-startup-composition-validated-2026-12-02) and [B09](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md#b09-common-bootstrap-and-image-recipes-validated-2026-12-02) validate common serving startup and image recipes on 2026-12-02, replacing the dedicated combined executable. B07 locations and B11-B16 technical/module/runtime ownership and the Nest injection-decorator allowance are validated. B16 supersedes P02-A's mandatory plain-class/factory pattern on 2026-12-02. [ADR 0043](../../architecture/adr/0043-require-postgresql-for-production-persistence.md) supersedes persistent PGlite production support on 2026-12-03. PostgreSQL is the production provider. Native lifecycle guarantees remain required.
 - Approved scope: [ADR 0040](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md), including the larger coordinated PR.
 - Prerequisite: [Phase 01](phase-01-workspace-and-production-delivery.md) merged and deployable.
 - Implementation PR: [#623, `feat(core)!: adopt durable identity and authoritative gameplay`](https://github.com/cloud-native-aixmarseille/pleey/pull/623).
@@ -164,7 +164,7 @@ Do not rewrite the existing S3 processor into a new temporary abstraction. Retai
 | P02-T21 | Old auth/game/ORM owners are absent, all existing applicable guards pass and production images contain the required native/license assets                              | Static/build/deployment audit                           |
 | P02-T22 | Compatible open clients continue; required updates and network/asset failures remain distinct; reload guidance preserves timed play and uncertain outcomes             | Existing lifecycle tests plus built-browser integration |
 
-P02-T17 remains unresolved: on 2026-12-03, the owner requested revisiting the actual-device requirement before release. This is not a waiver or completed validation. Agree the final requirement and record the actual evidence before release.
+P02-T17 requires both physical phones. The owner reaffirmed this on 2026-12-15. Record the [manual phone checks](../../deployment/qualification.md#manual-phone-test-record) alongside P06-T02 through P06-T04 on the same release candidate.
 
 The distributed 2,500/2,650-player and cross-worker handover gates remain mandatory in Phase 04; this phase does not claim that one worker meets them. The 200-player subset protects the already known large-party use case before publishing the replacement runtime.
 
@@ -175,14 +175,13 @@ P02-T19/T20 also qualify the native module composition: import/registration perf
 ## Merge and handoff
 
 - [x] Owner validated P02-A as revised by ADR 0042 B16, P02-T/N/D/C/U and additional P02-B/E/H; selected package compatibility and measured settings are recorded.
-- [ ] All milestones and P02 acceptance outcomes are complete in one PR, with final-commit CI and real release evidence.
-- [ ] No public capability, route or accepted job depends on Phase 03/04 to work.
-- [ ] Current-party mutation, identity, persistence, browser state and ordinary jobs each have one owner.
-- [ ] Phase 03 consumes durable jobs/identity/persistence; Phase 04 consumes the same room, command, receipt, participant and fencing implementation.
+- [x] [PR #623](https://github.com/cloud-native-aixmarseille/pleey/pull/623) passed its final [CI](https://github.com/cloud-native-aixmarseille/pleey/actions/runs/47493624203).
+- [ ] P02-T17 has passing evidence on both phones.
+- [x] No public capability, route or accepted job depends on Phase 03/04 to work.
+- [x] Current-party mutation, identity, persistence, browser state and ordinary jobs each have one owner.
+- [x] Phase 03 consumes durable jobs/identity/persistence. Phase 04 consumes the same room, command, receipt, participant and fencing implementation.
 
 The [dated implementation evidence](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md#phase-02-implementation-evidence-2026-12-03)
-maps automated checks to acceptance IDs. The implementation PR tracks final CI
-and the unresolved actual-device gate; neither this plan nor a passing local
-test claims that production release is approved.
+maps automated checks to acceptance IDs. The phone results remain open for release.
 
 Integration references: [Nest factory providers](https://docs.nestjs.com/fundamentals/custom-providers), [NodeAdapter](https://docs.nestjs.com/http/performance#node-adapter), [Drizzle migrations](https://orm.drizzle.team/docs/migrations), [pg-boss transaction adapters](https://pgboss.io/api/adapters). These are supported integration mechanisms, not completed Pleey qualification.

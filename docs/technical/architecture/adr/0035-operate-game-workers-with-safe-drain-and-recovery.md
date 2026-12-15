@@ -1,10 +1,11 @@
 # ADR 0035: Operate game workers with safe drain and recovery
 
-- Status: Proposed
+- Status: Accepted
 - Proposed date: 2026-11-23
-- Accepted date: N/A
+- Accepted date: 2026-12-05
 - Owner validation: Validated, completed on 2026-11-30.
-- Implementation: Planned, single-worker recovery in Phase 02, distributed operation in Phase 04 and extended operations in Phase 05; production qualification and formal adoption remain pending.
+- Implementation: [PR #623](https://github.com/cloud-native-aixmarseille/pleey/pull/623) introduced single-worker recovery. [PR #641](https://github.com/cloud-native-aixmarseille/pleey/pull/641) added distributed handover and recovery. [PR #645](https://github.com/cloud-native-aixmarseille/pleey/pull/645) extended scaling and operations.
+- Production scope: [ADR 0043](./0043-require-postgresql-for-production-persistence.md) supersedes the persistent PGlite provisions below. Production requires PostgreSQL.
 
 ## Context
 
@@ -653,6 +654,80 @@ for collection. The [rule tests](../../../../scripts/test-utils/fixtures/autosca
 exercise partial, future, stale, duplicate and idle inputs. Connection limits,
 wait targets and stabilization require installation-specific load measurements.
 These experiments establish the control behavior on this fixture only.
+
+### Phase 06 merge qualification (2026-12-15)
+
+**Capacity gate failed.** No run of [commit `5efa488a5`](https://github.com/cloud-native-aixmarseille/pleey/commit/5efa488a5eaf01cc62bd138c3cce34e00f13cc12)
+passed both [load profiles and recovery limits](./0032-persist-game-commands-and-fence-runtime-ownership.md#capacity-and-responsiveness)
+together. All 61,800 answers in the four completed runs were confirmed.
+The fixture reported zero failed recovery operations or processing jobs
+in those runs. Latency still exceeded the release limits. Results from different runs cannot be combined
+to qualify a revision.
+
+The clean Linux x86-64 worktree used Node 26.14.0 on a shared Core i7-10750H
+with 12 logical CPUs and 30.2 GiB RAM. Five realtime processes with two database
+connections each and five client processes shared local TLS through Traefik,
+PostgreSQL, Temporal and Valkey. The fixture used the eight-second lease,
+one consumer for imports, one for media and concurrent guest cleanup. Native
+CPU profiles and query tracing were disabled.
+
+```sh
+workstation-manager-scratch -- env PLEEY_RUN_LOAD_TESTS=true \
+  scripts/with-test-distributed.sh scripts/with-test-storage.sh \
+  pnpm --config.verifyDepsBeforeRun=false --filter @pleey/e2e test:contracts \
+  contracts/distributed-party-load.spec.ts
+```
+
+Each run used three synchronized bursts in 50 parties per profile, plus 100
+host and observer connections. The sampled party had 50 or 200 players,
+respectively. Answer columns give confirmation times in milliseconds. Recovery
+columns give p95 in milliseconds. Planned and crash controller values show
+the higher of the overall and sampled party p95.
+
+| Run | Players | Overall p95/p99 | Party p95/p99 | Network | Planned | Pause | Crash | Host  |
+| --- | ------- | --------------- | ------------- | ------- | ------- | ----- | ----- | ----- |
+| 1   | 2500    | 255.4/308.6     | 334.9/335.2   | 527     | 1269    | 1232  | 12768 | 13149 |
+| 1   | 2650    | 194.9/221.4     | 178.7/179.2   | 1535    | 2520    | 2489  | 14272 | 14333 |
+| 2   | 2500    | 235.5/278       | 190.4/190.7   | 540     | 1456    | 1421  | 12359 | 12403 |
+| 2   | 2650    | 261.6/306.1     | 171.3/171.8   | 3288    | 2572    | 1698  | 15397 | 15513 |
+| 3   | 2500    | 197.3/234.5     | 190.9/192.3   | 514     | 1287    | 1251  | 16108 | 16026 |
+| 3   | 2650    | 216.5/311       | 206.3/208.6   | 1749    | 1804    | 1632  | 14562 | 14497 |
+| 5   | 2500    | 316.8/345.8     | 338.5/342     | 584     | 1470    | 1422  | 13840 | 13884 |
+| 5   | 2650    | 227.4/271.7     | 272.3/273.2   | 1786    | 2585    | 2536  | 13656 | 13733 |
+
+Run 4 stopped during setup in both profiles. Matchmaking rejected an
+observer connection in the first profile. A load client failed in the
+second. Other processes used over five logical CPUs in 62 of 121 two-second
+samples. Run 5 began after the scans ended and still missed the answer
+limits. During its first 2,500-player burst, measured answer persistence
+reached 299 ms p95. The measurements do not establish a single cause.
+
+CPU and event-loop columns give the highest per-process CPU time and highest
+p99 event-loop delay in milliseconds. Database connections and fixture RSS
+are the highest sampled values during the bursts.
+
+| Run | Players | Realtime CPU/loop | Client CPU/loop | DB connections | RSS (MiB) | Imports/media/cleanup |
+| --- | ------- | ----------------- | --------------- | -------------- | --------- | --------------------- |
+| 1   | 2500    | 2314/35.9         | 2123.7/41.7     | 41             | 470.4     | 3/3/8                 |
+| 1   | 2650    | 2232.2/55.5       | 2521.9/24.6     | 41             | 584.8     | 3/3/6                 |
+| 2   | 2500    | 2454.4/30.5       | 1666.5/28       | 41             | 643       | 3/3/8                 |
+| 2   | 2650    | 2634.9/35.8       | 1908/44.5       | 40             | 650.7     | 4/3/8                 |
+| 3   | 2500    | 2299/24.7         | 2227.1/34.5     | 41             | 638.5     | 3/3/6                 |
+| 3   | 2650    | 2603/48.9         | 1986.2/37.5     | 41             | 623.5     | 4/3/8                 |
+| 5   | 2500    | 2483.3/29.1       | 2026.5/33.8     | 41             | 639       | 4/3/8                 |
+| 5   | 2650    | 2357.7/32.6       | 2513.8/24.4     | 43             | 638       | 4/3/8                 |
+
+A separate diagnostic used the same runtime and test sources with
+`PLEEY_LOAD_TRACE_QUERIES=true`. The longest answer batch in each profile
+took 194 ms. Traced database calls occupied 30 ms and 31 ms respectively.
+The highest per-worker p95 wait for a database connection was 180 ms at
+2,500 players and 205 ms at 2,650. These waits cover all operations. The
+trace cannot attribute the remaining time in either batch to pool waits.
+The 2,650-player crash host recovery p95 reached 15,161 ms against a
+15,000 ms limit. The diagnostic is excluded from release qualification.
+
+Keep the [workstation gate](../../deployment/qualification.md) closed until
+a complete run passes for the exact release revision.
 
 ## References
 

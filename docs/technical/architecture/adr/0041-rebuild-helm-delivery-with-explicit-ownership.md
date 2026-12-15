@@ -1,11 +1,12 @@
 # ADR 0041: Rebuild Helm delivery with explicit ownership and tested contracts
 
-- Status: Proposed
+- Status: Accepted
 - Proposed date: 2026-12-01
-- Accepted date: N/A
+- Accepted date: 2026-12-03
 - Owner direction: Full chart rebuild requested on 2026-12-01.
 - Owner validation: P01-H/V/C/S/L/Q validated on 2026-12-01; P01-Q aligns with the shared linter and native Helm pipeline.
-- Implementation: Phase 01 implementation and qualification merged in [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616) on 2026-12-03; later phases extend the same chart foundation.
+- Implementation: [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616) delivered the umbrella chart and component charts. [PR #641](https://github.com/cloud-native-aixmarseille/pleey/pull/641) and [PR #645](https://github.com/cloud-native-aixmarseille/pleey/pull/645) extended the same chart for distributed workers and autoscaling.
+- Production scope: [ADR 0043](./0043-require-postgresql-for-production-persistence.md) supersedes the persistent PGlite provisions below. Production requires PostgreSQL.
 
 ## Context
 

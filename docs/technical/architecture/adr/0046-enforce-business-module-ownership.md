@@ -1,9 +1,10 @@
 # ADR 0046: Enforce business module ownership
 
-- Status: Proposed
+- Status: Accepted
 - Proposed date: 2026-12-07
-- Accepted date: N/A
+- Accepted date: 2026-12-07
 - Owner direction: Correct cross-module business rules across the codebase and enforce the boundary in instructions and lint, requested on 2026-12-07.
+- Implementation: [PR #633](https://github.com/cloud-native-aixmarseille/pleey/pull/633) established module-owned mutations and added the business module ownership guard.
 - Refines: [ADR 0042](./0042-review-backend-feature-and-runtime-boundaries.md) and [ADR 0045](./0045-enforce-business-rule-ownership.md).
 
 ## Context

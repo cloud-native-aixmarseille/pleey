@@ -1,10 +1,11 @@
 # ADR 0029: Retain guest identities independently of party history
 
-- Status: Proposed
+- Status: Accepted
 - Proposed date: 2026-11-23
-- Accepted date: N/A
+- Accepted date: 2026-12-05
 - Owner validation: Validated, completed on 2026-11-30.
-- Implementation: Planned, Phase 02; production qualification and formal adoption remain pending.
+- Implementation: [PR #623](https://github.com/cloud-native-aixmarseille/pleey/pull/623) separated temporary identities from durable participation and results.
+- Production scope: [ADR 0043](./0043-require-postgresql-for-production-persistence.md) supersedes the persistent PGlite provisions below. Production requires PostgreSQL.
 
 ## Context
 

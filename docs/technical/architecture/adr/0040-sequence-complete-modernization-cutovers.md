@@ -1,10 +1,10 @@
 # ADR 0040: Sequence complete modernization cutovers
 
-- Status: Proposed
+- Status: Accepted
 - Proposed date: 2026-11-30
-- Accepted date: N/A
+- Accepted date: 2026-12-03
 - Owner validation: Revised six-phase boundaries validated on 2026-11-30; all detailed phase selections validated by 2026-12-01.
-- Implementation: Phases 01 and 02 merged; Phase 03 is implemented in [PR #633](https://github.com/cloud-native-aixmarseille/pleey/pull/633). Each implementation plan records its validated selections and required release evidence; Phases 04-06 have not started.
+- Implementation: [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616) started the approved sequence. [All six implementation PRs](../../plans/0027-0036-architecture-modernization/index.md#phase-validation) merged by 2026-12-15. Release qualification remains separate.
 
 ## Context
 
@@ -23,16 +23,16 @@ second migration owner or rewrite published SQL history. Later phases add their
 required persistent-state transitions to this package, preserving the existing
 fresh-install, retry, restore and release-activation contracts.
 
-Use the following six releases, with one implementation PR per phase:
+Each phase has one implementation PR. [ADR 0043](./0043-require-postgresql-for-production-persistence.md) limits production persistence to PostgreSQL and defers persistent PGlite.
 
-| Phase | Complete release outcome                                                                                                                                                |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 01    | Reproducible workspace and production delivery for the current working product                                                                                          |
-| 02    | Coordinated Drizzle/PostgreSQL/PGlite, Better Auth, ordinary jobs and durable single-worker Colyseus cutover, including the selected HTTP adapter and browser lifecycle |
-| 03    | Durable media/import processing and uniform multi-backend storage                                                                                                       |
-| 04    | Distributed parties, automatic safe handover, fleet routing and complete distributed deployment                                                                         |
-| 05    | Ordinary-worker autoscaling and sustained operational qualification                                                                                                     |
-| 06    | Optional installation of the same online application                                                                                                                    |
+| Phase | Complete release outcome                                                                                                                                         |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 01    | Reproducible workspace and production delivery for the current working product                                                                                   |
+| 02    | Coordinated Drizzle/PostgreSQL, Better Auth, ordinary jobs and durable single-worker Colyseus cutover, including the selected HTTP adapter and browser lifecycle |
+| 03    | Durable media/import processing and uniform multi-backend storage                                                                                                |
+| 04    | Distributed parties, automatic safe handover, fleet routing and complete distributed deployment                                                                  |
+| 05    | Ordinary-worker autoscaling and sustained operational qualification                                                                                              |
+| 06    | Optional installation of the same online application                                                                                                             |
 
 The owner accepts a larger Phase 02 PR to avoid intermediate identity/game rewrites. Internal development commits and focused review checkpoints are allowed, but do not merge partial foundations that cannot run the complete product. The core release supports one realtime owner; Phase 04 adds the distributed capability rather than a second game implementation.
 

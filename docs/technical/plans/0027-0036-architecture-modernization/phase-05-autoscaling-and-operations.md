@@ -3,7 +3,7 @@
 - P05-M/P/O received owner approval on 2026-12-01. Implementation merged in [PR #645](https://github.com/cloud-native-aixmarseille/pleey/pull/645) on 2026-12-14. Each release revision still requires its own [capacity qualification](../../deployment/qualification.md).
 - Approved scope: [ADR 0040](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md).
 - Prerequisite: [Phase 04](phase-04-distributed-parties-and-handover.md) merged and deployable.
-- Proposed PR: `feat(operations): scale ordinary workers from measured demand`.
+- Implementation PR: [#645, `feat(operations): scale ordinary workers from measured demand`](https://github.com/cloud-native-aixmarseille/pleey/pull/645).
 - Next release: [Phase 06](phase-06-optional-installation.md).
 
 Read the [shared execution contract](index.md#implementation-review-and-execution). Earlier releases already include their production checks, backups, diagnostics and required lifecycle behavior. This PR adds optional load-based scaling for ordinary PostgreSQL job consumers and extends sustained operating evidence. It must not be a deferred correctness or cleanup phase.
@@ -93,8 +93,9 @@ Run relevant existing unit/integration suites, root lint/build/documentation che
 
 - [x] Owner validated P05-M/P/O. [ADR 0035](../../architecture/adr/0035-operate-game-workers-with-safe-drain-and-recovery.md#ordinary-worker-experiments-2026-12-14) records measured settings and limitations.
 - [x] [Ordinary autoscaling](../../deployment/kubernetes.md#ordinary-jobs) is optional and independent of distributed parties.
-- [ ] P05 outcomes have actual final-artifact evidence; required CI passes.
-- [ ] Fixed and distributed behavior remains supported. Persistent embedded production remains deferred under ADR 0043.
-- [ ] Phase 06 can add installation UX without changing operational correctness.
+- [x] [PR #645](https://github.com/cloud-native-aixmarseille/pleey/pull/645) records workstation results for the tested PR revision and its final [CI](https://github.com/cloud-native-aixmarseille/pleey/actions/runs/49304826600) passed.
+- [ ] The release artifacts include passing P05 evidence for their exact source revision.
+- [x] Fixed and distributed behavior remains supported. Persistent embedded production remains deferred under ADR 0043.
+- [x] Phase 06 reused the online runtime and deployment checks for optional installation.
 
 Integration reference: [Kubernetes Horizontal Pod Autoscaling](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/). Pleey-specific demand aggregation and stabilization remain subject to the actual gates above.

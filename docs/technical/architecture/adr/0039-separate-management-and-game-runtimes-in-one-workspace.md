@@ -1,12 +1,13 @@
 # ADR 0039: Use one backend codebase with independently deployable entrypoints
 
-- Status: Proposed
+- Status: Accepted
 - Proposed date: 2026-11-23
-- Accepted date: N/A
+- Accepted date: 2026-12-03
 - Owner validation: Validated, completed on 2026-11-30.
-- Implementation: Planned across Phases 01-05; production qualification and formal adoption remain pending.
-- Detailed role-package layout and architecture tooling: Sibling packages (P01-B) and Biome with dependency-cruiser (P01-G) validated on 2026-11-30; implementation qualification remains pending.
-- Structural revision: [ADR 0042](./0042-review-backend-feature-and-runtime-boundaries.md) B01-B17 validate business/technical packages, physical grouping, configuration/composition, startup/image ownership, business-module integration, runtime-specific adapter placement and Nest injection decorators in domain/application on 2026-12-02. B16 supersedes P02-A's fully framework-free core and mandatory factory-provider target. The table below describes the selected target. Phase 01 ownership is implemented in PR #616; later roles and integrations arrive in their scheduled phases.
+- Implementation: [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616) established the workspace and role ownership. [Phases 02-05](../../plans/0027-0036-architecture-modernization/index.md#phase-validation) delivered the independent runtimes. [ADR 0044](./0044-isolate-release-migrations-from-serving-code.md) replaces the migration role with the upgrade package and image.
+- Production scope: [ADR 0043](./0043-require-postgresql-for-production-persistence.md) supersedes the persistent PGlite provisions below. Production requires PostgreSQL.
+- Detailed role-package layout and architecture tooling: Sibling packages (P01-B) and Biome with dependency-cruiser (P01-G) validated on 2026-11-30.
+- Structural revision: [ADR 0042](./0042-review-backend-feature-and-runtime-boundaries.md) B01-B18 validate business/technical packages, physical grouping, configuration/composition, startup/image ownership, business-module integration, runtime-specific adapter placement and Nest injection decorators in domain/application on 2026-12-02. B16 supersedes P02-A's fully framework-free core and mandatory factory-provider target.
 - Runtime composition revision: ADR 0042 B08/B09 validate configurable common startup in `@pleey/backend-bootstrap` and private image recipes on 2026-12-02, replacing the dedicated combined executable and one-executable-package-per-serving-role arrangement. B10 validates image build assets under `docker/images/` and Compose definitions/service configuration under `docker/compose/` on the same date. The shared PGlite owner, native lifecycle guarantees and separate-image requirement remain in force; B07 locations are validated; B11 telemetry ownership is validated; remaining integration boundaries remain under review.
 
 ## Context

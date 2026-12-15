@@ -1,9 +1,9 @@
 # Phase 06: Optional application installation
 
-- P06-I/U/V received owner approval on 2026-12-01. Implementation and qualification started on 2026-12-14 after [PR #645](https://github.com/cloud-native-aixmarseille/pleey/pull/645) merged.
+- P06-I/U/V received owner approval on 2026-12-01. Implementation merged on 2026-12-15.
 - Approved scope: [ADR 0040](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md).
 - Prerequisite: [Phase 05](phase-05-autoscaling-and-operations.md) merged and deployable.
-- Proposed PR: `feat(web): complete optional application installation`.
+- Implementation PR: [#646, `feat(web): complete optional application installation`](https://github.com/cloud-native-aixmarseille/pleey/pull/646).
 - Next release: None in this modernization sequence.
 
 Read the [shared execution contract](index.md#implementation-review-and-execution). This PR completes optional installation of the existing online application. Ordinary browser play, poor-network performance, mobile recovery and production delivery already work in earlier phases. Installation does not introduce another runtime or require an infrastructure service.
@@ -86,6 +86,8 @@ tracks the remaining real-device checks. Retain the exact source and results
 with the release candidate.
 
 - [x] Owner validated P06-I/U/V. The manifest opens the home page and the optional [Install Pleey guide](../../../usage/installation.md) is available at `/install`.
-- [ ] P06 acceptance outcomes have actual evidence and final-commit CI passes.
+- [x] The final [CI](https://github.com/cloud-native-aixmarseille/pleey/actions/runs/49504884924) passed for [PR #646](https://github.com/cloud-native-aixmarseille/pleey/pull/646).
+- [ ] The [manual phone checks](../../deployment/qualification.md#manual-phone-test-record) for P02-T17 and P06-T02 through P06-T04 have passing evidence for both phones.
 - [x] The application remains one online product with optional installation and no new service dependency.
-- [ ] All six implementation PRs have their adoption, cleanup, migrations and operating evidence recorded; unresolved work is not hidden by marking modernization complete.
+- [x] [All six implementation PRs](index.md#phase-validation) and their adoption dates are recorded.
+- [ ] The release candidate has passed all [release checks](index.md#release-qualification), including the exact-commit capacity gate.

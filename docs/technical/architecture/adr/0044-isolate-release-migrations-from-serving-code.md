@@ -1,11 +1,11 @@
 # ADR 0044: Isolate release migrations from serving code
 
-- Status: Proposed
+- Status: Accepted
 - Proposed date: 2026-12-05
-- Accepted date: N/A
+- Accepted date: 2026-12-07
 - Owner direction: A breaking release with historical compatibility and conversion code isolated in a dedicated package, requested on 2026-12-05.
 - Owner validation: Revised P03-M validated on 2026-12-05: `@pleey/upgrade` at `application/upgrade/`, its dedicated `upgrade` image and the upgrade execution/storage contract below.
-- Implementation: Delivered in Phase 03 PR #633 with the local qualification below. Commit-specific CI remains a separate release gate tracked in that PR.
+- Implementation: [PR #633](https://github.com/cloud-native-aixmarseille/pleey/pull/633) delivered the dedicated `@pleey/upgrade` package and image.
 - Supersedes: ADR 0042 B04's migration-history placement and B15's migration-runtime ownership, ADRs 0034/0039's `backend-migrate` package/image selection, and Phase 03's ordinary-worker execution of historical media conversion. Current schema/client ownership and the dedicated deployment gate remain in force.
 
 - Responsibility refinement: [ADR 0045](./0045-enforce-business-rule-ownership.md) records the owner's 2026-12-06 enforcement request for business rules, including atomic adapters and release upgrades.

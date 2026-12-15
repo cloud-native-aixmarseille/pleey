@@ -1,10 +1,11 @@
 # ADR 0034: Release complete self-hosted production versions
 
-- Status: Proposed
+- Status: Accepted
 - Proposed date: 2026-11-23
-- Accepted date: N/A
+- Accepted date: 2026-12-03
 - Owner validation: Validated, completed on 2026-11-30.
-- Implementation: Planned across all six phases; production qualification and formal adoption remain pending.
+- Implementation: [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616) introduced coordinated images and schema gates. [Subsequent phases](../../plans/0027-0036-architecture-modernization/index.md#phase-validation) extended delivery. [ADR 0044](./0044-isolate-release-migrations-from-serving-code.md) assigns upgrades to the dedicated upgrade image.
+- Production scope: [ADR 0043](./0043-require-postgresql-for-production-persistence.md) supersedes the persistent PGlite provisions below. Production requires PostgreSQL.
 
 ## Context
 

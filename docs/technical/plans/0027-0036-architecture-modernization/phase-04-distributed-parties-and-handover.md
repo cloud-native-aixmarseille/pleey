@@ -4,7 +4,7 @@
 - Structural refinement: [ADR 0042 B15](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md#b15-runtime-specific-adapter-ownership-validated-2026-12-02), validated on 2026-12-02, assigns native SDK adapters to their consuming realtime, worker, coordination and fleet-control runtimes.
 - Approved scope: [ADR 0040](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md).
 - Prerequisite: [Phase 03](phase-03-media-imports-and-storage.md) merged and deployable.
-- Proposed PR: `feat(realtime): support distributed parties and safe handover`.
+- Implementation PR: [#641, `feat(realtime): support distributed parties and safe handover`](https://github.com/cloud-native-aixmarseille/pleey/pull/641).
 - Next release: [Phase 05](phase-05-autoscaling-and-operations.md).
 
 Read the [shared execution contract](index.md#implementation-review-and-execution). This release makes the optional distributed capability usable in production on Compose and Kubernetes. Keep the existing single-worker installation complete and free of distributed dependencies. PostgreSQL remains the production database under ADR 0043; persistent embedded installations remain deferred. Do not postpone fleet correctness, basic operations or the approved distributed load gates to Phase 05.
@@ -154,10 +154,11 @@ Run the root checks, existing gameplay suites, distributed failure/load tests an
 
 ## Merge and handoff
 
-- [ ] Owner resolved P04-W and validated P04-A/N/Q/P; dependent ADRs/plans, measured timing/capacity and exact platform support are documented.
-- [ ] All distributed paths, fixed counts, optional realtime/coordination autoscaling and failure policies are complete in this PR.
-- [ ] P04 acceptance evidence is attached to the final artifacts; required CI passes.
-- [ ] No mandatory S3, Temporal, Valkey or controller dependency leaks into configurations that do not need it.
-- [ ] Phase 05 extends ordinary-job autoscaling and operational evidence without replacing handover, routing or controllers.
+- [x] Owner resolved P04-W and validated P04-A/N/Q/P. The ADRs and plans record timings, capacity and platform support.
+- [x] Phase 04 delivered distributed operation, fixed counts, optional realtime and coordination autoscaling and failure handling.
+- [x] The final [CI](https://github.com/cloud-native-aixmarseille/pleey/actions/runs/49260768107) passed. [PR #641](https://github.com/cloud-native-aixmarseille/pleey/pull/641) records measurements for an earlier candidate. Each new revision requires separate capacity qualification.
+- [ ] The release artifacts include passing P04 evidence for their exact source revision.
+- [x] Installations can disable the capabilities that require external storage, Temporal, Valkey or cluster controllers.
+- [x] Phase 05 extends ordinary-job autoscaling and operational evidence without replacing handover, routing or controllers.
 
 Integration reference: [Temporal Worker Versioning](https://docs.temporal.io/production-deployment/worker-deployments/worker-versioning). Native versioning availability does not establish Pleey workflow/activity compatibility until the gates above pass.

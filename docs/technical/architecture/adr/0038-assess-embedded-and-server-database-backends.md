@@ -1,10 +1,10 @@
 # ADR 0038: Support PostgreSQL and PGlite with Drizzle and pg-boss
 
-- Status: Proposed
+- Status: Accepted
 - Proposed date: 2026-11-26
-- Accepted date: N/A
+- Accepted date: 2026-12-05
 - Owner validation: Validated, completed on 2026-11-30.
-- Implementation: Persistent PGlite production support and its default are superseded by [ADR 0043](./0043-require-postgresql-for-production-persistence.md). The original decision below is retained as history.
+- Implementation: [PR #623](https://github.com/cloud-native-aixmarseille/pleey/pull/623) adopted PostgreSQL, Drizzle and pg-boss. [ADR 0043](./0043-require-postgresql-for-production-persistence.md) supersedes the persistent PGlite selection and default. Production requires PostgreSQL. The original provider choices below are retained as history.
 
 ## Context
 

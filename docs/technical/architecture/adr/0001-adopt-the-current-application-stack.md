@@ -3,6 +3,7 @@
 - Status: Accepted
 - Proposed date: 2025-11-17
 - Accepted date: 2025-11-17
+- Stack refinement: [ADR 0038](./0038-assess-embedded-and-server-database-backends.md) and [ADR 0043](./0043-require-postgresql-for-production-persistence.md) replace Prisma with Drizzle on PostgreSQL. [ADR 0031](./0031-use-colyseus-for-authoritative-gameplay.md) replaces Socket.IO with Colyseus. The original stack below records the earlier baseline.
 
 ## Context
 

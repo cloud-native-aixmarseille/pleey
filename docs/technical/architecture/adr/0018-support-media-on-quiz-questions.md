@@ -3,7 +3,7 @@
 - Status: Proposed
 - Proposed date: 2026-09-28
 - Accepted date: N/A
-- Modernization target: [ADR 0037](./0037-separate-product-capabilities-from-deployment-profiles.md#storage-interface-and-delivery) selects OpenDAL and a common authorized media interface across S3-compatible storage, filesystem, Azure Blob and GCS; adoption and implementation remain pending.
+- Delivery refinement: [ADR 0037](./0037-separate-product-capabilities-from-deployment-profiles.md#storage-interface-and-delivery) establishes OpenDAL with S3-compatible and persistent filesystem storage. Native Azure Blob and Google Cloud Storage support remains deferred.
 
 ## Context
 
@@ -51,7 +51,7 @@ Phase 03 completes that conversion before activation and removes old-reference
 readers and migration consumers from ordinary gameplay/processing. Preserve
 reachable media and current avatar behavior under that contract.
 
-[ADR 0037](./0037-separate-product-capabilities-from-deployment-profiles.md#storage-interface-and-delivery) replaces the universal backend-bypass requirement for the modernization target. The common authorized Pleey URL redirects to bounded native signed URLs for object stores and streams filesystem media through the HTTP role. Existing audiences, private access, ready-asset checks, grant expiry and range requirements remain. No media bytes use party WebSockets. The implementation phase must qualify this contract on all four backends; the original S3-specific details below retain their historical scope.
+[ADR 0037](./0037-separate-product-capabilities-from-deployment-profiles.md#storage-interface-and-delivery) replaces the universal backend-bypass requirement for new deployments. The common authorized Pleey URL redirects to bounded native signed URLs for object stores and streams filesystem media through the HTTP role. Existing audiences, private access, ready-asset checks, grant expiry and range requirements remain. No media bytes use party WebSockets. Qualify both supported storage backends. The original S3-specific details below retain their historical scope.
 
 ### Storage and delivery
 
