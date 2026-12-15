@@ -9,6 +9,7 @@ const successfulJobs = Object.fromEntries(
     "linter",
     "check-user-guides",
     "check-workspace",
+    "package-compose",
     "build-candidates",
     "tests-production",
     "tests-charts",

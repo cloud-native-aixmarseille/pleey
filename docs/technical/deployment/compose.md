@@ -1,7 +1,11 @@
 # Production Compose
 
-Download and extract the release's deployment bundle and `compose.images.env`.
-Keep installation settings and secrets outside the release directory.
+Download `pleey-deployment.tar.gz` and `compose.images.env` from the same
+release. Extract the archive into a clean directory and keep the full
+`docker/compose/` tree together. Run the commands below from the extracted
+directory with `compose.images.env` alongside `docker/`.
+Keep installation settings and secrets outside the release directory. Replace
+`installation.env` in the examples with the path to your settings file.
 
 ## Minimal installation
 

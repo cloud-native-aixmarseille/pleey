@@ -129,6 +129,33 @@ jobs:
             .cache/storage-tests/**/storage.log
           include-hidden-files: true
           retention-days: 7
+  package-compose:
+    name: Package production Compose deployment
+    if: github.event_name != 'pull_request' || !inputs.documentation-only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.bundle.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Archive tracked production definitions and runtime assets
+        run: |
+          git archive --format=tar.gz --output=pleey-deployment.tar.gz HEAD -- \
+            'docker/compose/production*.yaml' docker/compose/storage.filesystem.yaml \
+            docker/compose/distributed.mjs 'docker/compose/temporal*.yaml' docker/compose/temporal \
+            docker/compose/postgres/production-init docker/compose/media/nginx.conf \
+            docker/compose/traefik/routes.production.yaml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: bundle
+        with:
+          name: compose-deployment-${{ github.run_id }}-${{ github.run_attempt }}
+          path: pleey-deployment.tar.gz
+          if-no-files-found: error
+          retention-days: 7
   build-candidates:
     name: Build native production and browser candidates
     if: github.event_name != 'pull_request' || !inputs.documentation-only
@@ -363,6 +390,7 @@ jobs:
     name: Qualify production images (${{ matrix.architecture }})
     needs:
       - build-candidates
+      - package-compose
     strategy:
       fail-fast: false
       matrix:
@@ -526,7 +554,21 @@ jobs:
           printf '%s\n' "$candidate_cli_directory" >> "$GITHUB_PATH"
           "$candidate_cli_directory/docker" version
           "$candidate_cli_directory/docker" compose version
-      - run: |
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.package-compose.outputs.artifact-id }}
+          path: ${{ runner.temp }}/deployment
+          merge-multiple: true
+      - name: Run production checks with only the packaged Compose files
+        run: |
+          mv docker/compose "$RUNNER_TEMP/compose-checkout"
+          tar -xzf "$RUNNER_TEMP/deployment/pleey-deployment.tar.gz"
+          # These optional overlays are outside the live browser and distributed fixtures.
+          docker compose -f docker/compose/production.yaml -f docker/compose/production.admin.yaml config --no-interpolate --quiet
+          for overlay in temporal.external temporal.postgresql; do
+            docker compose -f docker/compose/production.yaml -f docker/compose/production.distributed.yaml \
+              -f "docker/compose/$overlay.yaml" config --no-interpolate --quiet
+          done
           ./scripts/check-production-images.sh
           pnpm install --frozen-lockfile
           pnpm build
@@ -555,11 +597,13 @@ jobs:
     name: Qualify release chart and recovery
     needs:
       - build-candidates
+      - package-compose
     uses: $/.github/workflows/__helm-ci.yml
     permissions:
       contents: read
       packages: read
     with:
+      compose-artifact-id: ${{ needs.package-compose.outputs.artifact-id }}
       images: ${{ needs.build-candidates.outputs.built-images }}
       version: ${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}
   promote-images:
