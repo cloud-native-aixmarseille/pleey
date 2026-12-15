@@ -16,6 +16,25 @@ import { DeployedCoordinationFixture } from "./fixtures/deployed-coordination.fi
 import { DeployedPartyFixture } from "./fixtures/deployed-party.fixture.js";
 
 describe.runIf(Boolean(process.env.PLEEY_TEST_COMPOSE_DISTRIBUTED))("Deployed Compose lifecycle", () => {
+  it("redirects HTTP links to the public HTTPS port with the path and query intact", async () => {
+    // The existing fixture publishes HTTPS on a different port from Traefik's internal listener.
+    const directory = process.env.PLEEY_TEST_COMPOSE_DISTRIBUTED;
+    assert(directory);
+    const installation = new ComposeDistributedFixture(directory);
+    onTestFinished(() => installation.close());
+    await installation.open();
+    const path = "/install?lang=fr&from=party%2Fjoin";
+
+    const response = await fetch(new URL(path, await installation.httpOrigin()), {
+      redirect: "manual",
+      signal: AbortSignal.timeout(5000),
+    });
+    await response.body?.cancel();
+
+    expect(response.status).toBe(301);
+    expect(response.headers.get("location")).toBe(`${installation.origin}${path}`);
+  });
+
   it("retains required versions after interrupted promotion, rolls back and retires only native-drained workers", async () => {
     // Arrange: the actual fleet process is unavailable while production workflows run on both versions.
     const directory = process.env.PLEEY_TEST_COMPOSE_DISTRIBUTED;
