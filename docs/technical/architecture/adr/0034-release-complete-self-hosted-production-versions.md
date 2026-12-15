@@ -53,6 +53,12 @@ On 2026-12-01 the owner requested a chart rebuild from scratch. [ADR 0041](./004
 
 Provide a production Compose definition separate from development. Use built images, durable volumes, explicit secrets, health checks and one public HTTPS origin. Development mail capture, seed passwords and hot reload do not belong in production defaults.
 
+On 2026-12-15 the packaged Compose gateway redirected HTTP requests to its
+internal TLS port 8443 for public ports 443 and 18443. Both Compose modes
+use the same [Traefik redirect](https://doc.traefik.io/traefik/v3.8/reference/routing-configuration/http/middlewares/redirectregex/)
+to preserve the path and query on the configured public origin. This keeps
+the public address independent of container listeners and host port bindings.
+
 Compose and Helm implement the same [capability configuration](./0037-separate-product-capabilities-from-deployment-profiles.md). A useful installation without optional services is a release requirement. PostgreSQL permits independent role replicas; PGlite requires one exclusive database owner and the combined backend process.
 
 Use Gateway API with Traefik as the reference Kubernetes routing integration. Phase 01 replaces Pleey-owned Ingress routing while preserving the current HTTP, GraphQL and Socket.IO behavior until its replacing phase. Reuse compatible cluster-owned controllers, Gateways and certificates; remove only obsolete Pleey-owned resources. Document controller/CRD prerequisites, versions and responsibility for provisioning them. Phase 04 adds the per-worker routing and lifecycle integration in [ADRs 0031](./0031-use-colyseus-for-authoritative-gameplay.md#coordination-and-routing) and [0035](./0035-operate-game-workers-with-safe-drain-and-recovery.md).

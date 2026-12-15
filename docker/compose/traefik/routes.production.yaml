@@ -1,6 +1,13 @@
 ---
 http:
   routers:
+    public-https:
+      rule: Host(`{{ env "PLEEY_HOST" }}`)
+      entryPoints:
+        - web
+      middlewares:
+        - public-https
+      service: noop@internal
     api:
       rule: Host(`{{ env "PLEEY_HOST" }}`) && (PathPrefix(`/api`) || PathPrefix(`/graphql`))
       entryPoints:
@@ -45,6 +52,11 @@ http:
         servers:
           - url: http://backend-realtime:3001
   middlewares:
+    public-https:
+      redirectRegex:
+        regex: "^http://[^/]+(/.*)$"
+        replacement: '{{ env "PLEEY_PUBLIC_ORIGIN" | trimSuffix "/" }}${1}'
+        permanent: true
     realtime-prefix:
       stripPrefix:
         prefixes:

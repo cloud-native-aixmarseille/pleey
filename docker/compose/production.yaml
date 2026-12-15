@@ -136,8 +136,6 @@ services:
     user: 65532:65532
     command:
       - --entrypoints.web.address=:8080
-      - --entrypoints.web.http.redirections.entrypoint.to=websecure
-      - --entrypoints.web.http.redirections.entrypoint.scheme=https
       - --entrypoints.websecure.address=:8443
       - --providers.file.filename=/etc/traefik/routes.yaml
       - --ping=true
@@ -145,6 +143,7 @@ services:
       - --ping.entrypoint=traefik
     environment:
       PLEEY_HOST: ${PLEEY_HOST:?Set the public hostname}
+      PLEEY_PUBLIC_ORIGIN: ${PLEEY_PUBLIC_ORIGIN:?Set the public HTTPS origin}
     configs:
       - source: gateway-routes
         target: /etc/traefik/routes.yaml

@@ -109,8 +109,6 @@ services:
   gateway:
     command:
       - --entrypoints.web.address=:8080
-      - --entrypoints.web.http.redirections.entrypoint.to=websecure
-      - --entrypoints.web.http.redirections.entrypoint.scheme=https
       - --entrypoints.websecure.address=:8443
       - --providers.file.directory=/etc/traefik/dynamic
       - --providers.file.watch=true

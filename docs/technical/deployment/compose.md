@@ -23,8 +23,13 @@ PLEEY_SECRETS_DIRECTORY=/srv/pleey/secrets
 ```
 
 Choose a dedicated proxy CIDR that does not overlap other networks. Point the
-public domain to this host. Ports 80 and 443 are published; database and runtime
-ports stay private. Provision these files in the secrets directory:
+public domain to this host. Compose publishes ports 80 and 443 by default.
+Database and runtime ports stay private. Set `PLEEY_PUBLIC_ORIGIN` to the HTTPS
+address that players use. For example, if you publish HTTPS on port 18443,
+set `PLEEY_HTTPS_PORT=18443` and `PLEEY_PUBLIC_ORIGIN=https://play.example.com:18443`.
+HTTP links to the configured host retain their path and query on that origin.
+
+Provision these files in the secrets directory:
 
 | Files                               | Contents                                                                                                    |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------- |

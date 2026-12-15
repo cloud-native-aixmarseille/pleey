@@ -116,6 +116,14 @@ export class ComposeDistributedFixture {
     this.databaseOpen = true;
   }
 
+  async httpOrigin() {
+    const binding = await this.docker(["compose", ...this.options, "port", "gateway", "8080"]);
+    const address = new URL(`http://${binding}`);
+    assert.equal(address.hostname, "127.0.0.1", "Qualification HTTP must be loopback-only.");
+    address.hostname = new URL(this.origin).hostname;
+    return address.origin;
+  }
+
   async workers(service = "backend-realtime", cleanup = false): Promise<ComposeWorker[]> {
     const ids = await this.docker(
       [
