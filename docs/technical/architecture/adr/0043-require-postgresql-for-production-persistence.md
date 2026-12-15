@@ -1,11 +1,11 @@
 # ADR 0043: Require PostgreSQL for production persistence
 
-- Status: Proposed
+- Status: Accepted
 - Proposed date: 2026-12-03
-- Accepted date: N/A
+- Accepted date: 2026-12-05
 - Owner validation: Validated on 2026-12-03.
-- Implementation: Phase 02 in progress; production qualification remains required.
-- Supersedes: ADR 0038's persistent PGlite production selection and default, including dependent embedded deployment and release gates.
+- Implementation: [PR #623](https://github.com/cloud-native-aixmarseille/pleey/pull/623) requires PostgreSQL for production. Persistent PGlite remains deferred.
+- Supersedes: The persistent PGlite production selection and default in [ADR 0038](./0038-assess-embedded-and-server-database-backends.md), including dependent embedded deployment and release gates.
 
 ## Context
 

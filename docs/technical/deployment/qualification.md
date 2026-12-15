@@ -236,3 +236,48 @@ and the [user instructions](../../usage/installation.md).
 
 Keep actual device and two-release evidence with the candidate. A green
 browser job alone does not qualify an installed mobile release.
+
+### Manual phone test record
+
+One tester can run this session on a dedicated HTTPS installation. Use a
+separate host screen and test one phone at a time. Both phones must reach the
+same origin on Wi-Fi and mobile data. Keep the host connected while switching
+networks on the phone. Start with a new private party and a test quiz with
+known correct and incorrect answers. Use fresh participants for each phone.
+Prepare the previous and candidate web builds for the update check. Use the
+same origin for both builds so the installed app can find the update.
+
+Copy the table into the release evidence. Include the tester, date and
+candidate details from the [installed application procedure](#installed-application).
+Repeat the recovery checks in the browser and the installed app. Enter the
+observed result for each mode, including any failure or blocked step. Link
+only sanitized evidence.
+
+| Check                                                             | iPhone Safari | Android Chrome |
+| ----------------------------------------------------------------- | ------------- | -------------- |
+| Device, OS, browser version                                       | Pending       | Pending        |
+| English and French, narrow layout, keyboard and screen reader     | Pending       | Pending        |
+| Dismiss if offered, play in browser, install and launch home      | Pending       | Pending        |
+| Compare signed-in sessions, sign out and verify revocation        | Pending       | Pending        |
+| Reject a wrong password, admit a guest and reload without it      | Pending       | Pending        |
+| Transfer control both ways with the same valid session            | Pending       | Pending        |
+| Return after 30 seconds in another app                            | Pending       | Pending        |
+| Return after over five minutes, check the current round and score | Pending       | Pending        |
+| Switch networks before confirmation, reconnect and reconcile      | Pending       | Pending        |
+| Verify safe updates and app identity with both builds             | Pending       | Pending        |
+| Check the old shortcut where applicable and remove the app        | Pending       | Pending        |
+
+Keep the party open across suspensions. Let timed rounds finish normally.
+For the network test, interrupt the connection after tapping an answer and
+before confirmation. If the reply arrived first, repeat with a fresh round.
+After reconnecting, compare the player's result with the host's score after
+reveal. A lost reply can also mean the answer never reached the server.
+Confirm the displayed outcome matches the stored result and the player never
+receives points twice.
+
+If the browser and installed app use separate sessions, record that
+observation, verify that separate sessions cannot inherit guest control and
+test takeover using two views with the same valid identity.
+
+Record the observed interruption length and network change for each run.
+Log unsupported browser actions explicitly. Leave any untested or failed cases open.

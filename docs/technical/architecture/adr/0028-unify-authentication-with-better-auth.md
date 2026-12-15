@@ -1,10 +1,10 @@
 # ADR 0028: Unify authentication with Better Auth
 
-- Status: Proposed
+- Status: Accepted
 - Proposed date: 2026-11-23
-- Accepted date: N/A
+- Accepted date: 2026-12-05
 - Owner validation: Validated, completed on 2026-11-30.
-- Implementation: Planned, Phase 02; production qualification and formal adoption remain pending.
+- Implementation: [PR #623](https://github.com/cloud-native-aixmarseille/pleey/pull/623) adopted Better Auth for account and guest sessions, recovery and administration.
 
 ## Context
 
@@ -132,6 +132,6 @@ session cleanup, repeated unauthenticated bootstrap refusal and private recovery
 file output passed. Native API integration covered last-admin protection,
 unauthorized callers, required ownership confirmation, one-time reset, session
 revocation and suspension preservation. No SMTP, HTTP listener or job consumer
-was started by the administration process. Image and deployment qualification
-remain pending. Current commands are documented in the
+was started by the administration process. The [Phase 02 CI run](https://github.com/cloud-native-aixmarseille/pleey/actions/runs/47493624203)
+covered packaged deployment. Current commands are documented in the
 [administration guide](../../development/backend/administration.md).

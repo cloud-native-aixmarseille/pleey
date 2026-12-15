@@ -1,10 +1,10 @@
 # ADR 0036: Keep online gameplay lightweight and installation optional
 
-- Status: Proposed
+- Status: Accepted
 - Proposed date: 2026-11-23
-- Accepted date: N/A
+- Accepted date: 2026-12-05
 - Owner validation: Validated, completed on 2026-11-30.
-- Implementation: Phase 02 and Phase 04 merged. Phase 06 installation is under qualification. Production qualification and formal adoption remain pending.
+- Implementation: [PR #623](https://github.com/cloud-native-aixmarseille/pleey/pull/623) adopted the lightweight online client. [PR #646](https://github.com/cloud-native-aixmarseille/pleey/pull/646) added optional installation. [Physical phone checks](../../deployment/qualification.md#manual-phone-test-record) remain required.
 
 ## Context
 

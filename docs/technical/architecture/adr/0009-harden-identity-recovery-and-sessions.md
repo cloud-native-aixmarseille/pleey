@@ -3,6 +3,7 @@
 - Status: Proposed
 - Proposed date: 2026-09-09
 - Accepted date: N/A
+- Identity refinement: [ADR 0028](./0028-unify-authentication-with-better-auth.md) replaces the credential, recovery and session machinery. [ADR 0029](./0029-retain-guest-identities-independently-of-party-history.md) separates guest retirement from party history. Account workspace and history requirements still apply.
 
 ## Context
 

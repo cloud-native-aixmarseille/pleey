@@ -1,10 +1,10 @@
 # ADR 0033: Coordinate browser recovery with XState
 
-- Status: Proposed
+- Status: Accepted
 - Proposed date: 2026-11-23
-- Accepted date: N/A
+- Accepted date: 2026-12-05
 - Owner validation: Validated, completed on 2026-11-30.
-- Implementation: Planned, Phase 02 and 04; production qualification and formal adoption remain pending.
+- Implementation: [PR #623](https://github.com/cloud-native-aixmarseille/pleey/pull/623) adopted XState. [PR #641](https://github.com/cloud-native-aixmarseille/pleey/pull/641) added worker changes and handover. [Physical phone checks](../../deployment/qualification.md#manual-phone-test-record) remain required.
 
 ## Context
 
@@ -77,7 +77,7 @@ blocked while the outcome was uncertain, and recovered through native reconnect.
 Private-party reattachment needed no saved password, and the final score survived
 reload. The case took 22.7 seconds. These HTTP throttling measurements do not
 model WebSocket latency or physical-device suspension. Actual iPhone Safari and
-Android Chrome qualification remains unresolved under Phase 02 P02-T17.
+Android Chrome qualification remains required under Phase 02 P02-T17.
 
 ## References
 

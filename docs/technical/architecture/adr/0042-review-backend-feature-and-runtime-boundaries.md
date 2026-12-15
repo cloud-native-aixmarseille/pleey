@@ -1,11 +1,13 @@
 # ADR 0042: Review backend feature and runtime boundaries
 
-- Status: Proposed
+- Status: Accepted
 - Proposed date: 2026-12-02
-- Accepted date: N/A
+- Accepted date: 2026-12-03
 - Owner validation: B01-B07 business packages, database/file-storage ownership, configuration/composition ownership and physical package grouping, plus B14 business-module integration contracts, validated on 2026-12-02.
 - Runtime review: B08 configurable common startup, B09 bootstrap/image recipes, B10's `docker/{images,compose}` layout, B11 telemetry, B12 capabilities, B13 ordinary-job infrastructure, B15 runtime-specific adapter ownership and B16 Nest injection decorators in domain/application validated on 2026-12-02. B10 supersedes the earlier flat image paths while preserving the approved startup and package responsibilities.
-- Review completion: All B01-B18 decisions are owner validated. B17 records the existing cross-module backend primitives; B18 refines the source roots and shared domain entry points. The Phase 01 structure and Phase 02 runtimes merged in PRs #616/#623. Phase 03 processing and the ADR 0044 upgrade refinement are implemented in PR #633; later fleet packages remain scheduled work.
+- Review completion: All B01-B18 decisions are owner validated. B17 records the backend primitives shared across modules. B18 refines the source roots and shared domain entry points.
+- Implementation: [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616) adopted the package boundaries. [Phases 02-05](../../plans/0027-0036-architecture-modernization/index.md#phase-validation) delivered the runtime packages and adapters. [ADR 0044](./0044-isolate-release-migrations-from-serving-code.md) supersedes the original upgrade ownership.
+- Production scope: [ADR 0043](./0043-require-postgresql-for-production-persistence.md) supersedes the persistent PGlite provisions below. Production requires PostgreSQL.
 
 - Responsibility refinement: [ADR 0045](./0045-enforce-business-rule-ownership.md) records the owner's 2026-12-06 enforcement request for business rules, including atomic adapters and release upgrades.
 - Module ownership refinement: [ADR 0046](./0046-enforce-business-module-ownership.md) records the owner's 2026-12-07 requirement that rules and mutations stay with their business owner, including narrow native transaction participants.
@@ -1114,7 +1116,7 @@ on the local qualification host.
 The PR tracks current CI evidence for native ARM64, both image scan platforms,
 Kubernetes lifecycle/recovery and immutable artifact promotion. Earlier green
 CI from the previous source layout is historical evidence, not qualification
-of this revision. Repository adoption remains a separate merge decision.
+of this revision. The [final Phase 01 run](https://github.com/cloud-native-aixmarseille/pleey/actions/runs/46987417514) passed before the merge.
 
 ## Consequences
 

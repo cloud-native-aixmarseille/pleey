@@ -1,9 +1,10 @@
 # ADR 0045: Enforce business rule ownership
 
-- Status: Proposed
+- Status: Accepted
 - Proposed date: 2026-12-06
-- Accepted date: N/A
+- Accepted date: 2026-12-07
 - Owner direction: Enforce the prohibition on business behavior in infrastructure and correct the codebase, requested on 2026-12-06.
+- Implementation: [PR #633](https://github.com/cloud-native-aixmarseille/pleey/pull/633) moved business decisions to their owners and added the business rule ownership guard.
 - Refines: [ADR 0002](./0002-use-clean-architecture-with-strict-boundaries.md), [ADR 0042](./0042-review-backend-feature-and-runtime-boundaries.md) and [ADR 0044](./0044-isolate-release-migrations-from-serving-code.md).
 
 ## Context

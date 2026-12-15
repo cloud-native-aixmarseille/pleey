@@ -1,10 +1,10 @@
 # ADR 0031: Use Colyseus for authoritative gameplay
 
-- Status: Proposed
+- Status: Accepted
 - Proposed date: 2026-11-23
-- Accepted date: N/A
+- Accepted date: 2026-12-05
 - Owner validation: Validated, completed on 2026-11-30.
-- Implementation: Planned, single-worker cutover in Phase 02 and distributed operation in Phase 04; production qualification and formal adoption remain pending.
+- Implementation: [PR #623](https://github.com/cloud-native-aixmarseille/pleey/pull/623) introduced Colyseus. [PR #641](https://github.com/cloud-native-aixmarseille/pleey/pull/641) extended the same room and command model to distributed parties.
 
 ## Context
 

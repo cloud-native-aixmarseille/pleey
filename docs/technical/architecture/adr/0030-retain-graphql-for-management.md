@@ -1,10 +1,10 @@
 # ADR 0030: Retain GraphQL for management
 
-- Status: Proposed
+- Status: Accepted
 - Proposed date: 2026-11-23
-- Accepted date: N/A
+- Accepted date: 2026-12-05
 - Owner validation: Validated, completed on 2026-11-30.
-- Implementation: Planned, management/core integration in Phase 02 and durable processing in Phase 03; production qualification and formal adoption remain pending.
+- Implementation: [PR #623](https://github.com/cloud-native-aixmarseille/pleey/pull/623) retained management GraphQL at the runtime cutover. [PR #633](https://github.com/cloud-native-aixmarseille/pleey/pull/633) added durable processing and status queries.
 
 ## Context
 

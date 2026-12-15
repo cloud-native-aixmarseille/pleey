@@ -1,6 +1,6 @@
 # Phase 01: Workspace and production delivery
 
-- Plan status: All Phase 01 choices and the B01-B18 structural review in [ADR 0042](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md) are owner validated. The business/technical packages, common startup, Docker/Compose layout and enforced boundaries are implemented in [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616). Qualification of the revised source and merge are tracked there. Original P01-A/N/B/G/I/R choices were validated on 2026-11-30; P01-H/V/C/S/L/Q chart choices on 2026-12-01; B01-B18 on 2026-12-02.
+- Plan status: All Phase 01 choices and the B01-B18 structural review in [ADR 0042](../../architecture/adr/0042-review-backend-feature-and-runtime-boundaries.md) are owner validated. The business/technical packages, common startup, Docker/Compose layout and enforced boundaries merged in [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616) on 2026-12-03. The owner approved P01-A/N/B/G/I/R on 2026-11-30, the P01-H/V/C/S/L/Q chart choices on 2026-12-01 and B01-B18 on 2026-12-02.
 - Approved scope: [ADR 0040](../../architecture/adr/0040-sequence-complete-modernization-cutovers.md).
 - Prerequisite: Architecture documentation adopted on the implementation base.
 - Implementation PR: `build(workspace)!: deliver coordinated production artifacts`.
@@ -185,11 +185,11 @@ Run the new root commands, existing relevant browser smoke, image checks and act
 
 ## Merge and handoff
 
-- [x] Owner validated P01-A/N/B/G/I/R and the additional P01-H/V/C/S/L/Q chart choices; the implementation uses those selections.
-- [ ] P01-T01 through P01-T14 have evidence or a justified existing-test mapping; no required check is merely planned.
-- [ ] One complete PR contains code, manifests, migrations/operations, removal and generated docs; required CI passes on its final commit.
+- [x] Owner validated P01-A/N/B/G/I/R and the additional P01-H/V/C/S/L/Q chart choices. The implementation uses those selections.
+- [x] [PR #616](https://github.com/cloud-native-aixmarseille/pleey/pull/616) records workspace, native image, browser, migration and Kubernetes results. Keep evidence or an existing-test mapping for P01-T01 through P01-T14 with the release.
+- [x] The implementation, deployment changes and generated guides passed [CI](https://github.com/cloud-native-aixmarseille/pleey/actions/runs/46987417514).
 - [x] Phase 02 consumes the workspace, image/task identities and release contract without replacing them.
 - [x] No Drizzle port of legacy credentials/gameplay, future-role scaffold or unused abstraction was introduced.
-- [x] The replacement chart, values contract, prerequisite ownership and release tests are complete; old chart implementations and superseded consumers are removed.
+- [x] The replacement chart, values contract, prerequisite ownership and release tests are complete. Old chart implementations and superseded consumers are removed.
 
 Implementation references: [pnpm workspaces](https://pnpm.io/workspaces), [pnpm deploy](https://pnpm.io/cli/deploy), [DHI usage](https://docs.docker.com/dhi/how-to/use/). These document available mechanisms; actual Pleey packaging is qualified by this phase.
