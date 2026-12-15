@@ -83,7 +83,7 @@ actual result, so a failed repeat cannot leave an older success active. A merge
 or amended commit has a new identity and requires its own qualification status;
 do not copy a previous commit's status without measuring the release revision.
 
-The native fixture uses five realtime processes, each with two PostgreSQL
+The native fixture uses five realtime processes, each with three PostgreSQL
 connections, and five separate client processes.
 It uses the configured eight-second ownership lease and 1.5-second handover
 reattachment window. Lease timing changes require both recovery and healthy-load
@@ -93,10 +93,12 @@ Every party's participants are spread across those clients, including the
 measurements: a busy load generator can delay receipt handling and reconnection.
 The clients still use the real Colyseus SDK, TLS proxy and complete handshake.
 Set `PLEEY_LOAD_PROFILE_DIRECTORY` to a private disk-backed directory for optional
-native CPU profiles. `PLEEY_LOAD_TRACE_QUERIES=true` records query-category timing
-within each answer transaction, without SQL parameters or credentials.
-Diagnostics add overhead; repeat acceptance measurements without these options
-after resolving a diagnosed issue.
+native CPU profiles. `PLEEY_LOAD_TRACE_QUERIES=true` records connection wait
+time per answer batch, query timings by category and activity on surviving
+workers during crash recovery. SQL parameters and credentials are excluded.
+Compare connection wait with total batch duration. Match each affected party's
+request and activation times to the host's return, relative to the crash.
+Repeat acceptance measurements with both diagnostic options unset.
 
 With the same candidate image variables and a built workspace, run
 `scripts/run-distributed-compose-tests.sh` on the Docker host. It requires the

@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
-import { DatabasePartyStatus, parties, partyOwnership, roundExecutions } from '@pleey/backend-database/schema';
+import {
+  DatabasePartyStatus,
+  parties,
+  partyOwnership,
+  roundExecutions,
+  workerInstances,
+} from '@pleey/backend-database/schema';
 import { PartyRoundState } from '@pleey/domain/party';
 import { eq, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
@@ -70,7 +76,23 @@ describe.skipIf(!databaseUrl)('DrizzlePartyRecoveryRequests', () => {
       // duplicate recovery requests converge on the same operation.
       const operation = await fixture.recoveries.request(fixture.installationId, party.id);
       assert(operation);
-      expect(await fixture.recoveries.request(fixture.installationId, party.id)).toEqual(operation);
+      // Reconnecting players must observe an existing recovery even while an unrelated worker changes.
+      const { replay, blocked } = await fixture.database.transaction(async (inventory) => {
+        await inventory
+          .select({ id: workerInstances.id })
+          .from(workerInstances)
+          .where(eq(workerInstances.id, destination.id))
+          .for('update');
+        const {
+          rows: [connection],
+        } = await inventory.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
+        const request = fixture.recoveries.request(fixture.installationId, party.id);
+        const completed = request.then(() => true);
+        await expect.poll(() => Promise.race([completed, fixture.hasConnectionBlockedBy(connection.pid)])).toBe(true);
+        return { replay: request, blocked: await fixture.hasConnectionBlockedBy(connection.pid) };
+      });
+      expect(await replay).toEqual(operation);
+      expect(blocked).toBe(false);
       await fixture.transfers.prepare({
         operationId: operation.id,
         workerInstanceId: lostDestination.id,

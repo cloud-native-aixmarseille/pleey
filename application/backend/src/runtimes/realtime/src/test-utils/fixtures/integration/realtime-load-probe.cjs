@@ -37,7 +37,10 @@ class RealtimeLoadProbe {
       if (args.length) return connect(...args);
       const started = performance.now();
       return connect().then((client) => {
-        this.poolWaits.push({ duration: performance.now() - started, size: 1 });
+        const duration = performance.now() - started;
+        this.poolWaits.push({ duration, size: 1 });
+        const batch = this.queryContext?.getStore();
+        if (batch) batch.poolWaitMs += duration;
         if ((profilePath || traceQueries) && !this.clients.has(client)) {
           this.clients.add(client);
           const query = client.query.bind(client);
@@ -49,7 +52,7 @@ class RealtimeLoadProbe {
                 : 'native';
             const samples = this.queries.get(category) ?? [];
             this.queries.set(category, samples);
-            const trace = this.queryContext?.getStore();
+            const trace = this.queryContext?.getStore()?.queries;
             const before = performance.now();
             const result = query(...parameters);
             if (typeof result?.finally !== 'function') return result;
@@ -152,16 +155,17 @@ class RealtimeLoadProbe {
     target[method] = async (...input) => {
       const started = performance.now();
       const beganAt = Date.now();
-      const queries = this.queryContext && target === this.dependencies.answers ? [] : undefined;
+      const trace =
+        this.queryContext && target === this.dependencies.answers ? { queries: [], poolWaitMs: 0 } : undefined;
       try {
-        if (queries) return await this.queryContext.run(queries, () => original.apply(target, input));
+        if (trace) return await this.queryContext.run(trace, () => original.apply(target, input));
         return await original.apply(target, input);
       } finally {
         samples.push({
           duration: performance.now() - started,
           size: size(...input),
           ...(partyId ? { beganAt, partyId: partyId(input[0]) } : {}),
-          ...(queries ? { queries } : {}),
+          ...trace,
         });
       }
     };

@@ -1,3 +1,4 @@
+import type { DatabaseTransaction } from '@pleey/backend-database/runtime';
 import {
   DatabasePartyStatus,
   parties,
@@ -153,7 +154,7 @@ describe('DrizzlePartyAnswerPersistence', () => {
       const fixture = new NativePartyFixture();
       // Act + Assert
       try {
-        await fixture.open(serverUrl);
+        await fixture.open(serverUrl, 3);
         const { input, round, party, alternativeId, stage } = await openRound(fixture);
         const persistence = new DrizzlePartyAnswerPersistence(
           fixture.database,
@@ -184,29 +185,50 @@ describe('DrizzlePartyAnswerPersistence', () => {
         expect(await fixture.database.select().from(scores)).toMatchObject([
           { selectedActionId: alternativeId, points: 0, outcome: PartyAnswerOutcome.INCORRECT },
         ]);
-        await fixture.database
-          .update(parties)
-          .set({ settings: { ...DEFAULT_PARTY_SETTINGS, allowOptionChangeAfterVoting: false } })
-          .where(eq(parties.id, party.id));
-        const forbiddenOptionChange = { ...input, commandId: uuidv7() };
-        await expect(submit(forbiddenOptionChange)).rejects.toThrow();
+        const startBlockedAnswer = async (change: DatabaseTransaction) => {
+          const {
+            rows: [connection],
+          } = await change.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
+          const pending = persistence.acceptBatch([{ ...input, commandId: uuidv7() }], stage);
+          await expect.poll(() => fixture.hasConnectionBlockedBy(connection.pid), { timeout: 2000 }).toBe(true);
+          return { pending };
+        };
+        // A concurrent party edit must supply the settings that won the lock.
+        const optionChange = await fixture.database.transaction(async (change) => {
+          await change
+            .update(parties)
+            .set({ settings: { ...DEFAULT_PARTY_SETTINGS, allowOptionChangeAfterVoting: false } })
+            .where(eq(parties.id, party.id));
+          return startBlockedAnswer(change);
+        });
+        expect(await optionChange.pending).toMatchObject([{ status: 'rejected' }]);
         await fixture.database
           .update(parties)
           .set({ settings: DEFAULT_PARTY_SETTINGS })
           .where(eq(parties.id, party.id));
+        // The round is open, but the deadline falls between request arrival and lock release.
+        const lateAnswer = await fixture.database.transaction(async (change) => {
+          await change
+            .select({ id: roundExecutions.id })
+            .from(roundExecutions)
+            .where(eq(roundExecutions.id, round.id))
+            .for('update');
+          const waiting = await startBlockedAnswer(change);
+          await change
+            .update(roundExecutions)
+            .set({ closesAt: sql`clock_timestamp()` })
+            .where(eq(roundExecutions.id, round.id));
+          return waiting;
+        });
+        expect(await lateAnswer.pending).toMatchObject([{ status: 'rejected' }]);
         await fixture.database
           .update(roundExecutions)
-          .set({ state: PartyRoundState.CLOSED, closedAt: new Date() })
+          .set({ state: PartyRoundState.CLOSED, closesAt: round.closesAt, closedAt: new Date() })
           .where(eq(roundExecutions.id, round.id));
         const answerAfterClose = { ...input, commandId: uuidv7() };
         await expect(submit(answerAfterClose)).rejects.toThrow();
         expect((await submit(input)).replayed).toBe(true);
-        await fixture.database
-          .update(roundExecutions)
-          .set({ state: PartyRoundState.OPEN, closesAt: new Date(0) })
-          .where(eq(roundExecutions.id, round.id));
-        const answerAfterDeadline = { ...input, commandId: uuidv7() };
-        await expect(submit(answerAfterDeadline)).rejects.toThrow();
+
         await fixture.database.update(parties).set({ currentRoundExecutionId: null }).where(eq(parties.id, party.id));
         const answerWithoutCurrentRound = { ...input, commandId: uuidv7() };
         await expect(submit(answerWithoutCurrentRound)).rejects.toThrow();

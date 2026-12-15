@@ -217,6 +217,27 @@ serial transactions or waiting after a batch is already full.
 Native measurements and remaining release gates are recorded in
 [ADR 0035](0035-operate-game-workers-with-safe-drain-and-recovery.md#workstation-capacity-evidence).
 
+## Reducing answer and publication contention (2026-12-15)
+
+The distributed trace attributed 178 ms of a 219 ms answer batch to
+connection acquisition. Reduce time spent holding each connection before
+increasing the shared database budget. Keep sorted identity locks first.
+Use the locked ownership row as the key for the party lock so the two
+reads share a round trip. Read sessions, participants and receipts in
+subsequent statements to retain a fresh [Read Committed snapshot](https://www.postgresql.org/docs/19/transaction-iso.html#XACT-READ-COMMITTED)
+after waiting. Recheck the lease and session expiry at database time after
+the blocking reads. A pending renewal can change the deadline while the
+first lock waits. Check the deadline against the locked version. Answer
+transactions materialize all blocking reads before sampling the database
+clock in the same statement. Publication retains a separate final check.
+No cached authorization or pre-commit acknowledgement is allowed.
+
+The [diagnostic runs](0035-operate-game-workers-with-safe-drain-and-recovery.md#locating-contention-during-qualification-2026-12-15)
+retain the original connection budget. An alternative using driver-wide
+pipelining reached 338 ms answer p95 at 2,500 players and missed the crash
+recovery limit. A trial changing temporary JSONB payloads to JSON reached
+256 and 309 ms answer p95. Keep the existing driver configuration and JSONB.
+
 ## Packaged crash recovery qualification (2026-12-03)
 
 The Kind lifecycle rehearsal killed the Node process inside the minimal bundle

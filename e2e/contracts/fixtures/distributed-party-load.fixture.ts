@@ -75,7 +75,7 @@ export class DistributedPartyLoadFixture {
 
   constructor(private readonly origin: string) {
     // Every native supervisor participates in monitoring the same PostgreSQL queues.
-    this.orchestration = new DistributedOrchestrationFixture(origin, this.leaseDurationMs, 2, true);
+    this.orchestration = new DistributedOrchestrationFixture(origin, this.leaseDurationMs, 3, true);
   }
 
   async open(
@@ -308,8 +308,12 @@ export class DistributedPartyLoadFixture {
     };
   }
 
-  async crashRecovery() {
+  async crashRecovery(trace: boolean) {
     const { source, affected } = await this.largestPartyOwner();
+    const survivors = trace
+      ? this.orchestration.processes.filter((worker) => worker !== source && worker.isRunning)
+      : [];
+    await Promise.all(survivors.map((worker) => worker.startMeasurement(undefined, true)));
     await this.armRecovery(affected, "crash");
     const faultAt = Date.now();
     await source.crash();
@@ -324,16 +328,20 @@ export class DistributedPartyLoadFixture {
       .where(inArray(partyTransfers.partyId, affected));
     return {
       faultAt,
+      measurements: await Promise.all(survivors.map((worker) => worker.stopMeasurement())),
       controllers: controllers.map((controller) => ({
         ...controller,
         duration: (controller.usableAt ?? Date.now()) - faultAt,
       })),
       hosts: hosts.map((host) => ({ ...host, duration: host.usableAt - faultAt })),
-      coordination: await this.coordinationTimings(transfers.filter((row) => row.createdAt.getTime() >= faultAt)),
+      coordination: await this.coordinationTimings(
+        transfers.filter((row) => row.createdAt.getTime() >= faultAt),
+        trace ? faultAt : undefined,
+      ),
     };
   }
 
-  private async coordinationTimings(transfers: readonly (typeof partyTransfers.$inferSelect)[]) {
+  private async coordinationTimings(transfers: readonly (typeof partyTransfers.$inferSelect)[], faultAt?: number) {
     return Promise.all(
       transfers.map(async (transfer) => {
         const workflowId = `pleey-${transfer.installationId}-${CoordinationOperationKind.TRANSFER}-${transfer.id}`;
@@ -358,6 +366,13 @@ export class DistributedPartyLoadFixture {
         assert(transfer.coordinationStartedAt);
         return {
           operationId: transfer.id,
+          ...(faultAt === undefined
+            ? {}
+            : {
+                requestedAfterFaultMs: transfer.createdAt.getTime() - faultAt,
+                activatedAfterFaultMs: transfer.activatedAt ? transfer.activatedAt.getTime() - faultAt : null,
+                partyId: transfer.partyId,
+              }),
           deliveryMs:
             timestamp(events.find((event) => event.workflowExecutionStartedEventAttributes)) -
             transfer.createdAt.getTime(),

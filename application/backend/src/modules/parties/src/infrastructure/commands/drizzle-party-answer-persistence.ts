@@ -13,7 +13,7 @@ import type {
 import { PartyAnswerBatch, type PartyAnswerBatchFacts } from '../../application/player/services/party-answer-batch.js';
 import { PartyCommandNotAvailableError } from '../../domain/errors/party-command-not-available.error.js';
 import type { PartyStageCatalogEntry } from '../../domain/types/shared/entities/party-stage-catalog-entry.js';
-import { lockPartyAuthority } from '../ownership/lock-party-authority.js';
+import { lockedPartyId, lockPartyAuthority } from '../ownership/lock-party-authority.js';
 import { readPartyAnswerRecords } from './read-party-answer-records.js';
 
 type AnswerPartyRow = Omit<PartyAnswerBatchFacts['party'], 'allowOptionChange' | 'status'> &
@@ -47,28 +47,29 @@ export class DrizzlePartyAnswerPersistence implements PartyAnswerPersistence {
       const userIds = [...new Set(inputs.map((input) => input.actor.userId))].sort();
       await transaction.execute(sql`
         SELECT id FROM ${users} WHERE id = ANY(${sql.param(userIds)}::uuid[]) ORDER BY id FOR SHARE`);
-      await lockPartyAuthority(transaction, authority);
       const {
         rows: [party],
       } = await transaction.execute<AnswerPartyRow>(sql`
         SELECT id, host_id AS "hostId", host_controller_id AS "hostControllerId",
           host_controller_generation::double precision AS "hostControllerGeneration", status, phase,
           current_round_execution_id AS "currentRoundExecutionId", revision::double precision AS revision, settings
-        FROM ${parties} WHERE id = ${authority.partyId} AND deleted_at IS NULL FOR UPDATE`);
-      if (!party) throw new PartyCommandNotAvailableError({ operation: 'drizzle-party-answer-persistence' });
+        FROM ${parties} WHERE id = ${lockedPartyId(authority)} AND deleted_at IS NULL FOR UPDATE`);
+      if (!party) {
+        // Preserve the distinction between an unavailable party and lost authority.
+        await lockPartyAuthority(transaction, authority);
+        throw new PartyCommandNotAvailableError({ operation: 'drizzle-party-answer-persistence' });
+      }
       const sessions = await this.sessionAccess.read(
         transaction,
         inputs.map((input) => input.actor.sessionId),
       );
       const records = await readPartyAnswerRecords(
         transaction,
-        party.id,
+        authority,
         party.currentRoundExecutionId,
         [...new Set(inputs.map((input) => input.actor.participantId))],
         [...new Set(inputs.map((input) => input.commandId))],
       );
-      // Time and fencing are checked after blocking reads. All inputs were admitted before this decision point.
-      const nowMs = await lockPartyAuthority(transaction, authority);
       const decision = this.batch.decide(inputs, playedStage, {
         party: {
           ...party,
@@ -76,9 +77,8 @@ export class DrizzlePartyAnswerPersistence implements PartyAnswerPersistence {
           allowOptionChange:
             (party.settings as { allowOptionChangeAfterVoting?: boolean }).allowOptionChangeAfterVoting === true,
         },
-        sessionUsers: sessions.currentUserIds(nowMs),
+        sessionUsers: sessions.currentUserIds(records.nowMs),
         ...records,
-        nowMs,
       });
       if (decision.receipts.length) {
         // A bounded JSON parameter avoids constructing thousands of individual SQL fragments per burst.

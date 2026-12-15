@@ -126,12 +126,17 @@ describe('DrizzlePartyPublication', () => {
       try {
         await fixture.open(serverUrl, 4);
         const { authority, playerActor, player, publication } = await setup(fixture);
+        // Model a renewal that took the lock before the old deadline but commits
+        // after it. The snapshot visible to publication still has the old deadline.
+        await fixture.database
+          .update(partyOwnership)
+          .set({ expiresAt: new Date(0) })
+          .where(eq(partyOwnership.partyId, authority.partyId));
         blocker = fixture.database.transaction(async (transaction) => {
           await transaction
-            .select()
-            .from(partyOwnership)
-            .where(eq(partyOwnership.partyId, authority.partyId))
-            .for('update');
+            .update(partyOwnership)
+            .set({ expiresAt: sql`clock_timestamp() + interval '1 minute'` })
+            .where(eq(partyOwnership.partyId, authority.partyId));
           locked.resolve();
           await release.promise;
         });
