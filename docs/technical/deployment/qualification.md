@@ -24,6 +24,12 @@ The public frontend image also runs Compose's media proxy with its separate
 configuration. Both use the same scanned Nginx runtime and pinned distribution
 security fixes, so a separate upstream image cannot bypass that qualification.
 
+CI builds `pleey-deployment.tar.gz` once from the tracked production files.
+Both native runners replace the checkout's Compose directory with the extracted
+archive before testing distributed parties, browser flows and user guides.
+They also check that the admin and external Temporal database and service
+overlays resolve. The release includes the same archive by artifact ID.
+
 `scripts/run-browser-tests.sh` creates a disposable production Compose project
 with random secrets, private HTTPS and a TLS-enabled mail capture service.
 It seeds only its own database. Production images contain no seed executable.

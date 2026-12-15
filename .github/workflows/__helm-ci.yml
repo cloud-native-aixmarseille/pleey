@@ -3,6 +3,9 @@ name: Shared - Helm release qualification
 "on":
   workflow_call:
     inputs:
+      compose-artifact-id:
+        type: string
+        required: true
       images:
         type: string
         required: true
@@ -126,9 +129,12 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 7
-      - name: Package deployment assets
-        run: |
-          tar -czf .cache/release/pleey-deployment.tar.gz docker/compose/production*.yaml docker/compose/media/nginx.conf docker/compose/traefik/routes.production.yaml
+      - name: Include the same Compose archive used by the production tests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ inputs.compose-artifact-id }}
+          path: .cache/release
+          merge-multiple: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         id: release
         with:
