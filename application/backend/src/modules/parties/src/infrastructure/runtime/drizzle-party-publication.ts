@@ -10,7 +10,7 @@ import {
   PartyCommandPolicy,
   type PartyControllerFacts,
 } from '../../domain/shared/services/party-command-policy.js';
-import { lockPartyAuthority } from '../ownership/lock-party-authority.js';
+import { lockedPartyId, lockPartyAuthority } from '../ownership/lock-party-authority.js';
 
 export class DrizzlePartyPublication implements PartyPublication {
   constructor(
@@ -30,13 +30,14 @@ export class DrizzlePartyPublication implements PartyPublication {
       const userIds = [...new Set(actors.map((actor) => actor.userId))].sort();
       await transaction.execute(sql`
         SELECT id FROM ${users} WHERE id = ANY(${sql.param(userIds)}::uuid[]) ORDER BY id FOR SHARE`);
-      await lockPartyAuthority(transaction, authority);
       const {
         rows: [party],
       } = await transaction.execute<Pick<PartyControllerFacts, keyof PartyControllerFacts>>(sql`
         SELECT host_id AS "hostId", host_controller_id AS "hostControllerId",
           host_controller_generation::double precision AS "hostControllerGeneration"
-        FROM ${parties} WHERE id = ${authority.partyId} AND deleted_at IS NULL FOR SHARE`);
+        FROM ${parties} WHERE id = ${lockedPartyId(authority)} AND deleted_at IS NULL FOR SHARE`);
+      // A stale generation can miss the ownership lock. Reject it before locking memberships.
+      if (!party) await lockPartyAuthority(transaction, authority);
       const sessions = await this.sessionAccess.read(
         transaction,
         actors.map((actor) => actor.sessionId),

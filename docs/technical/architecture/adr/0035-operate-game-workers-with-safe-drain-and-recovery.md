@@ -729,6 +729,68 @@ The 2,650-player crash host recovery p95 reached 15,161 ms against a
 Keep the [workstation gate](../../deployment/qualification.md) closed until
 a complete run passes for the exact release revision.
 
+### Locating contention during qualification (2026-12-15)
+
+Measure connection acquisition inside each traced answer batch separately
+from its PostgreSQL calls. For abrupt loss record when recovery was requested,
+when the successor activated and when hosts and controllers could use it.
+Keep the existing load, background work, lease, retry rules and latency limits.
+Trace runs guide diagnosis. The release gate still requires an uninstrumented
+run on the exact candidate.
+
+The trace for 12 parties on a failed worker recorded 306 attempts to insert
+ownership rows across the survivors. Reconnecting clients and reconciliation
+can observe the same pending recovery. A read of the open transfer and its
+current ownership generation may return that existing operation without
+locking the fleet. Only the parties policy can decide reuse. Missing,
+superseded or otherwise ineligible records still take the original locked
+path, recheck current facts and publish any new work atomically.
+
+The same workstation and workload as the Phase 06 measurement ran with
+`PLEEY_LOAD_TRACE_QUERIES=true`. The baseline used the runtime from
+`d68759c4e`. The revised run combined the [answer reads](./0032-persist-game-commands-and-fence-runtime-ownership.md#reducing-answer-and-publication-contention-2026-12-15)
+and reused pending recoveries. Each committed batch used seven calls
+including begin and commit, down from nine. Times are p95 in milliseconds.
+Insert attempts count ownership statements on surviving realtime workers,
+including conflicts, across all parties affected by the crash.
+
+| Runtime  | Players | Pool wait | Answer | Affected parties | Insert attempts | Host recovery |
+| -------- | ------- | --------- | ------ | ---------------- | --------------- | ------------- |
+| Baseline | 2,500   | 103       | 169    | 13               | 209             | 13,630        |
+| Revised  | 2,500   | 106       | 190    | 12               | 34              | 12,016        |
+| Baseline | 2,650   | 133       | 202    | 12               | 306             | 13,644        |
+| Revised  | 2,650   | 111       | 179    | 11               | 31              | 12,783        |
+
+Both runs confirmed every answer. The smaller profile had a slower overall
+answer p95 in the revised run. These samples demonstrate fewer database
+calls. They do not establish a uniform latency improvement.
+
+### Connection budget after reducing transaction calls (2026-12-15)
+
+The first uninstrumented run of `f295d76aa` confirmed all 15,450 answers.
+Both sampled parties exceeded 250 ms p95 at 265 and 282 ms. In one burst
+the first party to receive an answer reached the pool last among eleven
+parties. In another the 200-player party split into 160 and 40 answers.
+Starting connection acquisition after 20 ms while continuing to collect
+inputs produced more split batches in the smaller profile and a 352 ms
+aggregate p95. Keep the existing collection behavior.
+
+Use three connections per realtime process for this workstation, replacing
+the [earlier two-connection setting](#workstation-topology-comparison-2026-12-13).
+Five workers can now use five additional connections in total. The traced
+comparison used the same five client processes, answer bursts, background
+pressure, eight-second lease and latency limits. Pool wait p95 was 102 and
+113 ms. Aggregate answer p95 was 183 and 196 ms, and sampled party p95 was
+144 and 156 ms. Crash host recovery stayed below 12.8 seconds. PostgreSQL
+peaked at 45 of 100 connections in each profile. This is a local resource
+budget. Production pool sizes remain configurable.
+
+In the separate 200-player test, [CI](https://github.com/cloud-native-aixmarseille/pleey/actions/runs/49551403303)
+retained all scores but observed no completed media job by the last burst.
+Verify runnable import and media queues around each burst and require
+progress before the last round. Include all 600 answers in the latency
+distribution. Work finished after the game cannot satisfy this check.
+
 ## References
 
 - [Colyseus scalability](https://docs.colyseus.io/scalability)

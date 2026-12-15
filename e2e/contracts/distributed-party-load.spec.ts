@@ -36,12 +36,13 @@ describe.runIf(
       );
       const reports: PartyBurstReport[] = [];
       const profiles = process.env.PLEEY_LOAD_PROFILE_DIRECTORY;
+      const traceQueries = process.env.PLEEY_LOAD_TRACE_QUERIES === "true";
       if (profiles) await mkdir(profiles, { recursive: true });
       await Promise.all(
         fixture.orchestration.processes.map((worker, index) =>
           worker.startMeasurement(
             profiles ? join(profiles, `${largestParty}-${index}.cpuprofile`) : undefined,
-            process.env.PLEEY_LOAD_TRACE_QUERIES === "true",
+            traceQueries,
           ),
         ),
       );
@@ -123,7 +124,7 @@ describe.runIf(
       await fixture.openRounds(3);
       const network = await fixture.networkRecovery();
       const planned = await fixture.handover(profiles);
-      const crash = await fixture.crashRecovery();
+      const crash = await fixture.crashRecovery(traceQueries);
       const remainingPressure = await fixture.processing.backlog();
       const capacity = await fixture.processing.capacity();
       const recoverySummary = (outcomes: readonly Pick<PartyRecoveryReport, "duration" | "failure">[]) => {
@@ -154,6 +155,7 @@ describe.runIf(
           plannedClients: planned.clients,
           movement: planned.movement,
           coordination: { planned: planned.coordination, crash: crash.coordination },
+          ...(traceQueries ? { crashServers: crash.measurements, crashHosts: crash.hosts } : {}),
           largestControllers: planned.controllers.filter((row) => row.partyId === fixture.parties[0].id),
           remainingPressure,
           capacity,

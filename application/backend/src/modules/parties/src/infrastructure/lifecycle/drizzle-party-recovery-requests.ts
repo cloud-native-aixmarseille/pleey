@@ -1,7 +1,7 @@
 import { type Database } from '@pleey/backend-database/runtime';
 import { parties, partyOwnership, partyTransfers, workerInstances } from '@pleey/backend-database/schema';
 import { jobTransaction, type PgBoss } from '@pleey/backend-jobs/runtime';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { CoordinationOperationKind } from '../../application/lifecycle/ports/party-coordination.js';
 import { PartyRecoveryRequests } from '../../application/lifecycle/ports/party-recovery-requests.js';
@@ -22,6 +22,26 @@ export class DrizzlePartyRecoveryRequests extends PartyRecoveryRequests {
   }
 
   async request(installationId: string, partyId: string) {
+    // A reconnect storm can observe one committed operation without competing
+    // with destination preparation for the fleet locks. Never mutate from this snapshot.
+    const [observed] = await this.database
+      .select({ transfer: getTableColumns(partyTransfers), generation: partyOwnership.generation })
+      .from(partyTransfers)
+      .innerJoin(partyOwnership, eq(partyOwnership.partyId, partyTransfers.partyId))
+      .innerJoin(parties, eq(parties.id, partyTransfers.partyId))
+      .where(
+        and(
+          eq(partyTransfers.installationId, installationId),
+          eq(partyTransfers.partyId, partyId),
+          isNull(partyTransfers.terminalAt),
+          isNull(parties.deletedAt),
+        ),
+      );
+    if (observed) {
+      const current = this.mapper.transfer(observed.transfer);
+      if (this.policy.canReuseRecovery(current, observed.generation)) return current;
+    }
+
     return this.database.transaction(async (transaction) => {
       const workers = await transaction
         .select()

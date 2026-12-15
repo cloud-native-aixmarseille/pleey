@@ -73,13 +73,33 @@ describe.runIf(Boolean(process.env.PLEEY_TEST_DATABASE_URL) && process.env.PLEEY
         lag.enable();
         await background.start();
         await processing.start();
+        const initial = await processing.completed();
+        const initialRetirements = background.completed;
         for (let sample = 0; sample < 3; sample++) {
+          // Keep the last round inside the workload. Fast games can otherwise
+          // end before the first native image processor finishes starting.
+          if (sample === 2) {
+            await expect
+              .poll(
+                async () => {
+                  const current = await processing.completed();
+                  return {
+                    imports: current.imports > initial.imports,
+                    media: current.media > initial.media,
+                    cleanup: background.completed > initialRetirements,
+                  };
+                },
+                { timeout: 10_000 },
+              )
+              .toEqual({ imports: true, media: true, cleanup: true });
+          }
           const previousRound = fixture.host.state.common.roundExecutionId;
           await fixture.host.request(PartyCommandKind.HOST, {
             commandId: uuidv7(),
             action: sample === 0 ? PartyHostAction.START : PartyHostAction.RESTART,
             roundExecutionId: previousRound || null,
           });
+          const before = await processing.backlog();
           // Act
           const report = await generator.request<{ durations: number[]; roundExecutionId: string }>(
             {
@@ -89,6 +109,11 @@ describe.runIf(Boolean(process.env.PLEEY_TEST_DATABASE_URL) && process.env.PLEEY
             },
             "burst-complete",
           );
+          const after = await processing.backlog();
+          for (const queue of [...before, ...after]) {
+            expect(queue.queued).toBe(true);
+            expect(queue.consumers).toBe(1);
+          }
           durations.push(...report.durations);
           await waitForPartyState(fixture.host, (state) => state.common.phase === PartyRuntimePhase.RESULT);
           // Assert: every acknowledgement corresponds to a retained result for that round.
@@ -99,12 +124,14 @@ describe.runIf(Boolean(process.env.PLEEY_TEST_DATABASE_URL) && process.env.PLEEY
           expect(retained.value).toBe(200);
         }
         lag.disable();
-        const processed = await processing.completed();
-        expect(processed.imports).toBeGreaterThan(0);
-        expect(processed.media).toBeGreaterThan(0);
+        const completed = await processing.completed();
+        const processed = {
+          imports: completed.imports - initial.imports,
+          media: completed.media - initial.media,
+          failed: completed.failed,
+        };
         expect(processed.failed).toBe(0);
         expect(processing.failures).toEqual([]);
-        expect(background.completed).toBeGreaterThan(0);
         expect(background.failures).toEqual([]);
         durations.sort((left, right) => left - right);
         const percentile = (fraction: number) => durations[Math.ceil(durations.length * fraction) - 1];
@@ -128,7 +155,7 @@ describe.runIf(Boolean(process.env.PLEEY_TEST_DATABASE_URL) && process.env.PLEEY
                 },
                 backlog: 400,
                 concurrency: 2,
-                completedDuringPlay: background.completed,
+                completedDuringPlay: background.completed - initialRetirements,
               },
             },
             milliseconds: {

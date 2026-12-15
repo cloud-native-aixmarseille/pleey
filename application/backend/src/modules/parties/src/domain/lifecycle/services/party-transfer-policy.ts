@@ -28,6 +28,14 @@ export class PartyTransferPolicy {
   ];
   constructor(private readonly host: HostPartyCommandPolicy) {}
 
+  canReuseRecovery(transfer: PartyTransfer, generation: number): boolean {
+    return (
+      transfer.kind === PartyTransferKind.RECOVERY &&
+      transfer.sourceGeneration === generation &&
+      [PartyTransferState.REQUESTED, PartyTransferState.PREPARED].includes(transfer.state)
+    );
+  }
+
   recoveryRequest(input: {
     readonly operationId: string;
     readonly installationId: string;
@@ -38,12 +46,7 @@ export class PartyTransferPolicy {
   }): PartyTransfer | null {
     const { ownership, previous } = input;
     if (ownership.occupied) return previous;
-    if (
-      previous?.kind === PartyTransferKind.RECOVERY &&
-      previous.sourceGeneration === ownership.generation &&
-      [PartyTransferState.REQUESTED, PartyTransferState.PREPARED].includes(previous.state)
-    )
-      return previous;
+    if (previous && this.canReuseRecovery(previous, ownership.generation)) return previous;
     const preservePreparation =
       previous?.state === PartyTransferState.PREPARED &&
       previous.sourceGeneration === ownership.generation &&
