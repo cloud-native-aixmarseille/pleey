@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 FROM dhi.io/node:26.14.0-debian13@sha256:6f16981930549a2566f40704a89f93fa9aba484d9dcc97d60923296abc311745 AS node-runtime
 
-FROM dhi.io/docker:29.10.2-debian13-cli@sha256:a8a0bff98699b38690ac0e34c6cbc95e2e82117e2bd3bedff000f46b2ee5e963 AS docker-cli
+FROM dhi.io/docker:29.10.2-debian13-cli@sha256:655a906f8207ee97d8c8ecd6d0c957c90e66bd751f17bbc878ac123c4fefc217 AS docker-cli
 
 FROM dhi.io/node:26.14.0-debian13-dev@sha256:731a494d72c1d0bcc92b08a32a17d98206ba4e2aa5ddcd55fc51f6fef414d397 AS tooling
 
