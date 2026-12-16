@@ -144,6 +144,21 @@ integration and builder credentials; it adds no service or custom vendor build.
 See the [vendor image guide](https://hub.docker.com/hardened-images/catalog/dhi/docker/guides).
 Requalify native loading, image scans and Compose lifecycle behavior.
 
+## Compose security rebuild (2026-12-16)
+
+Refresh the digest of the DHI Debian CLI image used by fleet control and
+development. Docker 29.10.2 and Compose 5.8.1 stay unchanged. The earlier
+Compose build triggered [CVE-2026-97044](https://pkg.go.dev/vuln/GO-2026-7051)
+and [CVE-2026-97047](https://pkg.go.dev/vuln/GO-2026-7052) in
+[both native CI jobs](https://github.com/cloud-native-aixmarseille/pleey/actions/runs/49749253975).
+
+The rebuilt Compose plugin uses `golang.org/x/net` 0.64.0 on AMD64 and ARM64.
+With the same vulnerability database, Trivy 0.70.0 reproduced the two high
+findings on both earlier plugins and found no fixable high or critical
+issues in either refreshed CLI and plugin pair. The two AMD64 builds rendered
+identical base and distributed Compose configurations. Keep the existing
+full-image scans and lifecycle tests on both architectures.
+
 ## Native runtime packaging (2026-12-12)
 
 The Temporal TypeScript package includes both its prebuilt bridge and the complete
