@@ -12,15 +12,22 @@ import {
 import { loginViaApi, publicOrigin, resolveGraphqlUrl } from "../helpers/auth";
 
 const root = fs.existsSync("/repository/scripts") ? "/repository" : path.resolve(__dirname, "../../..");
-// The generator and browser checks discover the same co-located manifests.
-
-const assets = path.join(root, "docs/usage/assets");
 const capture = process.env.USAGE_CAPTURE === "1";
 const fixedCaptureTimestamp = Date.parse("2026-11-18T11:39:00.000Z");
 const fixedCaptureTime = new Date(fixedCaptureTimestamp);
 const fixedMathRandomSeed = 0x6d2b79f5;
 
-async function stabilizeCaptureContext(context: BrowserContext) {
+async function stabilizeCaptureContext(context: BrowserContext, guestAvatars: Map<string, string>) {
+  if (capture) {
+    // Keep each guest recognizable across the preview, host and player screens without fixing session UUIDs.
+    await context.route("**/api/avatars/guests/preview/*", (route) => {
+      const url = new URL(route.request().url());
+      const seed = guestAvatars.get(url.pathname) ?? `guide-guest-${guestAvatars.size + 1}`;
+      guestAvatars.set(url.pathname, seed);
+      url.pathname = `/api/avatars/guests/preview/${seed}`;
+      return route.continue({ url: url.href });
+    });
+  }
   await context.addInitScript(
     ({ fixedNow, randomSeed }) => {
       function defineStableGlobalValue(target: object, key: string, value: unknown) {
@@ -43,7 +50,6 @@ async function stabilizeCaptureContext(context: BrowserContext) {
 
       defineStableGlobalValue(Math, "random", () => nextDeterministicRandom());
       defineStableGlobalValue(Date, "now", () => fixedNow);
-
     },
     {
       fixedNow: fixedCaptureTimestamp,
@@ -65,13 +71,14 @@ async function graphql(page: Page, query: string, variables = {}) {
 test("all user guides resolve real routes, localized copy and targets, with accessible tours", async ({ browser }) => {
   test.setTimeout(120_000);
   const { readUsageModel, translate } = await import(path.join(root, "scripts/usage-reference-model.mjs"));
-  const { guides, resources } = readUsageModel(root);
+  const model = readUsageModel(root);
+  const { guides, resources } = model;
   const { usageScreenshotSourceHash, checkUsageScreenshots } = await import(
     path.join(root, "scripts/check-usage-screenshots.mjs")
   );
-  if (!capture) checkUsageScreenshots(root);
+  if (!capture) checkUsageScreenshots(root, model);
+  const guestAvatars = new Map<string, string>();
   const snapshots: Record<string, string> = {};
-  fs.mkdirSync(assets, { recursive: true });
   for (const locale of ["en", "fr"]) {
     const context = await browser.newContext({
       baseURL: process.env.BASE_URL,
@@ -83,7 +90,7 @@ test("all user guides resolve real routes, localized copy and targets, with acce
       colorScheme: "light",
       deviceScaleFactor: 1,
     });
-    await stabilizeCaptureContext(context);
+    await stabilizeCaptureContext(context, guestAvatars);
     const page = await context.newPage();
     await page.clock.setFixedTime(fixedCaptureTime);
     await page.addStyleTag({ content: "textarea, input { caret-color: transparent !important; }" });
@@ -139,7 +146,7 @@ test("all user guides resolve real routes, localized copy and targets, with acce
             colorScheme: "light",
             deviceScaleFactor: 1,
           });
-          await stabilizeCaptureContext(playerContext);
+          await stabilizeCaptureContext(playerContext, guestAvatars);
           playerPage = await playerContext.newPage();
           await playerPage.clock.setFixedTime(fixedCaptureTime);
           await playerPage.addStyleTag({ content: "textarea, input { caret-color: transparent !important; }" });
@@ -175,22 +182,25 @@ test("all user guides resolve real routes, localized copy and targets, with acce
         const target = targetPage.locator(`[data-tour="${step.anchor}"]`);
         await expect(target).toHaveCount(1);
         await expect(target).toBeVisible();
+        if (!capture) continue;
         await target.scrollIntoViewIfNeeded();
         await targetPage.mouse.move(0, 0);
         await targetPage.evaluate(() => {
           if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         });
         await targetPage.evaluate(() => document.fonts.ready);
+        await target
+          .locator("img:visible")
+          .evaluateAll((images) => Promise.all(images.map((image) => (image as HTMLImageElement).decode())));
         const file = `${guide.id}-${step.anchor}-${locale}.png`;
-        if (capture)
-          await target.screenshot({
-            path: path.join(assets, file),
-            animations: "disabled",
-            style: "[data-app-shell-header] { visibility: hidden !important; }",
-          });
-        else expect(fs.existsSync(path.join(assets, file)), `Missing screenshot ${file}`).toBe(true);
+        const image = await target.screenshot({
+          animations: "disabled",
+          style: "[data-app-shell-header] { visibility: hidden !important; }",
+        });
+        // Allow sparse glyph-edge noise (at most one pixel in 20,000), even on large targets.
+        expect(image).toMatchSnapshot(file, { threshold: 0.02, maxDiffPixelRatio: 0.00005 });
         snapshots[file] = createHash("sha256")
-          .update(fs.readFileSync(path.join(assets, file)))
+          .update(fs.readFileSync(test.info().snapshotPath(file)))
           .digest("hex");
       }
       await launch.click();
@@ -233,7 +243,9 @@ test("all user guides resolve real routes, localized copy and targets, with acce
             await page.setViewportSize(viewport);
             const variables = {
               ...createUiThemeCssVariables(createUiThemeTokens(seed, scheme), true),
-              ...Object.fromEntries(seed.colorScales.accent.map((color, index) => [`--mantine-color-brand-${index}`, color])),
+              ...Object.fromEntries(
+                seed.colorScales.accent.map((color, index) => [`--mantine-color-brand-${index}`, color]),
+              ),
             };
             await page.evaluate(
               ({ variables, scheme }) => {
@@ -275,7 +287,7 @@ test("all user guides resolve real routes, localized copy and targets, with acce
   }
   if (capture)
     fs.writeFileSync(
-      path.join(assets, "manifest.json"),
-      JSON.stringify({ sourceHash: usageScreenshotSourceHash(root), screenshots: snapshots }, null, 2) + "\n",
+      test.info().snapshotPath("manifest.json"),
+      JSON.stringify({ sourceHash: usageScreenshotSourceHash(root, model), screenshots: snapshots }, null, 2) + "\n",
     );
 });

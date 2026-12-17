@@ -171,7 +171,7 @@ naming, module-export, pagination and DI guards remain blocking checks.
 ## Application images and CI
 
 [`docker/images/Dockerfile`](../../../docker/images/Dockerfile) owns the build, development,
-test and production stages. DHI Node references are pinned by version and
+test and production stages. DHI Node, Docker CLI and Nginx references are pinned by version and
 multi-platform digest. Maintainer CI uses `vars.DHI_USERNAME` and
 `secrets.DHI_TOKEN`; tokens never enter build arguments or image layers.
 Serving roles, the upgrade command and frontend have separate published images.

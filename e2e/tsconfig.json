@@ -16,6 +16,6 @@
     "emitDecoratorMetadata": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["tests/**/*.ts", "fixtures/**/*.ts", "playwright.config.ts", "contracts/**/*.ts"],
+  "include": ["tests/**/*.ts", "fixtures/**/*.ts", "playwright.config.ts", "usage.config.ts", "contracts/**/*.ts"],
   "exclude": ["node_modules", "test-results", "playwright-report"]
 }

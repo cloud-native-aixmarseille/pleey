@@ -3,6 +3,8 @@ import base from "./playwright.config";
 export default defineConfig(base, {
   testDir: "./tests/usage",
   testIgnore: [],
+  snapshotPathTemplate: "../docs/usage/assets/{arg}{ext}",
+  updateSnapshots: process.env.USAGE_CAPTURE === "1" ? "changed" : "none",
   fullyParallel: false,
   workers: 1,
   retries: 0,

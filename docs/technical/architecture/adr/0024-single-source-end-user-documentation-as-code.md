@@ -121,8 +121,10 @@ GraphQL input decorators; party defaults and reading-time bounds are domain data
 Resource permission tables list the actions and reason contracts, without attempting
 to reproduce the authorization policies in prose.
 
-Screenshot provenance records the rendering-source digest and the generated PNG
-hashes. Static CI rejects changed inputs or hand-edited images; browser checks verify
+Screenshot provenance covers the guide definitions, composed translations, capture
+inputs and exact PNG hashes. Capture uses repeatable guest avatars and retains
+existing PNGs when Playwright detects no visual difference. Static CI still
+rejects stale inputs and hand-edited images. Browser checks verify
 actual targets, localized tour content, axe results and keyboard completion/exit.
 The browser runner uses a disposable Compose project and seeded data. Semantic
 accuracy, new-feature coverage and repository review protection still require review.

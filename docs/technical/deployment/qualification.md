@@ -21,8 +21,9 @@ Temporal images retain the native bridge, its Cargo inventory and upstream notic
 under `licenses/sdk-core/`, while excluding its build-only Rust workspace and
 source. Native checks must load that bridge on both architectures after packaging.
 The public frontend image also runs Compose's media proxy with its separate
-configuration. Both use the same scanned Nginx runtime and pinned distribution
-security fixes, so a separate upstream image cannot bypass that qualification.
+configuration. Check `/healthz` with the packaged `wget` in both configurations
+as the deployment user with a read-only root filesystem. Scan the complete
+frontend image, including the HTTP client and its runtime libraries.
 
 CI builds `pleey-deployment.tar.gz` once from the tracked production files.
 Both native runners replace the checkout's Compose directory with the extracted
