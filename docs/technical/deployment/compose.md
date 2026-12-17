@@ -254,7 +254,9 @@ changes; direct `up --force-recreate` does not prepare replacement capacity.
 Run the `coordination` action for a compatible new release before replacing
 realtime processes. It promotes the new version for new operations, retains old
 executables for pinned operations, and removes only versions Temporal reports
-as drained. If its retirement wait expires, the old versions remain available.
+as drained. Both `coordination` and `retire` retry a failed deployment read for
+up to one minute, within the existing 15-minute wait for `coordination`.
+If the read still fails, the command exits and leaves the remaining workers running.
 Run the `retire` action with the same arguments to reconcile their removal later.
 Do not delete retained coordination containers or reset workflows to finish an
 upgrade. Database-incompatible releases use the maintenance procedure below.

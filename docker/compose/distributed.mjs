@@ -116,28 +116,6 @@ async function applyRealtime() {
   await retry((signal) => up(replicas, false, signal));
 }
 
-const temporal = async (args, signal = stopping.signal) =>
-  JSON.parse(
-    await compose(
-      [
-        "run",
-        "--rm",
-        "--no-deps",
-        "--entrypoint",
-        "sh",
-        "temporal-namespace",
-        "/pleey/cli.sh",
-        "--command-timeout",
-        "10s",
-        "--output",
-        "json",
-        "worker",
-        "deployment",
-        ...args,
-      ],
-      { quiet: true, signal },
-    ),
-  );
 const deploymentName = coordination.environment.TEMPORAL_DEPLOYMENT_NAME;
 const buildId = coordination.environment.TEMPORAL_WORKER_BUILD_ID;
 assert(
@@ -145,8 +123,33 @@ assert(
   "An immutable coordination release identity is required.",
 );
 
-async function retireVersions() {
-  const deployment = await temporal(["describe", "--name", deploymentName]);
+const describeDeployment = (signal) =>
+  compose(
+    [
+      "run",
+      "--rm",
+      "--no-deps",
+      "--entrypoint",
+      "sh",
+      "temporal-namespace",
+      "/pleey/cli.sh",
+      "--command-timeout",
+      "10s",
+      "--output",
+      "json",
+      "worker",
+      "deployment",
+      "describe",
+      "--name",
+      deploymentName,
+    ],
+    { quiet: true, signal },
+  );
+
+const retirementReadTimeoutMs = 60000;
+async function retireVersions(remainingMs = retirementReadTimeoutMs) {
+  assert(remainingMs > 0, "Old coordination versions remain required. They are retained; rerun retirement later.");
+  const deployment = JSON.parse(await retry(describeDeployment, Math.min(remainingMs, retirementReadTimeoutMs)));
   const protectedVersions = new Set([
     deployment.routingConfig.currentVersionBuildID,
     deployment.routingConfig.rampingVersionBuildID,
@@ -202,7 +205,7 @@ async function applyCoordination() {
     ]);
   }
   await retry(async (signal) => {
-    const deployment = await temporal(["describe", "--name", deploymentName], signal);
+    const deployment = JSON.parse(await describeDeployment(signal));
     if (deployment.routingConfig.currentVersionBuildID === buildId) return;
     // Keep the native poller and missing-task-queue protections enabled.
     await compose(
@@ -229,11 +232,7 @@ async function applyCoordination() {
     );
   });
   const deadline = Date.now() + 900000;
-  while (await retireVersions()) {
-    assert(
-      Date.now() < deadline,
-      "Old coordination versions remain required. They are retained; rerun retirement later.",
-    );
+  while (await retireVersions(deadline - Date.now())) {
     await delay(5000, undefined, { signal: stopping.signal });
   }
 }
