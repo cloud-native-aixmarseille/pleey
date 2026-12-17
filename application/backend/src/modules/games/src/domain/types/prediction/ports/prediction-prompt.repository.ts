@@ -1,4 +1,5 @@
 import type { SelectableOption } from '@pleey/domain/game';
+import type { UserId } from '@pleey/domain/identity';
 import type { PaginatedResult, PaginationQuery } from '@pleey/domain/pagination';
 import type { PredictionId } from '../entities/prediction.js';
 import { PredictionPrompt, type PredictionPromptId } from '../entities/prediction-prompt.js';
@@ -17,9 +18,9 @@ export interface PredictionPromptMutationData extends PredictionPromptCreationDa
 }
 
 export interface PredictionPromptRepository {
-  create(predictionId: PredictionId, data: PredictionPromptMutationData): Promise<PredictionPrompt>;
+  create(userId: UserId, predictionId: PredictionId, data: PredictionPromptMutationData): Promise<PredictionPrompt>;
   findById(id: PredictionPromptId): Promise<PredictionPrompt | null>;
   findByPredictionId(predictionId: PredictionId, query: PaginationQuery): Promise<PaginatedResult<PredictionPrompt>>;
-  update(id: PredictionPromptId, data: PredictionPromptMutationData): Promise<PredictionPrompt>;
-  delete(id: PredictionPromptId): Promise<void>;
+  update(userId: UserId, id: PredictionPromptId, data: PredictionPromptMutationData): Promise<PredictionPrompt>;
+  delete(userId: UserId, id: PredictionPromptId): Promise<void>;
 }

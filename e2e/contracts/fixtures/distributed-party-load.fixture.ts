@@ -163,12 +163,15 @@ export class DistributedPartyLoadFixture {
     }
     await this.background.prepare(fixture.database.database, fixture.persistQueueStats);
     // Keep both real consumers backlogged through the burst, network and lifecycle scenarios.
-    await this.processing.prepare(fixture.database.database, 80, fixture.persistQueueStats);
+    await this.processing.prepare(fixture.database.database, {
+      submissions: 80,
+      persistQueueStats: fixture.persistQueueStats,
+    });
   }
 
-  async startBackground() {
+  async startBackground(readDelayMs: number) {
     await this.background.start();
-    await this.processing.start();
+    await this.processing.start(readDelayMs);
   }
 
   async burst(sample: number): Promise<readonly PartyBurstReport[]> {

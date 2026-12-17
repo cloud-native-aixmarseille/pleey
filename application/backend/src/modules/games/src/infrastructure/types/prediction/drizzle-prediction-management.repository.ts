@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { type Database, type DatabaseTransaction, InjectDrizzle } from '@pleey/backend-database/runtime';
 import { games, parties, predictionOptions, predictionPrompts, predictions } from '@pleey/backend-database/schema';
 import { ProjectIdentifier } from '@pleey/backend-workspaces/api';
-import { type GameId, GameType, type GameTypeId } from '@pleey/domain/game';
+import { DrizzleWorkspacePublicationAccess } from '@pleey/backend-workspaces/persistence';
+import { GameType, type GameTypeId } from '@pleey/domain/game';
+import type { UserId } from '@pleey/domain/identity';
 import { and, count, eq, isNull } from 'drizzle-orm';
 import { GameIdentifier } from '../../../application/shared/services/identifiers/game-identifier.js';
 import { GameTypeIdentifier } from '../../../application/types/shared/services/game-type-identifier.js';
@@ -14,30 +16,33 @@ import type {
   PredictionManagementRepository,
   UpdatePredictionData,
 } from '../../../domain/types/prediction/ports/prediction-management.repository.js';
-import { lockGameForAuthoring, lockProjectForAuthoring } from '../shared/game-authoring-locks.js';
+import { lockGameForEditing } from '../shared/game-authoring-locks.js';
 
 @Injectable()
 export class DrizzlePredictionManagementRepository implements PredictionManagementRepository {
   constructor(
     @InjectDrizzle() private readonly database: Database,
+    private readonly access: DrizzleWorkspacePublicationAccess,
     private readonly gameIdentifier: GameIdentifier,
     private readonly gameTypeIdentifier: GameTypeIdentifier,
     private readonly projectIdentifier: ProjectIdentifier,
   ) {}
 
-  create(data: CreatePredictionData): Promise<Prediction> {
-    return this.createWithPrompts({ ...data, prompts: [] });
+  create(userId: UserId, data: CreatePredictionData): Promise<Prediction> {
+    return this.createWithPrompts(userId, { ...data, prompts: [] });
   }
 
-  async createWithPrompts(data: CreatePredictionWithPromptsData): Promise<Prediction> {
-    return this.database.transaction((transaction) => this.createWithinTransaction(transaction, data));
+  async createWithPrompts(userId: UserId, data: CreatePredictionWithPromptsData): Promise<Prediction> {
+    return this.database.transaction(async (transaction) => {
+      await this.access.requireProjectAccess(transaction, data.projectId, userId);
+      return this.insertInAuthorizedProject(transaction, data);
+    });
   }
 
-  async createWithinTransaction(
+  async insertInAuthorizedProject(
     transaction: DatabaseTransaction,
     data: CreatePredictionWithPromptsData,
   ): Promise<Prediction> {
-    await lockProjectForAuthoring(transaction, data.projectId);
     const [game] = await transaction
       .insert(games)
       .values({
@@ -93,9 +98,9 @@ export class DrizzlePredictionManagementRepository implements PredictionManageme
     return this.toDomain(id, record.game, stages.count);
   }
 
-  async update(id: PredictionId, data: UpdatePredictionData): Promise<Prediction> {
+  async update(userId: UserId, id: PredictionId, data: UpdatePredictionData): Promise<Prediction> {
     return this.database.transaction(async (transaction) => {
-      const definition = await this.lockDefinition(transaction, id);
+      const definition = await this.lockDefinition(transaction, userId, id);
       const [game] = await transaction
         .update(games)
         .set({ title: data.title, description: data.description })
@@ -109,9 +114,9 @@ export class DrizzlePredictionManagementRepository implements PredictionManageme
     });
   }
 
-  async delete(id: PredictionId): Promise<void> {
+  async delete(userId: UserId, id: PredictionId): Promise<void> {
     await this.database.transaction(async (transaction) => {
-      const definition = await this.lockDefinition(transaction, id);
+      const definition = await this.lockDefinition(transaction, userId, id);
       const [party] = await transaction
         .select({ id: parties.id })
         .from(parties)
@@ -124,22 +129,13 @@ export class DrizzlePredictionManagementRepository implements PredictionManageme
     });
   }
 
-  async hasParties(gameId: GameId): Promise<boolean> {
-    const [party] = await this.database
-      .select({ id: parties.id })
-      .from(parties)
-      .where(eq(parties.gameId, gameId))
-      .limit(1);
-    return Boolean(party);
-  }
-
-  private async lockDefinition(transaction: DatabaseTransaction, id: string) {
+  private async lockDefinition(transaction: DatabaseTransaction, userId: UserId, id: string) {
     const [definition] = await transaction
       .select()
       .from(predictions)
       .where(and(eq(predictions.id, id), isNull(predictions.deletedAt)));
     if (!definition) throw new PredictionNotFoundError({ predictionId: id });
-    await lockGameForAuthoring(transaction, definition.gameId);
+    await lockGameForEditing(transaction, definition.gameId, userId, this.access);
     return definition;
   }
 

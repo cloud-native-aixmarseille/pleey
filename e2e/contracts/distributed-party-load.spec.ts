@@ -50,17 +50,28 @@ describe.runIf(
         fixture.generators.map((generator) => generator.request({ type: "start-measurement" }, "measurement-started")),
       );
       const started = performance.now();
-      await fixture.startBackground();
+      const scaleProcessing = process.env.PLEEY_TEST_PROCESSING_SCALE === "true";
+      await fixture.startBackground(scaleProcessing ? 150 : 0);
       const pressure = [];
       for (let sample = 0; sample < 3; sample++) {
-        const before = await fixture.processing.backlog();
-        const burst = await fixture.burst(sample);
-        const after = await fixture.processing.backlog();
-        pressure.push({ before, after, capacity: await fixture.processing.capacity() });
+        const measure = async () => {
+          const before = await fixture.processing.backlog();
+          const burst = await fixture.burst(sample);
+          const after = await fixture.processing.backlog();
+          return { before, burst, after, capacity: await fixture.processing.capacity() };
+        };
+        const { result, ...timing } = scaleProcessing
+          ? await fixture.processing.withProcessingPressure(measure)
+          : { result: await measure(), readDelayMs: 0, delayedReads: 0, pressureMs: 0 };
+        const { before, after, capacity, burst } = result;
+        const settled = await fixture.processing.backlog();
+        pressure.push({ before, after, capacity, settled, ...timing });
+        if (scaleProcessing) expect(timing.delayedReads).toBeGreaterThan(0);
         for (const queue of [...before, ...after]) {
           expect(queue.queued).toBe(true);
-          expect(queue.consumers).toBe(1);
+          expect(queue.consumers).toBe(scaleProcessing ? 2 : 1);
         }
+        for (const queue of settled) expect(queue.consumers).toBe(1);
         reports.push(...burst);
         const submissions = burst.flatMap((party) => party.outcomes.map((outcome) => outcome.submittedAt));
         expect(Math.max(...submissions) - Math.min(...submissions)).toBeLessThanOrEqual(1000);
@@ -107,7 +118,7 @@ describe.runIf(
         milliseconds: summarize([report]),
       }));
       process.stdout.write(
-        `${JSON.stringify({ scenario: "50-party-distributed-answer-bursts", players: 49 * 50 + largestParty, hostAndObserverConnections: 100, bursts: 3, environment: { node: process.version, cpu: cpus()[0]?.model, parallelism: availableParallelism(), memoryBytes: totalmem(), network: "local TCP/TLS through native Traefik; shared PostgreSQL, Valkey and Temporal", realtimeProcesses: fixture.orchestration.processes.length, clientProcesses: fixture.generators.length, leaseMs: fixture.leaseDurationMs, placement: placements.map((worker) => ({ parties: worker.statistics.parties, connections: worker.statistics.connections })), background: { pressure, processing, guestCleanup: fixture.background.completed } }, milliseconds: { all, largest }, largestPartyBursts, servers, clients })}\n`,
+        `${JSON.stringify({ scenario: "50-party-distributed-answer-bursts", players: 49 * 50 + largestParty, hostAndObserverConnections: 100, bursts: 3, environment: { node: process.version, cpu: cpus()[0]?.model, parallelism: availableParallelism(), memoryBytes: totalmem(), network: "local TCP/TLS through native Traefik", temporalDatabase: process.env.PLEEY_TEST_DEDICATED_TEMPORAL_DB === "true" ? "dedicated" : "shared", realtimeProcesses: fixture.orchestration.processes.length, clientProcesses: fixture.generators.length, leaseMs: fixture.leaseDurationMs, placement: placements.map((worker) => ({ parties: worker.statistics.parties, connections: worker.statistics.connections })), background: { pressure, processing, guestCleanup: fixture.background.completed } }, milliseconds: { all, largest }, largestPartyBursts, servers, clients })}\n`,
       );
       expect(processing.imports).toBeGreaterThan(0);
       expect(processing.media).toBeGreaterThan(0);
@@ -126,6 +137,7 @@ describe.runIf(
       const planned = await fixture.handover(profiles);
       const crash = await fixture.crashRecovery(traceQueries);
       const remainingPressure = await fixture.processing.backlog();
+      const finalProcessing = await fixture.processing.completed();
       const capacity = await fixture.processing.capacity();
       const recoverySummary = (outcomes: readonly Pick<PartyRecoveryReport, "duration" | "failure">[]) => {
         const durations = outcomes.map((outcome) => outcome.duration).sort((a, b) => a - b);
@@ -159,10 +171,13 @@ describe.runIf(
           largestControllers: planned.controllers.filter((row) => row.partyId === fixture.parties[0].id),
           remainingPressure,
           capacity,
-          processing: { ...(await fixture.processing.completed()), elapsedMs: performance.now() - started },
+          processing: { ...finalProcessing, elapsedMs: performance.now() - started },
           failures: [...network, ...planned.controllers, ...crash.controllers].filter((row) => row.failure),
         })}\n`,
       );
+      expect.soft(finalProcessing.failed).toBe(0);
+      expect.soft(fixture.processing.failures).toEqual([]);
+      expect.soft(fixture.background.failures).toEqual([]);
       for (const queue of remainingPressure) expect.soft(queue.queued).toBe(true);
       for (const snapshot of capacity.snapshots) expect.soft(snapshot.observed).toBe(true);
       for (const result of [

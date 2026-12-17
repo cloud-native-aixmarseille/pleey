@@ -5,6 +5,7 @@ import {
   partyOwnership,
   partyTransfers,
   roundExecutions,
+  workerDrains,
 } from "@pleey/backend-database/schema";
 import { COORDINATION_START_QUEUE } from "@pleey/backend-parties/infrastructure";
 import {
@@ -22,6 +23,7 @@ import {
   PartyHostAction,
   PartyRoundState,
 } from "@pleey/domain/party";
+import { WorkflowNotFoundError } from "@temporalio/client";
 import { and, eq } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -157,6 +159,8 @@ describe.runIf(Boolean(databaseUrl && valkeyUrl && temporalAddress && publicOrig
         operationId: uuidv7(),
       };
 
+      // Isolate a Temporal outage to this relay. A missing namespace rejects real start RPCs.
+      await fixture.restartRelay(`unavailable-${request.operationId}`);
       // A malformed delivery in the same native batch must not roll back a valid start.
       const invalidJob = await fixture.database.jobs.send(COORDINATION_START_QUEUE, { version: 0 });
       assert(invalidJob);
@@ -169,7 +173,22 @@ describe.runIf(Boolean(databaseUrl && valkeyUrl && temporalAddress && publicOrig
         operationId: request.operationId,
         kind: CoordinationOperationKind.DRAIN,
       };
-      await fixture.database.jobs.send(COORDINATION_START_QUEUE, operation);
+      const retry = await fixture.database.jobs.send(COORDINATION_START_QUEUE, operation);
+      assert(retry);
+      await expect
+        .poll(async () => (await fixture.database.jobs.getJobById(COORDINATION_START_QUEUE, retry))?.output, {
+          timeout: 10000,
+        })
+        .toEqual({ code: "COORDINATION_START_DELIVERY_FAILED" });
+      const readDrain = async () => {
+        const [drain] = await fixture.database.database
+          .select()
+          .from(workerDrains)
+          .where(eq(workerDrains.id, request.operationId));
+        return drain;
+      };
+      expect((await readDrain()).coordinationStartedAt).toBeNull();
+      await fixture.restartRelay();
       const hook = await source.process.preStop(fixture.coordination.configuration.fleet);
       expect(JSON.parse(hook.stdout)).toEqual({ operationId: request.operationId, state: WorkerDrainState.COMPLETED });
       await expect(
@@ -182,7 +201,16 @@ describe.runIf(Boolean(databaseUrl && valkeyUrl && temporalAddress && publicOrig
       const execution = fixture.coordination.client.workflow.getHandle(workflowId);
       await execution.result();
       const originalRun = (await execution.describe()).runId;
-      await fixture.database.jobs.send(COORDINATION_START_QUEUE, operation);
+      const redeliver = async () => {
+        const id = await fixture.database.jobs.send(COORDINATION_START_QUEUE, operation);
+        assert(id);
+        await expect
+          .poll(async () => (await fixture.database.jobs.getJobById(COORDINATION_START_QUEUE, id))?.state, {
+            timeout: 10000,
+          })
+          .toBe("completed");
+      };
+      await redeliver();
       const [moved] = await fixture.database.database
         .select()
         .from(partyTransfers)
@@ -193,6 +221,13 @@ describe.runIf(Boolean(databaseUrl && valkeyUrl && temporalAddress && publicOrig
         .poll(async () => (await fixture.database.transfers.read(moved.id))?.state, { timeout: 10000 })
         .toBe(PartyTransferState.COMPLETED);
       expect((await execution.describe()).runId).toBe(originalRun);
+      // Model retention expiry by removing only this fixture's completed run, never the namespace.
+      const completed = await readDrain();
+      expect(completed.state).toBe(WorkerDrainState.COMPLETED);
+      await fixture.coordination.client.workflowService.deleteWorkflowExecution({
+        namespace: fixture.configuration.connection.namespace,
+        workflowExecution: { workflowId, runId: originalRun },
+      });
       const rejectedDelivery = await fixture.database.jobs.getJobById(COORDINATION_START_QUEUE, invalidJob);
       expect(rejectedDelivery?.retryCount).toBeGreaterThan(0);
       expect(rejectedDelivery?.output).toEqual({ code: "COORDINATION_START_DELIVERY_FAILED" });
@@ -240,6 +275,26 @@ describe.runIf(Boolean(databaseUrl && valkeyUrl && temporalAddress && publicOrig
         .where(eq(partyOwnership.partyId, party.id));
       expect(recovered.workerInstanceId).toBe((await replacement.inspect()).workerInstanceId);
       expect(recovered.generation).toBeGreaterThan(owner.generation);
+
+      const historyGone = async () => {
+        try {
+          await execution.describe();
+          return false;
+        } catch (error) {
+          if (!(error instanceof WorkflowNotFoundError)) throw error;
+          return true;
+        }
+      };
+      await expect.poll(historyGone, { timeout: 45000, interval: 500 }).toBe(true);
+      await redeliver();
+      expect(await historyGone()).toBe(true);
+      expect(await readDrain()).toEqual(completed);
+      expect(
+        await fixture.database.database
+          .select({ id: partyTransfers.id })
+          .from(partyTransfers)
+          .where(eq(partyTransfers.drainId, request.operationId)),
+      ).toEqual([{ id: moved.id }]);
     }, 90000);
   },
 );

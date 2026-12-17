@@ -1,0 +1,14 @@
+---
+# The isolated test stack provisions the same restricted role on a second PostgreSQL server.
+services:
+  temporal-postgres:
+    extends:
+      file: ../../scripts/test-utils/fixtures/distributed-services.compose.yaml
+      service: postgres
+    ports: !reset []
+  temporal-databases:
+    environment:
+      PGHOST: temporal-postgres
+    depends_on: !override
+      temporal-postgres:
+        condition: service_healthy

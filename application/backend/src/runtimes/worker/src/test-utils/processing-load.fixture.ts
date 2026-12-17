@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
 import { Global, Module } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { type Database, getDrizzleToken } from '@pleey/backend-database/runtime';
@@ -10,6 +11,7 @@ import {
   projects,
   users,
 } from '@pleey/backend-database/schema';
+import { FileStorage } from '@pleey/backend-file-storage/contracts';
 import { FileStorageModule, FileStorageProvider } from '@pleey/backend-file-storage/infrastructure';
 import { FileStorageFixture } from '@pleey/backend-file-storage/testing';
 import { ImportInputStore, ImportSubmissionIdentifier } from '@pleey/backend-games/application';
@@ -31,6 +33,7 @@ import { ThemeMediaTarget } from '@pleey/domain/theme';
 import { count, eq, sql } from 'drizzle-orm';
 import sharp from 'sharp';
 import { v7 as uuidv7 } from 'uuid';
+import { vi } from 'vitest';
 import { ImportProcessingModule } from '../composition/import-processing-module.js';
 import { MediaProcessingModule } from '../composition/media-processing-module.js';
 
@@ -41,12 +44,22 @@ class ProcessingLoadResources {}
 /** Real bounded processing shares the game's pool/event loop, as in the bundle image. */
 export class ProcessingLoadFixture {
   private module?: TestingModule;
+  private organizationId?: string;
+  private readCount = 0;
+  private readDelayMs = 0;
   private files?: FileStorageFixture;
   private jobs?: PgBoss;
   private database?: Database;
   readonly failures: Error[] = [];
 
-  async prepare(database: Database, submissions = 20, persistQueueStats = false): Promise<void> {
+  async prepare(
+    database: Database,
+    {
+      submissions = 20,
+      persistQueueStats = false,
+      retryDelaySeconds,
+    }: { submissions?: number; persistQueueStats?: boolean; retryDelaySeconds?: number } = {},
+  ): Promise<void> {
     this.database = database;
     this.files = await FileStorageFixture.create();
     const files = this.files;
@@ -61,6 +74,12 @@ export class ProcessingLoadFixture {
       await migrator.start();
       for (const queue of [importFailureQueue, importQueue, importMaintenanceQueue, ...mediaJobQueues]) {
         await migrator.createQueue(queue.name, queue.options);
+        if (
+          retryDelaySeconds !== undefined &&
+          (queue.name === importQueue.name || queue.name === MEDIA_PROCESSING_QUEUE)
+        ) {
+          await migrator.updateQueue(queue.name, { retryDelay: retryDelaySeconds });
+        }
       }
     } finally {
       await migrator.stop();
@@ -74,27 +93,9 @@ export class ProcessingLoadFixture {
       this.failures.push(error);
     });
     await this.jobs.start();
-    this.module = await Test.createTestingModule({
-      imports: [
-        {
-          module: ProcessingLoadResources,
-          global: true,
-          providers: [
-            { provide: getDrizzleToken(), useValue: database },
-            { provide: PgBoss, useValue: this.jobs },
-          ],
-          exports: [getDrizzleToken(), PgBoss],
-        },
-        FileStorageModule.register({
-          provider: FileStorageProvider.FILESYSTEM,
-          root: this.files.directory,
-          timeoutMs: 30000,
-        }),
-        ImportProcessingModule.register({ maximumBytes: 1024 * 1024, maximumItems: 1000, concurrency: 1 }),
-        MediaProcessingModule.register({ timeoutMs: 30000, concurrency: 1, memoryLimitMb: 512 }),
-      ],
-    }).compile();
+    this.module = await this.consumerModule();
     const [organization] = await database.insert(organizations).values({ name: 'Processing load' }).returning();
+    this.organizationId = organization.id;
     const [user] = await database
       .insert(users)
       .values({ username: 'Load editor', email: 'processing-load@example.test' })
@@ -146,9 +147,83 @@ export class ProcessingLoadFixture {
     }
   }
 
-  async start(): Promise<void> {
+  private async consumerModule() {
+    const database = this.database;
+    assert(database && this.files && this.jobs);
+    const instance = await Test.createTestingModule({
+      imports: [
+        {
+          module: ProcessingLoadResources,
+          global: true,
+          providers: [
+            { provide: getDrizzleToken(), useValue: database },
+            { provide: PgBoss, useValue: this.jobs },
+          ],
+          exports: [getDrizzleToken(), PgBoss],
+        },
+        FileStorageModule.register({
+          provider: FileStorageProvider.FILESYSTEM,
+          root: this.files.directory,
+          timeoutMs: 30000,
+        }),
+        ImportProcessingModule.register({ maximumBytes: 1024 * 1024, maximumItems: 1000, concurrency: 1 }),
+        MediaProcessingModule.register({ timeoutMs: 30000, concurrency: 1, memoryLimitMb: 512 }),
+      ],
+    }).compile();
+    const storage = instance.get(FileStorage);
+    const read = storage.read.bind(storage);
+    const slowRead = this.slowRead.bind(this);
+    storage.read = async function* (reference, options) {
+      await slowRead(options?.signal);
+      yield* read(reference, options);
+    };
+    return instance;
+  }
+
+  private async slowRead(signal?: AbortSignal) {
+    if (!this.readDelayMs) return;
+    this.readCount++;
+    await delay(this.readDelayMs, undefined, { signal });
+  }
+
+  /** Delay only fixture input reads. The workers still read and validate the actual bytes. */
+  async start(readDelayMs = 0): Promise<void> {
+    this.readDelayMs = readDelayMs;
     assert(this.module);
     await this.module.init();
+  }
+
+  /** Overlap two sets of native handlers while publication waits on this fixture's workspace.
+   * Neither the database transaction nor the slow storage touches gameplay or coordination rows. */
+  async withProcessingPressure<T>(measure: () => Promise<T>) {
+    const database = this.database;
+    const organizationId = this.organizationId;
+    assert(database && organizationId && this.readDelayMs > 0);
+    const previousReads = this.readCount;
+    const extra = await this.consumerModule();
+    const started = Date.now();
+    try {
+      await extra.init();
+      // Claims take the same workspace lock. Let processing reach the read barrier first.
+      await vi.waitFor(() => assert(this.readCount > previousReads), { timeout: 5000 });
+      const result = await database.transaction(async (transaction) => {
+        await transaction
+          .select({ id: organizations.id })
+          .from(organizations)
+          .where(eq(organizations.id, organizationId))
+          .for('update');
+        return measure();
+      });
+      return {
+        result,
+        readDelayMs: this.readDelayMs,
+        delayedReads: this.readCount - previousReads,
+        pressureMs: Date.now() - started,
+      };
+    } finally {
+      // The surviving consumer must reconcile accepted submissions interrupted at scale-in.
+      await extra.close();
+    }
   }
 
   async backlog() {

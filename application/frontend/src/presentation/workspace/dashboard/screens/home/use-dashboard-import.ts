@@ -18,7 +18,7 @@ export interface ImportProgress {
   readonly paused: boolean;
   readonly disabled: boolean;
   readonly refresh: () => void;
-  readonly startNew: () => void;
+  readonly startNew: (() => void) | null;
   readonly openResult: (() => void) | null;
 }
 interface ImportViewState {
@@ -184,9 +184,15 @@ export function useDashboardImport(
       }
     }
   };
+  const canStartNew = !busy && (terminal(receipt?.status) || (enabled && !receipt && view.paused));
   const startNew = () => {
-    if (!userId || !projectId || !pending || !terminal(receipt?.status)) return;
-    actions.imports.forget(userId, projectId, pending.id);
+    if (!userId || !projectId || !pending || !canStartNew) return;
+    try {
+      actions.imports.forget(userId, projectId, pending.id);
+    } catch {
+      setView((current) => ({ ...current, error: 'dashboard.games.import.browserStorageUnavailable' }));
+      return;
+    }
     setView({ scope, pending: null, receipt: null, error: null, paused: false, submitting: false, open: true });
     setForm(createEmptyDashboardGameForm(gameTypes));
     setFile(null);
@@ -202,7 +208,7 @@ export function useDashboardImport(
         paused: view.paused,
         disabled: !enabled,
         refresh: () => setRefresh((value) => value + 1),
-        startNew,
+        startNew: canStartNew ? startNew : null,
         openResult: route ? () => navigate(route) : null,
       }
     : null;

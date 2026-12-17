@@ -9,7 +9,7 @@ import { waitForPartyState } from "@pleey/backend-realtime/testing";
 import { PartyCommandKind, PartyConnectionIntent, PartyRoundState, PartyStatus } from "@pleey/domain/party";
 import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { recordAnswerFeedback } from "../tests/helpers/player-network.js";
+import { PlayerTraffic, recordAnswerFeedback } from "../tests/helpers/player-network.js";
 import { ComposeDistributedFixture } from "./fixtures/compose-distributed.fixture.js";
 import { DeployedBrowserFixture } from "./fixtures/deployed-browser.fixture.js";
 import { DeployedCoordinationFixture } from "./fixtures/deployed-coordination.fixture.js";
@@ -247,11 +247,10 @@ describe.runIf(Boolean(process.env.PLEEY_TEST_COMPOSE_DISTRIBUTED))("Deployed Co
     });
     let connections = 0;
     let blockedConnection = 0;
+    const traffic = new PlayerTraffic();
     await guest.routeWebSocket(/\/realtime\//, (route) => {
       const connection = ++connections;
-      route.connectToServer().onMessage((message) => {
-        if (connection !== blockedConnection) route.send(message);
-      });
+      traffic.observe(route, () => connection === blockedConnection);
     });
     const conditions = { urlPattern: "", latency: 200, downloadThroughput: 200_000, uploadThroughput: 32_000 };
     const network = await guest.context().newCDPSession(guest);
@@ -297,7 +296,7 @@ describe.runIf(Boolean(process.env.PLEEY_TEST_COMPOSE_DISTRIBUTED))("Deployed Co
     await mkdir(artifacts, { recursive: true });
     await writeFile(
       resolve(artifacts, "network.json"),
-      JSON.stringify({ conditions, feedbackMs, connections }, null, 2),
+      JSON.stringify({ conditions, feedbackMs, connections, realtime: traffic.report() }, null, 2),
     );
   }, 180000);
 

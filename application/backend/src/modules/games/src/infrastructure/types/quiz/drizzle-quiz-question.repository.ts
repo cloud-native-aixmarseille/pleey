@@ -3,6 +3,8 @@ import { type Database, type DatabaseTransaction, InjectDrizzle } from '@pleey/b
 import { games, mediaAssets, questionAnswers, questions, quizzes } from '@pleey/backend-database/schema';
 import { DrizzleMediaAssetLifecycle } from '@pleey/backend-media/persistence';
 import { PaginationQueryNormalizer } from '@pleey/backend-primitives/pagination';
+import { DrizzleWorkspacePublicationAccess } from '@pleey/backend-workspaces/persistence';
+import type { UserId } from '@pleey/domain/identity';
 import type { PaginatedResult, PaginationQuery } from '@pleey/domain/pagination';
 import { and, asc, count, eq, inArray, isNull, type SQL } from 'drizzle-orm';
 import { QuizQuestionIdentifier } from '../../../application/types/quiz/services/quiz-question-identifier.js';
@@ -20,7 +22,7 @@ import type {
   QuizQuestionRepository,
 } from '../../../domain/types/quiz/ports/quiz-question.repository.js';
 import { persistStageOrder } from '../shared/authoring-stage-order.js';
-import { lockGameForAuthoring } from '../shared/game-authoring-locks.js';
+import { lockGameForEditing } from '../shared/game-authoring-locks.js';
 import { SelectableOptionMapper } from '../shared/selectable-option-mapper.js';
 
 type StageRecord = typeof questions.$inferSelect & {
@@ -32,6 +34,7 @@ type StageRecord = typeof questions.$inferSelect & {
 export class DrizzleQuizQuestionRepository implements QuizQuestionRepository {
   constructor(
     @InjectDrizzle() private readonly database: Database,
+    private readonly access: DrizzleWorkspacePublicationAccess,
     private readonly gameTypeIdentifier: GameTypeIdentifier,
     private readonly stageIdentifier: QuizQuestionIdentifier,
     private readonly optionIdentifier: QuizSelectableOptionIdentifier,
@@ -40,9 +43,9 @@ export class DrizzleQuizQuestionRepository implements QuizQuestionRepository {
     private readonly mediaLifecycle: DrizzleMediaAssetLifecycle,
   ) {}
 
-  async create(parentId: QuizId, data: QuizQuestionMutationData): Promise<QuizQuestion> {
+  async create(userId: UserId, parentId: QuizId, data: QuizQuestionMutationData): Promise<QuizQuestion> {
     return this.database.transaction(async (transaction) => {
-      await this.lockParent(transaction, parentId);
+      await this.lockParent(transaction, userId, parentId);
       const current = await this.orderedStages(transaction, parentId);
       const target = Math.max(0, Math.min(data.position ?? current.length, current.length));
       const [stage] = await transaction
@@ -98,14 +101,14 @@ export class DrizzleQuizQuestionRepository implements QuizQuestionRepository {
     );
   }
 
-  async update(id: QuizQuestionId, data: QuizQuestionMutationData): Promise<QuizQuestion> {
+  async update(userId: UserId, id: QuizQuestionId, data: QuizQuestionMutationData): Promise<QuizQuestion> {
     return this.database.transaction(async (transaction) => {
       const [source] = await transaction
         .select()
         .from(questions)
         .where(and(eq(questions.id, id), isNull(questions.deletedAt)));
       if (!source) throw new QuestionNotFoundError({ operation: 'drizzle-quiz-question.repository' });
-      await this.lockParent(transaction, source.quizId);
+      await this.lockParent(transaction, userId, source.quizId);
       const [current] = await transaction
         .select()
         .from(questions)
@@ -135,11 +138,11 @@ export class DrizzleQuizQuestionRepository implements QuizQuestionRepository {
     });
   }
 
-  async delete(id: QuizQuestionId): Promise<void> {
+  async delete(userId: UserId, id: QuizQuestionId): Promise<void> {
     await this.database.transaction(async (transaction) => {
       const [source] = await transaction.select().from(questions).where(eq(questions.id, id));
       if (!source) throw new QuestionNotFoundError({ operation: 'drizzle-quiz-question.repository' });
-      await this.lockParent(transaction, source.quizId);
+      await this.lockParent(transaction, userId, source.quizId);
       const [removed] = await transaction.delete(questions).where(eq(questions.id, id)).returning();
       if (removed?.mediaAssetId) await this.mediaLifecycle.retire(transaction, removed.mediaAssetId);
       await persistStageOrder(
@@ -150,13 +153,13 @@ export class DrizzleQuizQuestionRepository implements QuizQuestionRepository {
     });
   }
 
-  private async lockParent(transaction: DatabaseTransaction, id: string): Promise<void> {
+  private async lockParent(transaction: DatabaseTransaction, userId: UserId, id: string): Promise<void> {
     const [parent] = await transaction
       .select({ gameId: quizzes.gameId })
       .from(quizzes)
       .where(and(eq(quizzes.id, id), isNull(quizzes.deletedAt)));
     if (!parent) throw new QuestionNotFoundError({ operation: 'drizzle-quiz-question.repository' });
-    await lockGameForAuthoring(transaction, parent.gameId);
+    await lockGameForEditing(transaction, parent.gameId, userId, this.access);
   }
 
   private orderedStages(transaction: DatabaseTransaction, parentId: string) {

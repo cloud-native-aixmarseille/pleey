@@ -13,6 +13,11 @@ export class DrizzleWorkspacePublicationAccess {
     private readonly accounts: DrizzleAccountAccess,
     private readonly policy: WorkspacePublicationPolicy,
   ) {}
+  async requireProjectAccess(transaction: DatabaseTransaction, projectId: string, userId: string): Promise<void> {
+    const access = await this.lockProject(transaction, projectId, userId);
+    this.policy.assertProjectAccess(access.allowed, projectId, userId);
+  }
+
   async lockProject(
     transaction: DatabaseTransaction,
     projectId: string,

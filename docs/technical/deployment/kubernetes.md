@@ -54,7 +54,9 @@ installation settings in one values file.
   multiple replicas. Realtime has one replica when distributed parties are
   disabled. Enable `bundle` and disable HTTP/realtime/worker to colocate those
   roles in one process; this arrangement does not support distributed parties.
-  Both arrangements use PostgreSQL.
+  Both arrangements use PostgreSQL. Separate HTTP or realtime workloads require
+  an enabled worker for maintenance and every enabled queue. For an upgrade-only
+  release, disable all three serving roles together.
 - `frontend-web`: immutable browser delivery, its image and workload settings.
 - `postgresql`, `valkey`, `seaweedfs`, `temporal`: native upstream chart settings.
 - `routing` and `networkPolicy`: public exposure and explicitly allowed peers.
@@ -102,7 +104,15 @@ Bundled SeaweedFS uses persistent data volumes and a normal release-owned
 `storage-initialize` Job to create the private bucket idempotently. Its native
 shell talks only to internal master/filer services. The job has no Kubernetes
 API token and does not embed credentials. Keep anonymous reads disabled.
-External S3 buckets must exist before accepting uploads.
+Keep the bundled S3 Service in the release namespace so the initialization
+Job and media route can reach it. Set `routing.media.serviceName` to the
+chart's S3 Service name. The host of
+`backend.config.environment.FILE_STORAGE_S3_ENDPOINT` must match that Service,
+using the short name or the actual namespace with an optional `.svc` or
+`.svc.cluster.local` suffix. For example, the `pleey` release in the `games`
+namespace can use `http://pleey-seaweedfs-s3.games.svc:8333`.
+Disable `seaweedfs.enabled` for external S3. External buckets must exist before
+accepting uploads.
 
 For filesystem storage, set `backend.config.environment.FILE_STORAGE_PROVIDER`
 to `filesystem`, configure `FILE_STORAGE_FILESYSTEM_ROOT`, and set

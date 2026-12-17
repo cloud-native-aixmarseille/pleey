@@ -40,6 +40,7 @@ describe('UpdateQuizQuestionUseCase', () => {
     await fixture.updateUseCase().execute({ ...fixture.command, timeLimit: null, points: 0 }, fixture.userId);
     // Assert
     expect(fixture.save).toHaveBeenCalledWith(
+      fixture.userId,
       expect.anything(),
       expect.objectContaining({ timeLimit: null, points: 0 }),
     );
@@ -50,6 +51,10 @@ describe('UpdateQuizQuestionUseCase', () => {
     // Act
     await fixture.updateUseCase().execute({ ...fixture.command, clearMedia }, fixture.userId);
     // Assert
-    expect(fixture.save).toHaveBeenCalledWith(fixture.command.questionId, expect.objectContaining({ clearMedia }));
+    expect(fixture.save).toHaveBeenCalledWith(
+      fixture.userId,
+      fixture.command.questionId,
+      expect.objectContaining({ clearMedia }),
+    );
   });
 });

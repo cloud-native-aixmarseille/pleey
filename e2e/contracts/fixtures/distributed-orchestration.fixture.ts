@@ -92,6 +92,10 @@ export class DistributedOrchestrationFixture {
     this.configuration = { ...this.configuration, port: Number(new URL(fleetConnection.url).port) };
     await this.relay.open(this.databaseUrl, this.configuration.connection, this.persistQueueStats);
   }
+  async restartRelay(namespace = this.configuration.connection.namespace) {
+    await this.relay.close();
+    await this.relay.open(this.databaseUrl, { ...this.configuration.connection, namespace }, this.persistQueueStats);
+  }
   async startProcess(valkeyUrl: string) {
     const process = new DistributedRealtimeProcess();
     this.processes.push(process);

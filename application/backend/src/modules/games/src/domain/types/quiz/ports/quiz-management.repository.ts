@@ -1,4 +1,5 @@
-import type { GameId, GameTypeId } from '@pleey/domain/game';
+import type { GameTypeId } from '@pleey/domain/game';
+import type { UserId } from '@pleey/domain/identity';
 import { type ProjectId } from '@pleey/domain/project';
 import type { Quiz, QuizId } from '../entities/quiz.js';
 import type { QuizQuestionCreationData } from './quiz-question.repository.js';
@@ -21,10 +22,9 @@ export interface UpdateQuizData {
 }
 
 export interface QuizManagementRepository {
-  create(data: CreateQuizData): Promise<Quiz>;
-  createWithQuestions(data: CreateQuizWithQuestionsData): Promise<Quiz>;
+  create(userId: UserId, data: CreateQuizData): Promise<Quiz>;
+  createWithQuestions(userId: UserId, data: CreateQuizWithQuestionsData): Promise<Quiz>;
   findById(id: GameTypeId): Promise<Quiz | null>;
-  update(id: QuizId, data: UpdateQuizData): Promise<Quiz>;
-  delete(id: QuizId): Promise<void>;
-  hasParties(gameId: GameId): Promise<boolean>;
+  update(userId: UserId, id: QuizId, data: UpdateQuizData): Promise<Quiz>;
+  delete(userId: UserId, id: QuizId): Promise<void>;
 }

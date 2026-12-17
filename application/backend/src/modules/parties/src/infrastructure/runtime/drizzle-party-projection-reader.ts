@@ -3,13 +3,13 @@ import { games, parties, partyParticipants, roundExecutions, scores, users } fro
 import { DrizzlePlayableContentReader } from '@pleey/backend-games/persistence';
 import { OperationalError } from '@pleey/backend-primitives/errors';
 import { GameType } from '@pleey/domain/game';
-import { PartyAnswerOutcome, PartyRoundState, PartySettingsPolicy, PartyStatus } from '@pleey/domain/party';
-
-import { and, eq, getTableColumns, isNull, or, sql } from 'drizzle-orm';
+import { PartyAnswerOutcome, PartySettingsPolicy, PartyStatus } from '@pleey/domain/party';
+import { and, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
 import type { PartyProjectionReader } from '../../application/shared/ports/party-projection-reader.js';
 import type { PartyAuthority } from '../../domain/shared/entities/party-authority.js';
 import type { PartyProjection } from '../../domain/shared/entities/party-projection.js';
 import type { PlayedPartyContent } from '../../domain/shared/entities/played-party-content.js';
+import { countedScore } from '../counted-score.js';
 import { lockPartyAuthority } from '../ownership/lock-party-authority.js';
 import { persistedPartyLifecycle } from './persisted-party-lifecycle.js';
 
@@ -72,16 +72,7 @@ export class DrizzlePartyProjectionReader implements PartyProjectionReader {
         })
         .from(scores)
         .leftJoin(roundExecutions, eq(roundExecutions.id, scores.roundExecutionId))
-        .where(
-          and(
-            eq(scores.partyId, party.id),
-            isNull(scores.deletedAt),
-            or(
-              isNull(scores.roundExecutionId),
-              and(eq(roundExecutions.state, PartyRoundState.CLOSED), eq(roundExecutions.scoringExcluded, false)),
-            ),
-          ),
-        )
+        .where(and(eq(scores.partyId, party.id), countedScore))
         .groupBy(scores.participantId);
       const totalsByParticipant = new Map(totals.map((total) => [total.participantId, total]));
       const answers = round

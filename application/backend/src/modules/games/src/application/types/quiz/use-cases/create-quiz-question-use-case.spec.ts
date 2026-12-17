@@ -40,6 +40,7 @@ describe('CreateQuizQuestionUseCase', () => {
     await fixture.createUseCase().execute({ ...fixture.command, timeLimit: null, points: 0 }, fixture.userId);
     // Assert
     expect(fixture.save).toHaveBeenCalledWith(
+      fixture.userId,
       expect.anything(),
       expect.objectContaining({ timeLimit: null, points: 0 }),
     );

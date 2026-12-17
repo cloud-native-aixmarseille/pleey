@@ -1,5 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import type { PropsWithChildren } from 'react';
+import type { ImportSubmission } from '../../domains/game/imports/import-submission';
 import type { AuthContextValue } from '../../presentation/identity/contexts/auth-context';
 import { AuthProvider } from '../../presentation/identity/contexts/auth-context';
 import { CapabilitiesProvider } from '../../presentation/shared/contexts/capabilities-context';
@@ -27,6 +28,13 @@ export class DashboardImportFixture {
       managementRoutePath: '/quizzes',
     },
   ];
+  pendingLookup() {
+    let resolve!: (receipt: ImportSubmission | null) => void;
+    const promise = new Promise<ImportSubmission | null>((complete) => {
+      resolve = complete;
+    });
+    return { promise, resolve };
+  }
   remember() {
     if (!this.auth.identity) throw new Error('Authenticated fixture required');
     return this.imports.recovery.begin(this.auth.identity.userId, this.imports.pending.projectId, this.imports.pending);

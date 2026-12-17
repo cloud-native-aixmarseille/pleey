@@ -17,6 +17,10 @@ export PLEEY_TEMPORAL_VISIBILITY_DATABASE=temporal_visibility PLEEY_TEMPORAL_TLS
 mkdir -m 755 "$PLEEY_TEST_ROUTES_DIRECTORY"
 compose=(docker compose --project-name "$project" --project-directory "$PWD/docker/compose"
 	-f "$PWD/docker/compose/temporal.yaml" -f "$PWD/scripts/test-utils/fixtures/distributed-services.compose.yaml")
+if [[ "${PLEEY_TEST_DEDICATED_TEMPORAL_DB:-false}" == true ]]; then
+	export PLEEY_TEMPORAL_POSTGRES_HOST=temporal-postgres
+	compose+=(-f "$PWD/scripts/test-utils/fixtures/distributed-temporal-database.compose.yaml")
+fi
 cleanup() {
 	status=$?
 	if ((status != 0)); then "${compose[@]}" logs --no-color >"$directory/services.log" 2>&1 || true; fi
@@ -81,3 +85,11 @@ for (let attempt = 0; attempt < 120; attempt++) {
 throw Error('Isolated distributed TLS routing did not become ready.');
 JS
 "$@"
+if [[ "$PLEEY_TEMPORAL_POSTGRES_HOST" == temporal-postgres ]]; then
+	# These are cumulative counters for this run, not samples of peak utilization.
+	"${compose[@]}" exec -T temporal-postgres psql -U postgres -XAt -v ON_ERROR_STOP=1 -c "
+		SELECT json_build_object('database', datname, 'transactions', xact_commit,
+			'rollbacks', xact_rollback, 'deadlocks', deadlocks, 'temporaryBytes', temp_bytes,
+			'maxConnections', current_setting('max_connections')::int)
+		FROM pg_stat_database WHERE datname IN ('temporal', 'temporal_visibility');"
+fi

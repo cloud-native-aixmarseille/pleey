@@ -3,6 +3,8 @@ chart-dirs:
   - charts
 charts:
   - charts/application
+# Render the packaged values with the same Service names as the Kind installation.
+release-name: pleey
 chart-yaml-schema: charts/chart-schema.yaml
 lint-conf: charts/lintconf.yaml
 helm-dependency-extra-args:
