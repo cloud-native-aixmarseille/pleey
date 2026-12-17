@@ -46,7 +46,4 @@ interface PartyRuntimeEndedContext {
 }
 
 export type PartyRuntimeContext =
-  | PartyRuntimeLobbyContext
-  | PartyRuntimeStagePhaseContext
-  | PartyRuntimeResultPhaseContext
-  | PartyRuntimeEndedContext;
+  PartyRuntimeLobbyContext | PartyRuntimeStagePhaseContext | PartyRuntimeResultPhaseContext | PartyRuntimeEndedContext;

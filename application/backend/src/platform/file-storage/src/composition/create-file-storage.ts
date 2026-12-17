@@ -1,10 +1,11 @@
 import { realpath, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import { FileStorageError, FileStorageErrorCode } from '../contracts/file-storage-error.js';
 import { FileStorageProvider, type FileStorageSettings } from '../infrastructure/file-storage-settings.js';
 import { OpenDalFileStorage } from '../infrastructure/open-dal-file-storage.js';
 
 export async function createFileStorage(settings: FileStorageSettings): Promise<OpenDalFileStorage> {
-  // The ESM entrypoint exposes the native TimeoutLayer; the CommonJS entrypoint does not.
+  // Load the native binding only when a file capability is enabled.
   const { Operator, TimeoutLayer } = await import('opendal');
   const timeout = new TimeoutLayer();
   timeout.timeout = settings.timeoutMs;
@@ -17,7 +18,9 @@ export async function createFileStorage(settings: FileStorageSettings): Promise<
         // A missing mount must fail startup instead of creating an ephemeral replacement.
         const root = await realpath(settings.root);
         if (!(await stat(root)).isDirectory()) throw new TypeError('Storage root must be a persistent directory');
-        return new OpenDalFileStorage(bounded('fs', { root }), null, null, root);
+        // A temporary directory on the same volume lets OpenDAL abort writes before publication.
+        const operator = bounded('fs', { root, atomic_write_dir: join(root, '.pleey-writes') });
+        return new OpenDalFileStorage(operator, null, null, root);
       }
       case FileStorageProvider.S3: {
         const options = {

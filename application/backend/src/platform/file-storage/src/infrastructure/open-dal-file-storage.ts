@@ -83,15 +83,13 @@ export class OpenDalFileStorage extends FileStorage {
       const failure = options.signal?.aborted
         ? new FileStorageError(FileStorageErrorCode.ABORTED)
         : this.failure(error);
-      if (writer && failure.code !== FileStorageErrorCode.CONFLICT) {
-        // The binding exposes close, not abort. Finish the private incomplete object to release
-        // native resources, then remove it. Conditional close must succeed before deleting.
-        // A crash/failed close remains the responsibility of durable staging/provider cleanup.
+      if (writer) {
         try {
-          if (!closed) await writer.close();
-          await this.operator.delete(reference.value);
+          // Only a successful conditional close proves that this write owns the destination.
+          if (closed) await this.operator.delete(reference.value);
+          else await writer.abort();
         } catch {
-          /* The staging record remains retryable; never delete after an uncertain close. */
+          /* Preserve the original failure. Staging and provider cleanup can retry. */
         }
       }
       throw failure;

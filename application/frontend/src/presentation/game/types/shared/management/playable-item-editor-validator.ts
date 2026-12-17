@@ -4,11 +4,7 @@ import { type PlayableItemEditorState, type PlayableItemKindConfig } from './pla
 import { resolvePlayableItemKindOption } from './playable-item-kind-option.js';
 
 export type PlayableManagementValidationIssueCode =
-  | 'missingText'
-  | 'missingOutcome'
-  | 'missingCorrectOption'
-  | 'invalidTimeLimit'
-  | 'invalidPoints';
+  'missingText' | 'missingOutcome' | 'missingCorrectOption' | 'invalidTimeLimit' | 'invalidPoints';
 
 export interface PlayableManagementValidationIssue {
   readonly code: PlayableManagementValidationIssueCode;

@@ -17,15 +17,12 @@ overrides:
   # Temporal's workflow bundler does not process images. Keep Sharp in processing roles.
   "minimizer-webpack-plugin>sharp:peer": "-"
   # Security fixes for transitive packages pinned by current framework tooling.
-  "minimatch@>=11.0.0 <11.0.7": 11.0.10
-  "ws@>=8.0.0 <8.23.0": 8.23.1
-  deepmerge-ts: 8.0.2
-  effect: 3.22.1
-  mysql2: 3.24.4
+  "graphql-config>minimatch@10": 11.0.13
+  "@nestjs/cli>minimatch@>=11.0.0 <11.0.10": 11.0.13
   "@graphql-tools/utils@>=12.0.0 <12.0.2": 12.0.2
   "@esbuild-kit/core-utils>esbuild": 0.28.2
   drizzle-kit>esbuild: 0.28.2
-  nestjs-i18n>chokidar: 5.0.0
+  nestjs-i18n>chokidar: 6.0.1
 
 allowBuilds:
   "@apollo/protobufjs": true

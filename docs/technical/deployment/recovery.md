@@ -50,6 +50,18 @@ migration journal and the committed data-ready marker before accepting work.
 A PostgreSQL advisory lock serializes deployment. Application replicas never
 apply migrations themselves.
 
+Treat a change to the native queue schema as a maintenance upgrade even when
+the Drizzle journal is unchanged. Check the [queue migration compatibility
+note](../architecture/adr/0044-isolate-release-migrations-from-serving-code.md#queue-schema-upgrade-2026-12-17)
+before rolling back. When the old workers cannot open the new queue schema,
+restore the matching pre-upgrade recovery set before restarting them.
+
+The upgrade command waits up to ten minutes for native background index builds.
+On `DATABASE_QUEUE_MIGRATION_INCOMPLETE`, keep serving roles stopped and inspect
+the upgrade logs, database permissions, disk space and `pgboss.bam` statuses.
+Resolve failed or rejected commands with the database administrator before
+retrying. Never mark a command complete manually.
+
 Back up the matching database and files, then stop existing writers before an
 incompatible upgrade. If the source contains question, theme or played media in
 the database, configure durable S3-compatible or filesystem storage for the

@@ -37,8 +37,8 @@
     "format": "biome format --config-path biome.json --write ."
   },
   "dependencies": {
-    "@nestjs/common": "^12.5.1",
-    "@nestjs/core": "^12.5.1",
+    "@nestjs/common": "^12.7.2",
+    "@nestjs/core": "^12.7.2",
     "@pleey/backend-configuration": "workspace:*",
     "@pleey/backend-database": "workspace:*",
     "@pleey/backend-telemetry": "workspace:*",
@@ -47,14 +47,14 @@
     "@pleey/backend-capabilities": "workspace:*",
     "@pleey/backend-jobs": "workspace:*",
     "@pleey/domain": "workspace:*",
-    "@nestjs/platform-node": "^12.6.3",
+    "@nestjs/platform-node": "^12.7.2",
     "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
-    "@types/node": "^26.6.6",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   }
 }

@@ -34,22 +34,22 @@
     "format": "biome format --config-path biome.json --write ."
   },
   "dependencies": {
-    "@nestjs/common": "^12.5.1",
+    "@nestjs/common": "^12.7.2",
     "@pleey/backend-database": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1",
-    "pg-boss": "^12.40.1",
+    "pg-boss": "^12.42.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
-    "@types/node": "^26.6.6",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.1",
+    "vitest": "^5.1.2",
     "@types/pg": "^8.23.1",
     "uuid": "^14.0.3",
-    "@electric-sql/pglite": "^0.6.1"
+    "@electric-sql/pglite": "^0.6.3"
   }
 }

@@ -45,8 +45,8 @@
   },
   "dependencies": {
     "@pleey/backend-configuration": "workspace:*",
-    "opendal": "0.49.13",
-    "@nestjs/common": "^12.5.1",
+    "opendal": "0.50.0",
+    "@nestjs/common": "^12.7.2",
     "@pleey/backend-database": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "uuid": "^14.0.3",
@@ -54,10 +54,10 @@
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
-    "@types/node": "^26.6.6",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   }
 }

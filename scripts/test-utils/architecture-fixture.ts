@@ -51,7 +51,10 @@ export function createArchitectureFixture() {
   );
   copyFileSync(join(repository, "biome.json"), join(root, "biome.json"));
   copyFileSync(join(repository, "application/biome-server.json"), join(root, "application/biome-server.json"));
-  copyFileSync(join(repository, "application/backend/biome.json"), join(root, "application/backend/biome.json"));
+  copyFileSync(
+    join(repository, "application/backend/biome-package.json"),
+    join(root, "application/backend/biome-package.json"),
+  );
   cpSync(join(repository, "application/backend/biome"), join(root, "application/backend/biome"), { recursive: true });
   copyFileSync(
     join(repository, "application/backend/src/modules/identity/biome.json"),

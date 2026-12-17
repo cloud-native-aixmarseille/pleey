@@ -43,9 +43,10 @@ can belong to unfinished submissions, current media or played parties.
 Configure native incomplete-multipart cleanup on external S3 services with an
 age cutoff of at least one day. The bundled SeaweedFS master uses its native
 `s3.clean.uploads -timeAgo=24h` maintenance command. Preserve that maintenance
-when customizing SeaweedFS configuration. Pleey's OpenDAL binding does not
-expose a native writer abort operation; completed staging objects and unfinished
-multipart uploads therefore have different cleanup owners.
+when customizing SeaweedFS configuration. Pleey aborts unfinished writes through
+OpenDAL. Provider cleanup still covers process crashes and failed aborts.
+Pleey only deletes a failed write's destination after its own conditional
+close succeeded.
 
 Filesystem storage requires an existing durable directory readable and writable by UID/GID 1000 on
 every HTTP/worker process. Multiple hosts need a shared filesystem with working
@@ -53,7 +54,11 @@ file/directory synchronization and exclusive file creation. Startup fails when
 the directory is missing. Accepted writes synchronize the file and its parent
 directories up to the configured root. A node-local directory is suitable
 only when all readers/writers stay on that node. Include file contents and
-metadata in the installation's recovery set.
+metadata in the installation's recovery set. OpenDAL stages writes under
+`.pleey-writes/` inside the configured root. Keep this directory on the same
+filesystem for atomic publication. After a crash, inspect leftover temporary
+files only during maintenance with all writers stopped. No accepted reference
+points inside this directory.
 
 ## Submission and processing
 

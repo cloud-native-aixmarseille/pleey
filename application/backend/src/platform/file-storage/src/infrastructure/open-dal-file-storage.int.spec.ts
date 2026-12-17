@@ -61,23 +61,45 @@ describe('OpenDalFileStorage', () => {
     expect(await fixture.storage.stat(stored.reference)).toBeNull();
   });
 
-  it('rejects oversized or aborted input before reporting a verified object', async ({ onTestFinished }) => {
-    // Arrange + Act + Assert
+  it('keeps an oversized upload private even after flushing a native chunk', async ({ onTestFinished }) => {
+    // Arrange
+    const fixture = await FileStorageFixture.create();
+    onTestFinished(() => fixture.dispose());
+    const chunk = Buffer.alloc(9 * 1024 * 1024);
+    let visibleDuringWrite: boolean | undefined;
+    async function* oversized() {
+      yield chunk;
+      yield fixture.bytes;
+      // The input stream can prefetch one item while OpenDAL writes the previous one.
+      visibleDuringWrite = (await fixture.storage.stat(fixture.reference)) !== null;
+      yield fixture.bytes;
+    }
+
+    // Act + Assert
+    await expect(
+      fixture.storage.create(fixture.reference, oversized(), {
+        maximumBytes: chunk.length + fixture.bytes.length,
+        contentType: 'text/plain',
+      }),
+    ).rejects.toThrow(FileStorageErrorCode.LIMIT_EXCEEDED);
+    expect(visibleDuringWrite).toBe(false);
+    expect(await fixture.storage.stat(fixture.reference)).toBeNull();
+  });
+
+  it('rejects an already aborted write without creating a file', async ({ onTestFinished }) => {
+    // Arrange
     const fixture = await FileStorageFixture.create();
     onTestFinished(() => fixture.dispose());
 
+    // Act + Assert
     await expect(
-      fixture.storage.create(fixture.reference, fixture.source(), { maximumBytes: 2, contentType: 'text/plain' }),
-    ).rejects.toThrow(FileStorageErrorCode.LIMIT_EXCEEDED);
-    expect(await fixture.storage.stat(fixture.reference)).toBeNull();
-    await expect(
-      fixture.storage.create(new FileReference('staging/aborted'), fixture.source(), {
+      fixture.storage.create(fixture.reference, fixture.source(), {
         maximumBytes: 100,
         contentType: 'text/plain',
         signal: AbortSignal.abort(),
       }),
     ).rejects.toThrow(FileStorageErrorCode.ABORTED);
-    expect(await fixture.storage.stat(new FileReference('staging/aborted'))).toBeNull();
+    expect(await fixture.storage.stat(fixture.reference)).toBeNull();
   });
 
   it('stops reading when the consumer aborts without exposing native path errors', async ({ onTestFinished }) => {

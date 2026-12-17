@@ -18,11 +18,13 @@ import {
 import { NativeDatabaseFixture } from '@pleey/backend-database/testing';
 import { FileReference } from '@pleey/backend-file-storage/contracts';
 import { FileStorageFixture } from '@pleey/backend-file-storage/testing';
-import { createJobClient, JobClientMode } from '@pleey/backend-jobs/runtime';
+import { createJobClient, JobClientMode, JobState } from '@pleey/backend-jobs/runtime';
+import { partyRuntimeQueue } from '@pleey/backend-parties/deployment';
 import { PartyTransferState, WorkerDrainState } from '@pleey/backend-parties/lifecycle';
 import { NativePartyFixture } from '@pleey/backend-parties/testing';
 import { IdentityTransferEffectKind, IdentityTransferState } from '@pleey/domain/identity';
 import { sql } from 'drizzle-orm';
+import { getRollbackPlans } from 'pg-boss';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { LegacyMediaPurpose } from '../domain/legacy-media-purpose.js';
 import { MediaStorageMigrationFixture } from '../test-utils/media-storage-migration.fixture.js';
@@ -32,6 +34,43 @@ import { deployDatabase } from './deploy-database.js';
 const serverUrl = process.env.PLEEY_TEST_DATABASE_URL;
 
 describe('production release upgrade', () => {
+  it.skipIf(!serverUrl)(
+    'finishes a delayed queue index migration before activation and preserves accepted work',
+    async () => {
+      // Arrange a previous queue schema with a recent background migration check.
+      assert(serverUrl);
+      const fixture = new NativeDatabaseFixture();
+      onTestFinished(() => fixture.close());
+      const database = await fixture.open(serverUrl, 'empty');
+      const connectionString = database.$client.options.connectionString;
+      assert(connectionString);
+      const configuration = {
+        connectionString,
+        maxConnections: 1,
+        connectionTimeoutMs: 2000,
+        statementTimeoutMs: 10000,
+      };
+      const signal = new AbortController().signal;
+      await deployDatabase(configuration, signal);
+      const jobs = createJobClient(database, { mode: JobClientMode.PRODUCER, instanceName: 'queue-upgrade' });
+      await jobs.start();
+      onTestFinished(() => jobs.stop({ close: false }));
+      const id = await jobs.send(partyRuntimeQueue.name, { version: 1, kind: 'activate', partyId: randomUUID() });
+      assert(id);
+      await database.$client.query(getRollbackPlans('pgboss', 49));
+      await database.execute(sql`UPDATE pgboss.version SET bam_on = now()`);
+
+      // Act
+      await deployDatabase(configuration, signal);
+
+      // Assert
+      expect(await jobs.getBamStatus()).toEqual([expect.objectContaining({ status: 'completed' })]);
+      expect(await jobs.getJobById(partyRuntimeQueue.name, id)).toMatchObject({ id, state: JobState.created });
+      await new DatabaseReadiness(database, { log: () => {} }).wait({ timeoutMs: 5000 });
+    },
+    30000,
+  );
+
   it.skipIf(!serverUrl || !process.env.FILE_STORAGE_TEST_S3_ENDPOINT)(
     'publishes a converted private object on real S3 before retiring its database original',
     async () => {
