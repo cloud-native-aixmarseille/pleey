@@ -7,27 +7,60 @@ import {
   projects,
   users,
 } from '@pleey/backend-database/schema';
-import { AccountAccessPolicy } from '@pleey/backend-identity/contracts';
 import { backendTestIdentifiers } from '@pleey/backend-primitives/testing';
-import { DefaultWorkspaceService } from '@pleey/backend-workspaces/application';
 import {
-  DefaultWorkspacePolicy,
   OrganizationErrorCode,
   OrganizationMembershipPolicy,
   ProjectErrorCode,
 } from '@pleey/backend-workspaces/domain';
-import {
-  DrizzleDefaultWorkspacePersistence,
-  DrizzleOrganizationDashboardReader,
-} from '@pleey/backend-workspaces/infrastructure';
+import { DrizzleOrganizationDashboardReader } from '@pleey/backend-workspaces/infrastructure';
+import { createWorkspacePublicationAccess } from '@pleey/backend-workspaces/testing';
 import { GameType } from '@pleey/domain/game';
 import { OrganizationRole } from '@pleey/domain/organization';
 import { DEFAULT_PARTY_SETTINGS } from '@pleey/domain/party';
 import { eq, sql } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { WorkspacePersistenceFixture } from '../../test-utils/fixtures/integration/workspace-persistence.fixture.js';
 
 const serverUrl = process.env.PLEEY_TEST_DATABASE_URL;
+
+it.skipIf(!serverUrl)(
+  'allows sign-in to finish while an editor waits for the same account',
+  async ({ onTestFinished }) => {
+    // Arrange
+    const fixture = await WorkspacePersistenceFixture.open(serverUrl);
+    onTestFinished(() => fixture.close());
+    const { database } = fixture;
+    const userId = backendTestIdentifiers.user(1);
+    await database.insert(users).values({ id: userId, username: 'Editor', email: 'editor@example.test' });
+    await fixture.defaultWorkspaceService().ensure(userId);
+    const [project] = await database.select().from(projects);
+    const access = createWorkspacePublicationAccess();
+    const accountLocked = Promise.withResolvers<void>();
+
+    // Act - pause sign-in after its first lock until PostgreSQL confirms that the editor is waiting.
+    const signIn = database.transaction(async (transaction) => {
+      await transaction.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
+      accountLocked.resolve();
+      await vi.waitFor(
+        async () => {
+          const waiting = await transaction.execute(sql`SELECT 1 FROM pg_locks
+            WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`);
+          expect(waiting.rows.length).toBeGreaterThan(0);
+        },
+        { timeout: 3000 },
+      );
+      await fixture.defaultWorkspaceService(transaction).ensure(userId);
+    });
+    const edit = accountLocked.promise.then(() =>
+      database.transaction((transaction) => access.requireProjectAccess(transaction, project.id, userId)),
+    );
+
+    // Assert
+    await expect(Promise.all([signIn, edit])).resolves.toEqual([undefined, undefined]);
+  },
+  30_000,
+);
 
 describe.each([
   { provider: 'PGlite', url: undefined, enabled: true },
@@ -85,10 +118,7 @@ describe.each([
       try {
         const userId = backendTestIdentifiers.user(1);
         await fixture.database.insert(users).values({ id: userId, username: 'New owner', email: 'new@example.test' });
-        const service = new DefaultWorkspaceService(
-          new DrizzleDefaultWorkspacePersistence(fixture.database, new AccountAccessPolicy()),
-          new DefaultWorkspacePolicy(),
-        );
+        const service = fixture.defaultWorkspaceService();
         await fixture.database.execute(
           sql`ALTER TABLE projects ADD CONSTRAINT reject_default_project CHECK (name <> 'Default')`,
         );
