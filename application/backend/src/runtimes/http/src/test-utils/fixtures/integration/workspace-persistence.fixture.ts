@@ -1,15 +1,19 @@
 import type { Database } from '@pleey/backend-database/runtime';
 import { NativeDatabaseFixture } from '@pleey/backend-database/testing';
 import { DrizzleProjectGames } from '@pleey/backend-games/persistence';
+import { AccountAccessPolicy } from '@pleey/backend-identity/contracts';
 import { PaginationQueryNormalizer } from '@pleey/backend-primitives/pagination';
 import { ThemeIdentifier } from '@pleey/backend-themes/api';
 import {
+  DefaultWorkspaceService,
   DeleteProjectUseCase,
   OrganizationIdentifier,
   OrganizationMemberIdentifier,
   ProjectIdentifier,
 } from '@pleey/backend-workspaces/application';
+import { DefaultWorkspacePolicy } from '@pleey/backend-workspaces/domain';
 import {
+  DrizzleDefaultWorkspacePersistence,
   DrizzleOrganizationMemberRepository,
   DrizzleOrganizationRepository,
   DrizzleProjectRepository,
@@ -62,6 +66,13 @@ export class WorkspacePersistenceFixture {
   static async open(serverUrl?: string): Promise<WorkspacePersistenceFixture> {
     const native = new NativeDatabaseFixture();
     return new WorkspacePersistenceFixture(native, await native.open(serverUrl));
+  }
+
+  defaultWorkspaceService(database: Database = this.database): DefaultWorkspaceService {
+    return new DefaultWorkspaceService(
+      new DrizzleDefaultWorkspacePersistence(database, new AccountAccessPolicy()),
+      new DefaultWorkspacePolicy(),
+    );
   }
 
   close(): Promise<void> {

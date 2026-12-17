@@ -33,12 +33,13 @@ export class DrizzleWorkspacePublicationAccess {
     return { organizationId, allowed: this.policy.projectAllowed(access.allowed, organizationId, current) };
   }
   async lock(transaction: DatabaseTransaction, organizationId: string, userId: string) {
+    // Match default workspace provisioning during sign-in. Lock the account before the organization.
+    const registered = await this.accounts.registered(transaction, userId);
     const [organization] = await transaction
       .select({ deletedAt: organizations.deletedAt })
       .from(organizations)
       .where(eq(organizations.id, organizationId))
       .for('update');
-    const registered = await this.accounts.registered(transaction, userId);
     const [row] = await transaction
       .select()
       .from(organizationMembers)
