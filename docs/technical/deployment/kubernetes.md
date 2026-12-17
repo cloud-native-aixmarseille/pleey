@@ -2,11 +2,11 @@
 
 Use the supported Kubernetes and Helm versions pinned in
 [`mise.toml`](../../../mise.toml). The `pleey` umbrella chart owns application
-workloads and optional PostgreSQL, Valkey and SeaweedFS services. Use a dedicated
-namespace for each installation. Shared
-controllers, CRDs, the Gateway and certificate are separately managed cluster
-prerequisites. An existing compatible installation of those prerequisites can
-be reused; do not install a second controller for each Pleey release.
+workloads and can provision PostgreSQL, Valkey, SeaweedFS and Temporal.
+PostgreSQL is required and can also be supplied externally. Use a dedicated
+namespace for each installation. Manage shared controllers, CRDs, the Gateway
+and certificate separately. Reuse compatible cluster prerequisites across
+Pleey installations.
 
 ## Shared prerequisites
 
@@ -43,8 +43,9 @@ controller's namespace or pod labels differ from the defaults, update both
 
 ## Values and secrets
 
-Use the release's `helm-images.json` and one installation values file. Settings
-follow the component scopes:
+Use the chart archive and `helm-images.json` from the same release or
+[remote test build](./qualification.md#remote-test-installation). Supply
+installation settings in one values file.
 
 - `backend.config`: shared typed runtime settings, Secret references, optional
   CA bundle and `secretRevision`.
@@ -76,13 +77,14 @@ Before installation, provision the Secrets named by those values. Defaults use:
 | `pleey-valkey` (when enabled)  | `password`, matching the default user's password in `VALKEY_URL` |
 | `pleey-storage` (when enabled) | `seaweedfs_s3_config`, native SeaweedFS identities JSON          |
 
-The minimal chart disables email, media, imports and CAPTCHA. Enable each through
+The minimal chart disables email, media, imports, CAPTCHA and
+[distributed parties](#distributed-parties). Enable each through
 `backend.config.environment.PLEEY_CAPABILITY_<NAME>` and configure its provider.
-CAPTCHA needs `CAP_SECRET` and `VALKEY_URL`; media or imports needs a storage
-provider. S3 requires its two credential references; filesystem requires a
-persistent volume accessible to HTTP and workers. Enable the corresponding upstream chart only when using its bundled
-service. An external provider uses the same application settings. Disabled
-capabilities do not require unused Secrets or services.
+CAPTCHA needs `CAP_SECRET` and `VALKEY_URL`. Media and imports each need a
+storage provider. S3 requires its two credential references. Filesystem
+storage requires a persistent volume accessible to HTTP and workers.
+Enable an upstream chart only when using its bundled service. An external
+provider uses the same application settings.
 
 Add paired SMTP credential references under `backend.config.secrets` when your
 provider requires authentication. Configure its host, port, sender and TLS mode
