@@ -1,5 +1,13 @@
 # Release qualification
 
+CI checks each build automatically. After implementation is complete, deploy
+the selected build of `main` to a [remote test installation](#remote-test-installation)
+for [real-device checks](#installed-application). Record the
+[workstation capacity result](#workstation-capacity) for the final source
+revision before starting the release workflow.
+
+## Automated checks
+
 Use the tools pinned in [`mise.toml`](../../../mise.toml). The shared repository
 linter runs first. Workspace checks use the frozen pnpm lockfile, build public
 package exports, enforce dependency-cruiser and Biome boundaries, and run the
@@ -49,6 +57,14 @@ drop their own databases. The opt-in mixed-load gate is
 It measures the approved 200-player answer bursts while native imports, image
 processing and guest retirement share a bounded database pool. Run it with the
 native worker toolchain on declared resources, without unrelated build/test loads.
+
+## Workstation capacity
+
+Use a clean checkout of the selected release revision. Routine PRs and
+merges do not each need a workstation run. GitHub CI runs the correctness
+suites and the 200-player mixed-load case automatically. The 2,500/2,650-player
+cases are mandatory release checks on the declared qualification workstation.
+
 `scripts/with-test-distributed.sh` supplies isolated PostgreSQL, Valkey, Temporal
 and verified TLS routing for native distributed tests. It can wrap the storage
 harness when both sets of services are needed. The distributed load command is
@@ -61,15 +77,12 @@ fixture RSS and realtime event-loop measurements alongside game timings. A
 missing snapshot during startup is unknown. Both queues must have observations
 by the end of recovery. The mixed test uses fixed consumer counts and shares
 the database with Temporal. Use the separate cluster test for replica behavior.
+
 Run capacity qualification separately from image builds and other test
-suites. Retain the hardware, network and timing
-evidence with the candidate release.
-Automatic GitHub CI runs the correctness suites and the 200-player mixed-load
-case. The 2,500/2,650-player cases are mandatory release checks on the declared
-qualification workstation. Record the source commit, any source changes, service
-resource limits, full command, timings and failures with the candidate evidence.
-A green CI run does not satisfy this separate capacity gate. Repeat it after
-changes affecting the measured runtime; do not lower thresholds for the runner.
+suites. Keep the approved thresholds. Record the source commit, any source
+changes, hardware, network, service resource limits, full command, timings
+and failures with the candidate evidence.
+
 The release workflow also requires a successful `capacity/workstation` commit
 status with an evidence URL on its exact source revision. Missing or failed
 qualification stops the workflow before release planning or candidate builds.
@@ -86,9 +99,9 @@ gh api --method POST "repos/cloud-native-aixmarseille/pleey/statuses/$(git rev-p
 Replace `EVIDENCE_URL` with the candidate PR or report containing the source,
 hardware, command, full profile results and limitations. A new measurement must
 first set this status to `pending`, and then `success` or `failure` from its
-actual result, so a failed repeat cannot leave an older success active. A merge
-or amended commit has a new identity and requires its own qualification status;
-do not copy a previous commit's status without measuring the release revision.
+actual result, so a failed repeat cannot leave an older success active. If the
+selected revision changes, measure the new commit and record a new status.
+Never transfer a previous commit's result.
 
 The native fixture uses five realtime processes, each with three PostgreSQL
 connections, and five separate client processes.
@@ -106,6 +119,8 @@ workers during crash recovery. SQL parameters and credentials are excluded.
 Compare connection wait with total batch duration. Match each affected party's
 request and activation times to the host's return, relative to the crash.
 Repeat acceptance measurements with both diagnostic options unset.
+
+## Deployment and recovery
 
 With the same candidate image variables and a built workspace, run
 `scripts/run-distributed-compose-tests.sh` on the Docker host. It requires the
@@ -204,6 +219,56 @@ corresponding prerequisite versions; missing schemas fail qualification.
 Release publication consumes the exact qualified archive and image digests.
 `release-manifest.json`, Compose image settings and Helm image settings must all
 identify those same artifacts. No publication step rebuilds the chart.
+
+## Remote test installation
+
+Finish implementation before scheduling real-world checks. Use a dedicated
+remote HTTPS origin, a separate database, test identities and installation
+secrets. Keep production credentials and data out of the test installation.
+Use the same origin throughout the two-build check.
+
+Select a successful [main CI run](https://github.com/cloud-native-aixmarseille/pleey/actions/workflows/main-ci.yml)
+for the completed revision. From an empty directory on the maintainer's machine,
+use [GitHub CLI](https://cli.github.com/manual/gh_run_download) with repository
+read access and `jq`. Set `RUN_ID` to the numeric run ID and `REVISION` to the
+full expected commit SHA. The two artifacts must come from the same attempt.
+
+```sh
+(
+  set -eu
+  repo=cloud-native-aixmarseille/pleey
+  run=$(gh api "repos/$repo/actions/runs/$RUN_ID")
+  attempt=$(printf '%s\n' "$run" | jq -er --arg sha "$REVISION" '
+    select(.path == ".github/workflows/main-ci.yml" and .event == "push"
+      and .head_branch == "main" and .head_sha == $sha and .conclusion == "success")
+    | .run_attempt')
+  gh run download "$RUN_ID" --repo "$repo" --name "qualified-release-$RUN_ID-$attempt"
+  gh run download "$RUN_ID" --repo "$repo" --name "qualified-chart-$RUN_ID-$attempt"
+  jq -e --arg sha "$REVISION" --arg repo "https://github.com/$repo" '
+    .source.revision == $sha and .source.repository == $repo' release-manifest.json
+  test -s "pleey-$(jq -er .version release-manifest.json).tgz"
+)
+```
+
+Stop on any error and retry from an empty directory. The
+[packaging workflow](../../../.github/workflows/__helm-ci.yml)
+retains these files for seven days. If the selected attempt lacks either
+artifact, use a complete successful run for that revision. Save the manifest
+and deployment files together before expiry. Transfer only the required
+files to the remote host. Keep GitHub credentials on the maintainer's machine.
+
+| Target                        | Files to use on the remote installation                                                                  |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [Compose](./compose.md)       | Use `pleey-deployment.tar.gz` and `compose.images.env`.                                                  |
+| [Kubernetes](./kubernetes.md) | Use the downloaded `pleey-*.tgz` as `CHART_ARCHIVE` with `helm-images.json` and the installation values. |
+
+Verify the deployed image digests against `release-manifest.json`. Check the
+HTTPS address from Wi-Fi and mobile data before starting the
+[phone session](#manual-phone-test-record). Record the commit and actual
+frontend digest. A build from `main` uses a SHA-based version. The
+[release workflow](../../../.github/workflows/release.yml) builds with the
+planned release version, so the two builds can have different digests even
+at the same commit. Keep evidence specific to the build tested.
 
 ## Installed application
 

@@ -1,17 +1,25 @@
 # Production Compose
 
 Download `pleey-deployment.tar.gz` and `compose.images.env` from the same
-release. Extract the archive into a clean directory and keep the full
-`docker/compose/` tree together. Run the commands below from the extracted
-directory with `compose.images.env` alongside `docker/`.
+release into a clean directory. For a [remote test installation](./qualification.md#remote-test-installation),
+use the matching pair from the selected CI run. Extract the public files
+with permissions that allow the container users to read mounted configuration.
+
+```sh
+(umask 022 && tar -xzf pleey-deployment.tar.gz)
+```
+
+Keep the full `docker/compose/` tree together. Run the commands below from
+the extracted directory with `compose.images.env` alongside `docker/`.
 Keep installation settings and secrets outside the release directory. Replace
 `installation.env` in the examples with the path to your settings file.
 
 ## Minimal installation
 
 The base file runs PostgreSQL, separate HTTP/realtime/ordinary-worker processes,
-the frontend and a TLS gateway. Email, media, imports and CAPTCHA are disabled by
-default. No SMTP, S3, Valkey or Temporal service is required for this installation.
+the frontend and a TLS gateway. Email, media, imports, CAPTCHA and distributed
+parties are disabled by default. This installation needs no SMTP, S3, Valkey
+or Temporal service.
 
 Create `installation.env`:
 

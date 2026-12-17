@@ -43,9 +43,11 @@ The owner subsequently validated B08 configurable common startup, B09 bootstrap/
 
 ### Release qualification
 
-The PR checks apply to the revisions that ran them. A release must have its own [workstation capacity result](../../deployment/qualification.md) for the exact source commit, including after a merge. The [Phase 06 merge measurements](../../architecture/adr/0035-operate-game-workers-with-safe-drain-and-recovery.md#phase-06-merge-qualification-2026-12-15) missed latency limits.
+The [Phase 06 merge measurements](../../architecture/adr/0035-operate-game-workers-with-safe-drain-and-recovery.md#phase-06-merge-qualification-2026-12-15) apply to that revision. Run the [workstation capacity checks](../../deployment/qualification.md#workstation-capacity) on the exact commit selected for release. Routine merges do not each require a new workstation run.
 
-On 2026-12-15 the owner confirmed that P02-T17 and the phone portions of P06-T02 through P06-T04 remain mandatory. The owner will run the [manual phone checks](../../deployment/qualification.md#manual-phone-test-record) on both devices against a dedicated HTTPS installation. Both results are pending. Release remains blocked until the evidence covers both phones and the other [installed application checks](../../deployment/qualification.md#installed-application).
+On 2026-12-17 the owner selected a successful build of `main` for real-world checks after implementation is complete. Deploy it to a [dedicated remote HTTPS installation](../../deployment/qualification.md#remote-test-installation) before testing. Record the deployed digests separately from the versioned release build.
+
+As confirmed on 2026-12-15, P02-T17 and the phone portions of P06-T02 through P06-T04 remain mandatory. The owner will run the [manual phone checks](../../deployment/qualification.md#manual-phone-test-record) on iPhone Safari and Android Chrome. Both results are pending. Release remains blocked until the evidence covers both phones and the other [installed application checks](../../deployment/qualification.md#installed-application).
 
 Keep the final agreed plan and its validation dates; use Git/ADR history for superseded discussion instead of retaining temporary proposal/evidence files. Any later owner-approved structural change must update the governing ADR and dependent plans before execution.
 
