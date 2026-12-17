@@ -18,6 +18,7 @@ import {
 } from '@pleey/backend-parties/deployment';
 import { OperationalError } from '@pleey/backend-primitives/errors';
 import { ReleaseUpgradeErrorCode } from '../domain/release-upgrade-error-code.js';
+import { waitForQueueMigrations } from '../infrastructure/database/wait-for-queue-migrations.js';
 import { finalizeImportedAccounts } from '../infrastructure/identity/finalize-imported-accounts.js';
 import { requiresMediaUpgrade } from '../infrastructure/media/inspect-legacy-media.js';
 import { verifyUpgradeStorage } from '../infrastructure/media/verify-upgrade-storage.js';
@@ -53,6 +54,7 @@ export async function deployDatabase(
           jobs.on('error', () => process.stderr.write('Durable queue migration failed.\n'));
           try {
             await jobs.start();
+            await waitForQueueMigrations(jobs, signal);
             for (const queue of [
               ...identityJobQueues,
               ...mediaJobQueues,

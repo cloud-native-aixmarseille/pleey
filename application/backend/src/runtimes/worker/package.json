@@ -44,9 +44,9 @@
     "format": "biome format --config-path biome.json --write ."
   },
   "dependencies": {
-    "@nestjs/common": "^12.5.1",
-    "@nestjs/core": "^12.5.1",
-    "@nestjs/mail": "^0.0.2",
+    "@nestjs/common": "^12.7.2",
+    "@nestjs/core": "^12.7.2",
+    "@nestjs/mail": "^1.0.0",
     "@opentelemetry/api": "^1.10.0",
     "@pleey/backend-configuration": "workspace:*",
     "@pleey/backend-database": "workspace:*",
@@ -63,20 +63,20 @@
     "@pleey/backend-primitives": "workspace:*",
     "@pleey/backend-file-storage": "workspace:*",
     "@pleey/backend-games": "workspace:*",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "@pleey/backend-workspaces": "workspace:*",
     "uuid": "^14.0.3",
     "@pleey/backend-themes": "workspace:*",
-    "@temporalio/client": "1.27.0",
-    "@temporalio/common": "1.27.0"
+    "@temporalio/client": "1.28.0",
+    "@temporalio/common": "1.28.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
-    "@types/node": "^26.6.6",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.1",
-    "@nestjs/testing": "^12.5.1",
+    "vitest": "^5.1.2",
+    "@nestjs/testing": "^12.7.2",
     "@pleey/backend-capabilities": "workspace:*",
     "drizzle-orm": "0.45.4"
   }

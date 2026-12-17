@@ -10,12 +10,7 @@ import { Tooltip } from '../overlay/tooltip';
 type ButtonIntent = 'primary' | 'secondary' | 'ghost';
 type ButtonIntentCompat = ButtonIntent | 'outline';
 type ButtonAppearance =
-  | 'default'
-  | 'interactive-surface'
-  | 'menu-action'
-  | 'pill-trigger'
-  | 'prompt-surface'
-  | 'underline-tab';
+  'default' | 'interactive-surface' | 'menu-action' | 'pill-trigger' | 'prompt-surface' | 'underline-tab';
 type ButtonAppearanceSurface = 'panel' | 'recessed' | 'transparent';
 type ButtonAppearanceShadow = 'none' | 'subtle';
 type ButtonAppearanceTextTone = 'danger' | 'inherit' | 'primary' | 'secondary' | 'soft';

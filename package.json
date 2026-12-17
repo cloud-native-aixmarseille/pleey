@@ -1,7 +1,7 @@
 {
   "name": "@pleey/workspace",
   "private": true,
-  "packageManager": "pnpm@12.25.1",
+  "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": ">=26.14.0"
   },
@@ -16,12 +16,12 @@
     "format": "biome format --write ."
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
-    "dependency-cruiser": "18.9.0",
+    "@biomejs/biome": "^2.6.11",
+    "dependency-cruiser": "18.9.1",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.1",
+    "vitest": "^5.1.2",
     "graphql": "^17.1.0",
-    "knip": "^6.45.1",
+    "knip": "^6.56.2",
     "@pleey/backend-configuration": "workspace:*",
     "drizzle-kit": "^0.31.11"
   }

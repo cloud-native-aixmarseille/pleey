@@ -31,9 +31,7 @@ type GraphQLErrorPayload = {
   };
 };
 type GraphqlOperationDocument<TData, TVariables extends OperationVariables> =
-  | string
-  | DocumentNode
-  | TypedDocumentNode<TData, TVariables>;
+  string | DocumentNode | TypedDocumentNode<TData, TVariables>;
 
 @injectable()
 export class GraphqlClient {

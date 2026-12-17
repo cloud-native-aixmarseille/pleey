@@ -58,13 +58,15 @@ describe('motion-primitives', () => {
     expect(screen.getByText('Screen content')).toBeInTheDocument();
   });
 
+  // Motion keeps initially transparent content paintable until its reveal starts.
+  const pendingOpacity = '0.001';
   it.each([
     {
       name: 'preserves the initial delay and spacing between child reveals',
       reducedMotion: false,
       expected: [
-        ['0', '0'],
-        ['1', '0'],
+        [pendingOpacity, pendingOpacity],
+        ['1', pendingOpacity],
         ['1', '1'],
       ],
     },

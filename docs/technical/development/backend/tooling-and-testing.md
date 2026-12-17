@@ -63,7 +63,7 @@ exporters do not override these choices. Console log mirroring remains separate.
 
 ## Translation watcher
 
-The backend scopes a Chokidar 5.0.0 override to `nestjs-i18n`; see [ADR 0015](../../architecture/adr/0015-use-chokidar-5-for-translation-watching.md). Translation watching uses directory paths and is covered by the loader integration test.
+The [workspace configuration](../../../../pnpm-workspace.yaml) scopes a Chokidar override to `nestjs-i18n`. See [ADR 0015](../../architecture/adr/0015-use-chokidar-5-for-translation-watching.md). The loader integration test covers directory watching, translation reloads and shutdown.
 
 ## Testing Conventions
 

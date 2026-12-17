@@ -242,3 +242,19 @@ Kind cluster were removed after qualification.
 Final artifact qualification, including ARM64 and the mixed-load gate, remains
 tracked on [PR #633](https://github.com/cloud-native-aixmarseille/pleey/pull/633).
 Earlier Phase 03 CI runs predate this extraction and do not qualify its images.
+
+## Queue schema upgrade (2026-12-17)
+
+The approved [pg-boss 12.42 migration](https://github.com/timgit/pg-boss/releases/tag/12.42.0)
+raises the native schema from 48 to 49. Pleey roles using 12.40.1 with
+`migrate: false` cannot restart on schema 49. Follow [maintenance and recovery](../../deployment/recovery.md#upgrade-failure)
+for the cutover and rollback.
+
+On PostgreSQL 19, an upgrade immediately after a migration check left the
+group fetch index pending after the deployment process exited. Only
+`@pleey/upgrade` enables [native queue migrations](https://pgboss.io/api/constructor#migrate).
+It waits for pg-boss to finish its background commands before activation.
+The production command preserved a queued job from 12.40.1, completed the
+index build under 12.42.1 and succeeded on a second deployment. Restoring
+the pre-upgrade dump into a separate database let a 12.40.1 worker with
+migrations disabled fetch and complete the original job on schema 48.
