@@ -1,4 +1,11 @@
-import { DatabaseMediaAssetStatus, mediaAssets, organizations, projects, users } from '@pleey/backend-database/schema';
+import {
+  DatabaseMediaAssetStatus,
+  mediaAssets,
+  organizationMembers,
+  organizations,
+  projects,
+  users,
+} from '@pleey/backend-database/schema';
 import type { TestDatabase } from '@pleey/backend-database/testing';
 import { NativeDatabaseFixture } from '@pleey/backend-database/testing';
 import {
@@ -8,8 +15,10 @@ import {
 } from '@pleey/backend-media/persistence';
 import { PaginationQueryNormalizer } from '@pleey/backend-primitives/pagination';
 import { ProjectIdentifier } from '@pleey/backend-workspaces/api';
+import { createWorkspacePublicationAccess } from '@pleey/backend-workspaces/testing';
 import { SelectableOption } from '@pleey/domain/game';
 import type { UserId } from '@pleey/domain/identity';
+import { OrganizationRole } from '@pleey/domain/organization';
 import type { ProjectId } from '@pleey/domain/project';
 import { GameIdentifier } from '../../../application/shared/services/identifiers/game-identifier.js';
 import { PredictionPromptIdentifier } from '../../../application/types/prediction/services/prediction-prompt-identifier.js';
@@ -47,10 +56,12 @@ export class GamePersistenceFixture {
     const projectIds = new ProjectIdentifier();
     const pagination = new PaginationQueryNormalizer();
     const options = new SelectableOptionMapper();
-    this.quizzes = new DrizzleQuizManagementRepository(database, gameIds, typeIds, projectIds);
-    this.predictions = new DrizzlePredictionManagementRepository(database, gameIds, typeIds, projectIds);
+    const access = createWorkspacePublicationAccess();
+    this.quizzes = new DrizzleQuizManagementRepository(database, access, gameIds, typeIds, projectIds);
+    this.predictions = new DrizzlePredictionManagementRepository(database, access, gameIds, typeIds, projectIds);
     this.questions = new DrizzleQuizQuestionRepository(
       database,
+      access,
       typeIds,
       new QuizQuestionIdentifier(),
       new QuizSelectableOptionIdentifier(),
@@ -60,6 +71,7 @@ export class GamePersistenceFixture {
     );
     this.prompts = new DrizzlePredictionPromptRepository(
       database,
+      access,
       typeIds,
       new PredictionPromptIdentifier(),
       new PredictionSelectableOptionIdentifier(),
@@ -82,6 +94,11 @@ export class GamePersistenceFixture {
         .values({ organizationId: organization.id, name: 'Project' })
         .returning();
       const [host] = await database.insert(users).values({ username: 'Host', email: 'host@example.test' }).returning();
+      await database.insert(organizationMembers).values({
+        organizationId: organization.id,
+        userId: host.id,
+        role: OrganizationRole.OWNER,
+      });
       return new GamePersistenceFixture(
         native,
         database,

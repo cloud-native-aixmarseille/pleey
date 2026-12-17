@@ -3,7 +3,7 @@ export const dashboardFr = {
     guide: {
       workspace: 'Choisissez une organisation et un projet. Le catalogue affiche les jeux du projet sélectionné.',
       create_game:
-        "Sélectionnez un projet, puis créez un quiz ou un jeu de pronostics. Si les imports sont activés, vous pouvez envoyer un fichier et suivre son traitement. Après un rechargement, rouvrez la fenêtre d'import pour retrouver la même demande. Un nouvel envoi crée un autre jeu.",
+        'Sélectionnez un projet, puis créez un quiz ou un jeu de pronostics. Si les imports sont activés, vous pouvez envoyer un fichier et suivre son traitement. Réessayez avec le même fichier pour conserver la demande. Pour modifier le brouillon, lancez un nouvel import. La demande précédente peut encore aboutir.',
       create_party:
         "Utilisez la carte d'un jeu pour créer une partie. Vérifiez ses paramètres et son éventuel mot de passe avant de confirmer. Les actions désactivées indiquent ce qui manque.",
       launch:
@@ -106,6 +106,9 @@ export const dashboardFr = {
         closeHelp:
           'Vous pouvez fermer cette fenêtre. Le traitement accepté continue et ce navigateur peut retrouver son état.',
         openResult: 'Ouvrir le jeu importé',
+        replaceDraft: 'Nouvel import',
+        replaceDraftHelp:
+          'Un nouvel import arrête le suivi de cette demande. Si le premier import aboutit plus tard, un nouvel envoi peut créer un deuxième jeu.',
         startNew: 'Importer un autre fichier',
         retrySubmission: 'Réessayer cette demande',
         refresh: "Vérifier l'état",

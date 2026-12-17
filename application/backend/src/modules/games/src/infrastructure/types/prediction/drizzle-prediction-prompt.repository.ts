@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { type Database, type DatabaseTransaction, InjectDrizzle } from '@pleey/backend-database/runtime';
 import { games, predictionOptions, predictionPrompts, predictions } from '@pleey/backend-database/schema';
 import { PaginationQueryNormalizer } from '@pleey/backend-primitives/pagination';
+import { DrizzleWorkspacePublicationAccess } from '@pleey/backend-workspaces/persistence';
+import type { UserId } from '@pleey/domain/identity';
 import type { PaginatedResult, PaginationQuery } from '@pleey/domain/pagination';
 import { and, asc, count, eq, inArray, isNull, type SQL } from 'drizzle-orm';
 import { PredictionPromptIdentifier } from '../../../application/types/prediction/services/prediction-prompt-identifier.js';
@@ -18,7 +20,7 @@ import type {
   PredictionPromptRepository,
 } from '../../../domain/types/prediction/ports/prediction-prompt.repository.js';
 import { persistStageOrder } from '../shared/authoring-stage-order.js';
-import { lockGameForAuthoring } from '../shared/game-authoring-locks.js';
+import { lockGameForEditing } from '../shared/game-authoring-locks.js';
 import { SelectableOptionMapper } from '../shared/selectable-option-mapper.js';
 
 type StageRecord = typeof predictionPrompts.$inferSelect & {
@@ -29,6 +31,7 @@ type StageRecord = typeof predictionPrompts.$inferSelect & {
 export class DrizzlePredictionPromptRepository implements PredictionPromptRepository {
   constructor(
     @InjectDrizzle() private readonly database: Database,
+    private readonly access: DrizzleWorkspacePublicationAccess,
     private readonly gameTypeIdentifier: GameTypeIdentifier,
     private readonly stageIdentifier: PredictionPromptIdentifier,
     private readonly optionIdentifier: PredictionSelectableOptionIdentifier,
@@ -36,9 +39,9 @@ export class DrizzlePredictionPromptRepository implements PredictionPromptReposi
     private readonly pagination: PaginationQueryNormalizer,
   ) {}
 
-  async create(parentId: PredictionId, data: PredictionPromptMutationData): Promise<PredictionPrompt> {
+  async create(userId: UserId, parentId: PredictionId, data: PredictionPromptMutationData): Promise<PredictionPrompt> {
     return this.database.transaction(async (transaction) => {
-      await this.lockParent(transaction, parentId);
+      await this.lockParent(transaction, userId, parentId);
       const current = await this.orderedStages(transaction, parentId);
       const target = Math.max(0, Math.min(data.position ?? current.length, current.length));
       const [stage] = await transaction
@@ -90,14 +93,14 @@ export class DrizzlePredictionPromptRepository implements PredictionPromptReposi
     );
   }
 
-  async update(id: PredictionPromptId, data: PredictionPromptMutationData): Promise<PredictionPrompt> {
+  async update(userId: UserId, id: PredictionPromptId, data: PredictionPromptMutationData): Promise<PredictionPrompt> {
     return this.database.transaction(async (transaction) => {
       const [source] = await transaction
         .select()
         .from(predictionPrompts)
         .where(and(eq(predictionPrompts.id, id), isNull(predictionPrompts.deletedAt)));
       if (!source) throw new PredictionPromptNotFoundError({ operation: 'drizzle-prediction-prompt.repository' });
-      await this.lockParent(transaction, source.predictionId);
+      await this.lockParent(transaction, userId, source.predictionId);
       const [current] = await transaction
         .select()
         .from(predictionPrompts)
@@ -120,11 +123,11 @@ export class DrizzlePredictionPromptRepository implements PredictionPromptReposi
     });
   }
 
-  async delete(id: PredictionPromptId): Promise<void> {
+  async delete(userId: UserId, id: PredictionPromptId): Promise<void> {
     await this.database.transaction(async (transaction) => {
       const [source] = await transaction.select().from(predictionPrompts).where(eq(predictionPrompts.id, id));
       if (!source) throw new PredictionPromptNotFoundError({ operation: 'drizzle-prediction-prompt.repository' });
-      await this.lockParent(transaction, source.predictionId);
+      await this.lockParent(transaction, userId, source.predictionId);
       await transaction.delete(predictionPrompts).where(eq(predictionPrompts.id, id)).returning();
       await persistStageOrder(
         transaction,
@@ -134,13 +137,13 @@ export class DrizzlePredictionPromptRepository implements PredictionPromptReposi
     });
   }
 
-  private async lockParent(transaction: DatabaseTransaction, id: string): Promise<void> {
+  private async lockParent(transaction: DatabaseTransaction, userId: UserId, id: string): Promise<void> {
     const [parent] = await transaction
       .select({ gameId: predictions.gameId })
       .from(predictions)
       .where(and(eq(predictions.id, id), isNull(predictions.deletedAt)));
     if (!parent) throw new PredictionPromptNotFoundError({ operation: 'drizzle-prediction-prompt.repository' });
-    await lockGameForAuthoring(transaction, parent.gameId);
+    await lockGameForEditing(transaction, parent.gameId, userId, this.access);
   }
 
   private orderedStages(transaction: DatabaseTransaction, parentId: string) {

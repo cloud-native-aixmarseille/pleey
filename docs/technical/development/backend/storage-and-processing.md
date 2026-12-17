@@ -143,7 +143,9 @@ for cleanup after one hour. Accepted input is retained through retries and
 released only with a terminal receipt; released input and replaced temporary
 output have a 24-hour grace period. Ready/current/played media stays protected.
 The maintenance pool reclaims eligible files in batches of 50 each minute.
-Failed deletions remain retryable. Small staging/receipt metadata remains to
+The sweep continues after a storage deletion fails and reports the failure for
+retry. Claims rotate behind already expired inputs so a full batch of failures
+cannot monopolize subsequent sweeps. Small staging/receipt metadata remains to
 preserve submission reconciliation after the object is deleted.
 
 The standalone upgrade command converts retained database-backed media before

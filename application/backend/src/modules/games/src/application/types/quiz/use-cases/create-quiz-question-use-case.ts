@@ -48,7 +48,7 @@ export class CreateQuizQuestionUseCase {
     const answers = this.optionPolicy.normalize(command.answers);
     this.assertAnswers(command.type, answers);
 
-    return this.questionRepository.create(quiz.id, {
+    return this.questionRepository.create(userId, quiz.id, {
       position: command.position,
       questionText: command.questionText,
       type: command.type,

@@ -35,6 +35,7 @@ import {
   DrizzleOrganizationMemberRepository,
   DrizzleProjectRepository,
 } from '@pleey/backend-workspaces/infrastructure';
+import { WorkspacePublicationAccessModule } from '@pleey/backend-workspaces/persistence';
 import { PlayableContentValuePolicy } from '@pleey/domain/game';
 import { PartySettingsPolicy } from '@pleey/domain/party';
 import { QuizManagementResolver } from '../../../../presentation/game/types/quiz/graphql/quiz-management-resolver.js';
@@ -45,7 +46,13 @@ import { OrganizationAccessModule } from '../../organization/organization-access
 import { SharedServicesModule } from '../../shared/shared-services.module.js';
 
 @Module({
-  imports: [OrganizationAccessModule, IdentityModule, SharedServicesModule, MediaModule],
+  imports: [
+    WorkspacePublicationAccessModule,
+    OrganizationAccessModule,
+    IdentityModule,
+    SharedServicesModule,
+    MediaModule,
+  ],
   providers: [
     PlayableContentValuePolicy,
     ThemeIdentifier,

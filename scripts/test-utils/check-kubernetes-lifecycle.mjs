@@ -721,6 +721,8 @@ console.log("Qualify atomic logical backup, restore, artifact reuse and retained
 stopServingRoles(["bundle"]);
 values.backend.roles.bundle.enabled = false;
 values.backend.roles.http.enabled = true;
+values.backend.roles.worker.enabled = true;
+delete values.backend.roles.worker.pools.email;
 values.backend.config.environment.PLEEY_CAPABILITY_MEDIA = "true";
 values.backend.config.environment.PLEEY_CAPABILITY_IMPORTS = "true";
 values.backend.config.environment.FILE_STORAGE_S3_PUBLIC_ENDPOINT = "https://pleey.test";
@@ -733,6 +735,8 @@ values.backend.config.secrets = Object.fromEntries(
 values.seaweedfs.enabled = true;
 values.routing.media.enabled = true;
 upgrade();
+// Stop the deployed consumers before submitting the import so the backup captures it queued.
+stopServingRoles(["worker"]);
 apply({
   apiVersion: "v1",
   kind: "ConfigMap",
@@ -752,6 +756,7 @@ assert.match(submissionId, /^[0-9a-f-]{36}$/);
 assert.equal(sql(`SELECT status FROM import_submissions WHERE id = '${submissionId}';`).trim(), "queued");
 stopServingRoles(["http"]);
 values.backend.roles.http.enabled = false;
+values.backend.roles.worker.enabled = false;
 const pendingInput = JSON.parse(
   sql(
     `SELECT json_build_object('reference', input_reference, 'contentType', 'text/plain') FROM import_submissions WHERE id = '${submissionId}';`,

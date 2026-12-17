@@ -26,5 +26,16 @@
 {{- fail "bundled SeaweedFS requires media, imports or an upgrade task" -}}
 {{- end -}}
 {{- if ne $env.FILE_STORAGE_PROVIDER "s3" -}}{{- fail "bundled SeaweedFS requires the S3 provider; disable it for another provider" -}}{{- end -}}
-{{- if not (contains .Values.routing.media.serviceName $env.FILE_STORAGE_S3_ENDPOINT) -}}{{- fail "bundled SeaweedFS and FILE_STORAGE_S3_ENDPOINT must identify the same service; disable SeaweedFS for external storage" -}}{{- end -}}
+{{- $storage := .Subcharts.seaweedfs -}}
+{{- $service := include "seaweedfs.componentName" (list $storage "s3") -}}
+{{- $namespace := include "seaweedfs.namespace" $storage -}}
+{{- if or (ne $namespace .Release.Namespace) (not (or $storage.Values.s3.enabled $storage.Values.filer.s3.enabled)) -}}
+{{- fail "bundled SeaweedFS requires an S3 Service in the release namespace for storage initialization and routing" -}}
+{{- end -}}
+{{- $qualified := printf "%s.%s" $service $namespace -}}
+{{- $hosts := list $service $qualified (printf "%s.svc" $qualified) (printf "%s.svc.cluster.local" $qualified) -}}
+{{- $endpoint := urlParse $env.FILE_STORAGE_S3_ENDPOINT -}}
+{{- if or (not (has $endpoint.scheme (list "http" "https"))) (not (has (lower $endpoint.hostname) $hosts)) (ne .Values.routing.media.serviceName $service) -}}
+{{- fail "bundled SeaweedFS requires routing.media.serviceName and FILE_STORAGE_S3_ENDPOINT to identify its S3 service; disable SeaweedFS for external storage" -}}
+{{- end -}}
 {{- end -}}

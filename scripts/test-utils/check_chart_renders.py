@@ -366,7 +366,15 @@ def main():
             ),
         ),
         **storage_scenarios(directory),
-        "capabilities": ("-f", "charts/application/ci/capabilities-values.yaml"),
+        "capabilities": (
+            "-f",
+            "charts/application/ci/capabilities-values.yaml",
+            "--set-string",
+            (
+                "backend.config.environment.FILE_STORAGE_S3_ENDPOINT="
+                "http://pleey-seaweedfs-s3.pleey.svc.cluster.local:8333"
+            ),
+        ),
         "bundle": (
             "--set",
             (
@@ -415,6 +423,29 @@ def main():
         print(f"Validated deterministic {scenario}: {len(objects)} resources.", flush=True)
 
     for args in [
+        ("--set", "backend.roles.worker.enabled=false"),
+        *(
+            ("-f", "charts/application/ci/capabilities-values.yaml", "--set", setting)
+            for setting in (
+                "backend.roles.worker.enabled=false",
+                "seaweedfs.namespaceOverride=elsewhere",
+                "seaweedfs.s3.enabled=false,seaweedfs.filer.s3.enabled=false",
+                "routing.media.serviceName=another-service",
+            )
+        ),
+        *(
+            (
+                "-f",
+                "charts/application/ci/capabilities-values.yaml",
+                "--set-string",
+                f"backend.config.environment.FILE_STORAGE_S3_ENDPOINT={endpoint}",
+            )
+            for endpoint in (
+                "https://pleey-seaweedfs-s3.storage.example.org",
+                "https://storage.example.org/pleey-seaweedfs-s3",
+                "http://pleey-seaweedfs-s3.other.svc:8333",
+            )
+        ),
         *(
             (*worker_scaling, "--set", setting)
             for setting in (

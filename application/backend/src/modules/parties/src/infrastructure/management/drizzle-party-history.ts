@@ -4,13 +4,14 @@ import { games, parties, partyParticipants, roundExecutions, scores } from '@ple
 import { PaginationQueryNormalizer } from '@pleey/backend-primitives/pagination';
 import type { UserId } from '@pleey/domain/identity';
 import type { PaginationQuery } from '@pleey/domain/pagination';
-import { PartyHistoryRole, PartyRoundState } from '@pleey/domain/party';
+import { PartyHistoryRole } from '@pleey/domain/party';
 import { and, count, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import type {
   UserGameHistoryPage,
   UserGameHistoryPort,
 } from '../../application/history/ports/user-game-history.port.js';
 import type { ListPartiesQuery } from '../../application/shared/ports/party-management.port.js';
+import { countedScore } from '../counted-score.js';
 import { PartySummaryMapper } from './party-summary-mapper.js';
 
 @Injectable()
@@ -63,17 +64,7 @@ export class DrizzlePartyHistory implements UserGameHistoryPort {
           .from(scores)
           .innerJoin(partyParticipants, eq(partyParticipants.id, scores.participantId))
           .leftJoin(roundExecutions, eq(roundExecutions.id, scores.roundExecutionId))
-          .where(
-            and(
-              eq(scores.partyId, parties.id),
-              eq(partyParticipants.userId, userId),
-              isNull(scores.deletedAt),
-              or(
-                isNull(scores.roundExecutionId),
-                and(eq(roundExecutions.state, PartyRoundState.CLOSED), eq(roundExecutions.scoringExcluded, false)),
-              ),
-            ),
-          );
+          .where(and(eq(scores.partyId, parties.id), eq(partyParticipants.userId, userId), countedScore));
         const records = await transaction
           .select({
             party: {

@@ -61,7 +61,7 @@ export class UpdateQuizQuestionUseCase {
     const answers = this.optionPolicy.normalize(command.answers);
     this.assertAnswers(command.type, answers);
 
-    return this.questionRepository.update(command.questionId, {
+    return this.questionRepository.update(userId, command.questionId, {
       position: command.position,
       questionText: command.questionText,
       type: command.type,

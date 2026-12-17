@@ -1,19 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type WebSocketRoute } from "@playwright/test";
+import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
 import { v7 as uuidv7 } from "uuid";
 import { publicOrigin, resolveGraphqlUrl } from "../helpers/auth";
 import { completeSecurityCheck } from "../helpers/captcha";
 import { executeGraphql } from "../helpers/party";
-import { readPlayerLoad, recordAnswerFeedback } from "../helpers/player-network";
+import { PlayerTraffic, readPlayerLoad, recordAnswerFeedback } from "../helpers/player-network";
 
-test("preserves private play and durable scores across lost confirmations and an asset failure", async ({
-  browser,
-  page,
-  request,
-}) => {
-  test.setTimeout(90_000);
+async function createDeliveryWorkspace(page: Page) {
   const identity = randomUUID();
   const credentials = { email: `delivery-${identity}@example.com`, password: "DeliveryPassword123!" };
   await page.goto("/identity/register");
@@ -33,6 +28,16 @@ test("preserves private play and durable scores across lost confirmations and an
     'mutation($organization: ID!) { createProject(organizationId: $organization, input: { name: "Game delivery" }) { id } }',
     { organization: createOrganization.id },
   );
+  return { createOrganization, createProject };
+}
+
+test("preserves private play and durable scores across lost confirmations and an asset failure", async ({
+  browser,
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const { createProject, createOrganization } = await createDeliveryWorkspace(page);
   await page.evaluate(
     ({ organizationId, projectId }) => {
       localStorage.setItem("pleey_current_organization_id", organizationId);
@@ -125,7 +130,8 @@ test("preserves private play and durable scores across lost confirmations and an
   expect(downloaded.ok()).toBe(true);
   expect(downloaded.headers()["content-type"]).toBe("image/webp");
   expect(downloaded.headers()["cache-control"]).toContain("no-store");
-  expect((await downloaded.body()).length).toBeGreaterThan(0);
+  const mediaBytes = (await downloaded.body()).length;
+  expect(mediaBytes).toBeGreaterThan(0);
   expect((await request.get(applicationUrl)).status()).toBe(401);
   const { createParty } = await executeGraphql<{ createParty: { partyId: string; pin: string } }>(
     page.request,
@@ -137,16 +143,14 @@ test("preserves private play and durable scores across lost confirmations and an
   const guest = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   try {
     let socket: WebSocketRoute | undefined;
+    const traffic = new PlayerTraffic();
+    const incomingDelayMs = [5, 35, 10, 55];
     let connections = 0;
     let holdConfirmations = false;
     await guest.routeWebSocket(/\/realtime\//, (route) => {
       socket = route;
       connections++;
-      const server = route.connectToServer();
-      // Only incoming frames are lost. The real worker still receives and commits the answer.
-      server.onMessage((message) => {
-        if (!holdConfirmations) route.send(message);
-      });
+      traffic.observe(route, () => holdConfirmations, incomingDelayMs);
     });
     const network = await guest.context().newCDPSession(guest);
     const conditions = { urlPattern: "", latency: 200, downloadThroughput: 200_000, uploadThroughput: 32_000 };
@@ -158,6 +162,9 @@ test("preserves private play and durable scores across lost confirmations and an
     await guest.reload();
     await expect(guest.getByLabel("Guest nickname")).toBeVisible();
     const warm = await readPlayerLoad(guest);
+    expect(cold.scriptTransferBytes).toBeLessThanOrEqual(800 * 1024);
+    expect(cold.styleTransferBytes).toBeLessThanOrEqual(64 * 1024);
+    expect(warm.scriptTransferBytes).toBeLessThanOrEqual(32 * 1024);
     expect(warm.scriptTransferBytes).toBeLessThan(cold.scriptTransferBytes);
 
     await guest.getByLabel("Guest nickname").fill("Delivery guest");
@@ -167,9 +174,11 @@ test("preserves private play and durable scores across lost confirmations and an
     await guest.getByRole("button", { name: "Join as guest" }).click();
     await expect(guest).toHaveURL(new RegExp(`/party/${createParty.partyId}`));
     await expect(page.getByText("Delivery guest", { exact: true }).first()).toBeVisible();
+    const startRequestedAt = performance.now();
     await page.getByRole("button", { name: "Start party", exact: true }).click();
     const answer = guest.getByRole("button", { name: "Correct", exact: true });
     await expect(answer).toBeEnabled();
+    const startToControlsMs = performance.now() - startRequestedAt;
     await recordAnswerFeedback(answer);
     const admittedConnections = connections;
     expect(admittedConnections).toBeGreaterThan(0);
@@ -201,14 +210,82 @@ test("preserves private play and durable scores across lost confirmations and an
     await expect(guest.getByRole("button", { name: "Reload Pleey" })).toBeEnabled();
     await guest.getByRole("link", { name: "Return to party" }).click();
     await expect(guest.getByLabel("Private party password")).not.toBeVisible();
+    const realtime = traffic.report();
     await test.info().attach("player-network.json", {
-      body: JSON.stringify({ conditions, cold, warm, feedbackMs, connections }, null, 2),
+      body: JSON.stringify(
+        { conditions, incomingDelayMs, cold, warm, mediaBytes, startToControlsMs, feedbackMs, connections, realtime },
+        null,
+        2,
+      ),
       contentType: "application/json",
     });
+    expect(realtime.sockets.some((sample) => sample.lost > 0)).toBe(true);
+    expect(realtime.delayedFrames).toBeGreaterThanOrEqual(incomingDelayMs.length);
+    // Colyseus may send an empty state followed by a populated StateView patch.
+    const joined = realtime.sockets.filter((sample) => sample.stateBytes.length);
+    expect(joined.length).toBeGreaterThanOrEqual(2);
+    for (const sample of [joined[0], joined.at(-1)!]) {
+      const initialBytes = sample.stateBytes[0] + (sample.patchBytes[0] ?? 0);
+      expect(initialBytes).toBeGreaterThan(1);
+      expect(initialBytes).toBeLessThanOrEqual(8 * 1024);
+    }
     await page.getByRole("button", { name: "Display final leaderboard", exact: true }).click();
     await expect(guest.getByText("Game over!", { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByText("Delivery guest", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("1 / 1 correct", { exact: true }).first()).toBeVisible();
+  } finally {
+    await guest.close();
+  }
+});
+
+test("retains a prediction after a guest picks the resolved outcome and the host ends play", async ({
+  browser,
+  page,
+}) => {
+  const { createProject } = await createDeliveryWorkspace(page);
+  const { createPrediction } = await executeGraphql<{ createPrediction: { predictionId: string; gameId: string } }>(
+    page.request,
+    'mutation($project: ID!) { createPrediction(input: { projectId: $project, title: "Final winner" }) { predictionId gameId } }',
+    { project: createProject.id },
+  );
+  await executeGraphql(
+    page.request,
+    "mutation($input: CreatePredictionPromptInput!) { createPredictionPrompt(input: $input) { id } }",
+    {
+      input: {
+        predictionId: createPrediction.predictionId,
+        promptText: "Which team will win?",
+        points: 250,
+        timeLimit: null,
+        options: [
+          { text: "Lions", isCorrect: true },
+          { text: "Bears", isCorrect: false },
+        ],
+      },
+    },
+  );
+  const { createParty } = await executeGraphql<{ createParty: { partyId: string; pin: string } }>(
+    page.request,
+    "mutation($game: ID!) { createParty(input: { gameId: $game, settingsOverride: { questionReadingTimeSeconds: 0 } }) { partyId pin } }",
+    { game: createPrediction.gameId },
+  );
+  const guest = await browser.newPage();
+  try {
+    await page.goto(`/party/${createParty.partyId}/lobby`);
+    await guest.goto(`/join/${createParty.pin}`);
+    await guest.getByLabel("Guest nickname").fill("Prediction guest");
+    await guest.getByRole("button", { name: "Join as guest" }).click();
+    const participant = page.getByText("Prediction guest", { exact: true }).first();
+    await expect(participant).toBeVisible();
+    await page.getByRole("button", { name: "Start party", exact: true }).click();
+    await guest.getByRole("button", { name: "Lions", exact: true }).click();
+    await expect(guest.getByText("Your prediction landed.", { exact: true })).toBeVisible();
+    await expect(guest.getByText("+250", { exact: true }).first()).toBeVisible();
+    await page.getByRole("button", { name: "Display final leaderboard", exact: true }).click();
+    await expect(guest.getByText("Game over!", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(participant).toBeVisible();
     await expect(page.getByText("1 / 1 correct", { exact: true }).first()).toBeVisible();
   } finally {
     await guest.close();

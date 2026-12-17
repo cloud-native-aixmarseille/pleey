@@ -26,11 +26,15 @@ describe.each([
         new DrizzleThemeMediaReferences(),
       ]);
       onTestFinished(() => fixture.close());
-      const quiz = await fixture.quizzes.create({ projectId: fixture.projectId, title: 'Media', description: null });
+      const quiz = await fixture.quizzes.create(fixture.hostId, {
+        projectId: fixture.projectId,
+        title: 'Media',
+        description: null,
+      });
       const played = await fixture.asset('played');
       const unplayed = await fixture.asset('unplayed');
-      const first = await fixture.questions.create(quiz.id, fixture.question());
-      const second = await fixture.questions.create(quiz.id, fixture.question());
+      const first = await fixture.questions.create(fixture.hostId, quiz.id, fixture.question());
+      const second = await fixture.questions.create(fixture.hostId, quiz.id, fixture.question());
       await fixture.database
         .update(questions)
         .set({ mediaAssetId: played.id, mediaProcessingSubmissionId: played.id })
@@ -50,8 +54,8 @@ describe.each([
       await fixture.database.insert(partyMediaAssets).values({ partyId: party.id, mediaAssetId: played.id });
 
       // Act
-      await fixture.questions.update(first.id, fixture.question({ clearMedia: true }));
-      await fixture.questions.update(second.id, fixture.question({ clearMedia: true }));
+      await fixture.questions.update(fixture.hostId, first.id, fixture.question({ clearMedia: true }));
+      await fixture.questions.update(fixture.hostId, second.id, fixture.question({ clearMedia: true }));
 
       // Assert
       expect(

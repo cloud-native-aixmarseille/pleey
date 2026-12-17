@@ -20,7 +20,7 @@ Choose an organization and a project. The game catalog belongs to the selected p
 
 ## Create game
 
-Select a project, then create a quiz or prediction game. When imports are enabled, you can also submit a file and follow its processing status. Reopen the import dialog after a reload to recover the same request; a new submission creates another game.
+Select a project, then create a quiz or prediction game. If imports are enabled, you can upload a file and follow its status. Retry with the same file to keep the request. Start a new import to change the draft. The previous request may still complete.
 
 [Show guide](http://pleey.localhost/workspace/dashboard?guide=dashboard-home)
 

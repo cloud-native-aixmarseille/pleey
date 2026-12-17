@@ -33,7 +33,7 @@ export class DeletePredictionPromptUseCase {
     }
 
     await this.accessGuard.assertCanManageProject(prediction.projectId, userId);
-    await this.promptRepository.delete(promptId);
+    await this.promptRepository.delete(userId, promptId);
 
     return true;
   }

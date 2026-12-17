@@ -30,7 +30,7 @@ export class DeleteQuizQuestionUseCase {
     }
 
     await this.accessGuard.assertCanManageProject(quiz.projectId, userId);
-    await this.questionRepository.delete(questionId);
+    await this.questionRepository.delete(userId, questionId);
 
     return true;
   }

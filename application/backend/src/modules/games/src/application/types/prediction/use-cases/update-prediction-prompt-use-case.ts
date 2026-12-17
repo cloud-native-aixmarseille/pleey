@@ -64,7 +64,7 @@ export class UpdatePredictionPromptUseCase {
       emptyOptionText: PredictionErrorCode.OPTION_TEXT_EMPTY,
     });
 
-    return this.promptRepository.update(command.promptId, {
+    return this.promptRepository.update(userId, command.promptId, {
       position: command.position,
       promptText: command.promptText,
       timeLimit: command.timeLimit,

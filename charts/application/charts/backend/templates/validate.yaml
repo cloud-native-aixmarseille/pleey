@@ -1,6 +1,9 @@
 {{- if and .Values.roles.bundle.enabled (or .Values.roles.http.enabled .Values.roles.realtime.enabled .Values.roles.worker.enabled) -}}
 {{- fail "backend.roles.bundle cannot run alongside separate HTTP, realtime or worker roles; select one process arrangement" -}}
 {{- end -}}
+{{- if and (or .Values.roles.http.enabled .Values.roles.realtime.enabled) (not .Values.roles.worker.enabled) -}}
+{{- fail "serving roles require backend.roles.worker.enabled for maintenance and enabled queues" -}}
+{{- end -}}
 {{- $env := .Values.config.environment -}}
 {{- $distributed := eq $env.PLEEY_CAPABILITY_DISTRIBUTED_PARTIES "true" -}}
 {{- if $distributed -}}

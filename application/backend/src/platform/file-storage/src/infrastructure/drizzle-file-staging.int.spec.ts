@@ -38,19 +38,52 @@ describe('DrizzleFileStaging', () => {
     const fixture = await FileStagingFixture.open(process.env.PLEEY_TEST_DATABASE_URL);
     onTestFinished(() => fixture.close());
     const file = await fixture.upload();
+    const independent = await fixture.upload();
     await fixture.expire(file);
+    await fixture.expire(independent);
     const deletion = vi
       .spyOn(fixture.files.storage, 'delete')
       .mockRejectedValueOnce(new FileStorageError(FileStorageErrorCode.UNAVAILABLE));
     onTestFinished(() => deletion.mockRestore());
 
     await expect(fixture.staging.cleanup()).rejects.toThrow(FileStorageErrorCode.UNAVAILABLE);
+    expect(await fixture.files.storage.stat(independent.reference)).toBeNull();
     await expect(
       fixture.database.transaction((transaction) => fixture.staging.retain(transaction, file)),
     ).rejects.toThrow(FileStorageErrorCode.CONFLICT);
     expect(await fixture.staging.cleanup()).toBe(1);
     expect(await fixture.files.storage.stat(file.reference)).toBeNull();
   });
+
+  it('rotates a full batch of failures behind the next expired file', async ({ onTestFinished }) => {
+    // Arrange
+    const fixture = await FileStagingFixture.open(process.env.PLEEY_TEST_DATABASE_URL);
+    onTestFinished(() => fixture.close());
+    const next = await fixture.upload();
+    await fixture.expire(next);
+    await fixture.database.insert(stagedFiles).values(
+      Array.from({ length: 50 }, (_, index) => ({
+        reference: `blocked/${index}`,
+        contentType: 'text/plain',
+        expiresAt: new Date(0),
+      })),
+    );
+    const remove = fixture.files.storage.delete.bind(fixture.files.storage);
+    const deletion = vi.spyOn(fixture.files.storage, 'delete').mockImplementation(async (reference) => {
+      if (reference.value.startsWith('blocked/')) throw new FileStorageError(FileStorageErrorCode.UNAVAILABLE);
+      await remove(reference);
+    });
+    onTestFinished(() => deletion.mockRestore());
+
+    // Act + Assert
+    const firstSweep = fixture.staging.cleanup();
+    await expect(firstSweep).rejects.toThrow(FileStorageErrorCode.UNAVAILABLE);
+    expect(await fixture.files.storage.stat(next.reference)).not.toBeNull();
+    const nextSweep = fixture.staging.cleanup();
+    await expect(nextSweep).rejects.toThrow(FileStorageErrorCode.UNAVAILABLE);
+    expect(await fixture.files.storage.stat(next.reference)).toBeNull();
+  });
+
   it('reclaims a late upload after cleanup has already deleted its staging key', async ({ onTestFinished }) => {
     // Arrange - force the cleanup/publication race without wall-clock sleeps.
     const fixture = await FileStagingFixture.open(process.env.PLEEY_TEST_DATABASE_URL);

@@ -48,6 +48,21 @@ boundary for guide validation and screenshot capture.
 The same import/reload/media/game journey also runs with
 `PLEEY_TEST_STORAGE_PROVIDER=filesystem scripts/run-browser-tests.sh e2e test:ci tests/features/game-delivery.spec.ts`.
 That installation mounts a persistent directory and starts no S3 service.
+The same file covers a host-authored prediction from the guest's choice through
+reveal, points and the final result after the host reloads.
+
+The private quiz writes `player-network.json` to the Playwright report. Chromium
+applies 200 ms latency, 200,000 B/s download and 32,000 B/s upload. The
+WebSocket route varies incoming delivery by 5, 35, 10 and 55 ms in sequence
+from the first state onward, preserving frame order on each connection.
+It drops incoming confirmations until a disconnect. This simulates lost
+application messages. Measure packet loss on the target network separately.
+Keep the cold and repeat transfer sizes, time to controls,
+encoded media body size, per-connection state sizes, application bytes, frame
+rate and click-to-feedback interval. The local regression limits are 800 KiB
+of cold scripts, 64 KiB of cold styles and 32 KiB of repeat scripts. On this
+one-player fixture the initial state plus first patch must fit in 8 KiB on
+both admission and rejoin. The [device checks](#installed-application) still apply.
 
 `scripts/with-test-storage.sh pnpm test:ci` supplies private SeaweedFS for the
 native S3 cases and removes that test service afterward. Set
@@ -66,17 +81,50 @@ suites and the 200-player mixed-load case automatically. The 2,500/2,650-player
 cases are mandatory release checks on the declared qualification workstation.
 
 `scripts/with-test-distributed.sh` supplies isolated PostgreSQL, Valkey, Temporal
-and verified TLS routing for native distributed tests. It can wrap the storage
-harness when both sets of services are needed. The distributed load command is
-`PLEEY_RUN_LOAD_TESTS=true pnpm --filter @pleey/e2e test:contracts contracts/distributed-party-load.spec.ts`.
-It exercises the 2,500/2,650-player profiles, including ordinary background work,
+and verified TLS routing for native distributed tests. The
+`distributed-orchestration.spec.ts` relay case exercises an unavailable
+namespace, retries delivery, deletes the completed test execution and waits
+for history to disappear before redelivering the same operation. The durable
+outcome must survive without another workflow start. The script can wrap
+the storage harness when both sets of services are needed.
+
+Run the baseline with the local test services.
+
+```sh
+PLEEY_RUN_LOAD_TESTS=true scripts/with-test-distributed.sh \
+  pnpm --filter @pleey/e2e test:contracts contracts/distributed-party-load.spec.ts
+```
+
+This command exercises the 2,500/2,650-player profiles, including ordinary background work,
 planned handover and abrupt worker loss. All supervisors persist native statistics
 during these runs. Retain the queue snapshots and oldest ready age, completed
 imports and media per elapsed second, PostgreSQL client counts and limits,
 fixture RSS and realtime event-loop measurements alongside game timings. A
 missing snapshot during startup is unknown. Both queues must have observations
-by the end of recovery. The mixed test uses fixed consumer counts and shares
-the database with Temporal. Use the separate cluster test for replica behavior.
+by the end of recovery. The baseline uses fixed consumer counts and a shared
+PostgreSQL server.
+
+For the contention comparison, prefix the same command with
+`PLEEY_TEST_PROCESSING_SCALE=true`. Each burst adds a second set of
+import and media consumers, delays storage reads by 150 ms, holds the test
+workspace lock during measurement and then removes the extra consumers.
+Both sets share a process and pool. Repeat with
+`PLEEY_TEST_DEDICATED_TEMPORAL_DB=true` to isolate Temporal on a second
+PostgreSQL server. The wrapper prints cumulative statistics for its two
+databases. Measure peak utilization and connection headroom separately.
+
+On the deployment under test, repeat both profiles with real pool autoscaling
+and the same revision. Keep a single timeline of desired and ready replicas,
+queue age, delayed or failed jobs, completion rates, storage delays, database
+waits and limits per server, coordination delivery and game timings. Require
+multiple scale-out and scale-in cycles, progress on reserved queues, no lost
+submissions and no scale-down on stale data. Record the test duration.
+
+Include a browser player in the synchronized bursts for each profile. Record
+the click-to-sending interval and durable confirmation separately. Keep the
+100 ms feedback limit and the 250 ms p95 and 500 ms p99 confirmation limits
+on the declared network. Report the 200-player party separately. Record
+impaired-network recovery separately when the RTT exceeds a latency limit.
 
 Run capacity qualification separately from image builds and other test
 suites. Keep the approved thresholds. Record the source commit, any source

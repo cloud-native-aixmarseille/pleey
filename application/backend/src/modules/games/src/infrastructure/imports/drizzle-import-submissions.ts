@@ -141,8 +141,8 @@ export class DrizzleImportSubmissions extends ImportSubmissionStore {
       };
       const resource =
         publication.gameType === GameType.Quiz
-          ? await this.quizzes.createWithinTransaction(transaction, { ...data, questions: publication.questions })
-          : await this.predictions.createWithinTransaction(transaction, { ...data, prompts: publication.prompts });
+          ? await this.quizzes.insertInAuthorizedProject(transaction, { ...data, questions: publication.questions })
+          : await this.predictions.insertInAuthorizedProject(transaction, { ...data, prompts: publication.prompts });
       const [completed] = await transaction
         .update(importSubmissions)
         .set({

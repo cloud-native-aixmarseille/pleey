@@ -90,11 +90,12 @@ export function DashboardImportGameDialog({
               {t('dashboard.games.import.openResult')}
             </Button>
           ) : null}
-          {terminal ? (
-            <Button intent="secondary" onClick={progress?.startNew} type="button">
-              {t('dashboard.games.import.startNew')}
+          {progress?.startNew ? (
+            <Button intent="secondary" onClick={progress.startNew} type="button">
+              {terminal ? t('dashboard.games.import.startNew') : t('dashboard.games.import.replaceDraft')}
             </Button>
-          ) : !progress?.status ? (
+          ) : null}
+          {!progress?.status ? (
             <Button disabled={isImporting || !canSubmit || progress?.disabled} intent="primary" type="submit">
               {isImporting
                 ? t('dashboard.games.import.pending')
@@ -132,7 +133,11 @@ export function DashboardImportGameDialog({
               {t('dashboard.games.import.failedItem', { number: progress.failureItemIndex + 1 })}
             </SupportingText>
           ) : null}
-          <SupportingText>{t('dashboard.games.import.closeHelp')}</SupportingText>
+          <SupportingText>
+            {progress.startNew && !terminal
+              ? t('dashboard.games.import.replaceDraftHelp')
+              : t('dashboard.games.import.closeHelp')}
+          </SupportingText>
         </>
       ) : null}
       {!progress ? (

@@ -1,4 +1,4 @@
-import { organizationMembers, projects, stagedFiles } from '@pleey/backend-database/schema';
+import { stagedFiles } from '@pleey/backend-database/schema';
 import { DrizzleFileStaging } from '@pleey/backend-file-storage/infrastructure';
 import { FileStorageFixture } from '@pleey/backend-file-storage/testing';
 import { UserIdentifier } from '@pleey/backend-identity/api';
@@ -7,7 +7,6 @@ import { createTestJobClient } from '@pleey/backend-jobs/testing';
 import { ProjectIdentifier } from '@pleey/backend-workspaces/api';
 import { createWorkspacePublicationAccess } from '@pleey/backend-workspaces/testing';
 import { GameType } from '@pleey/domain/game';
-import { OrganizationRole } from '@pleey/domain/organization';
 import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { ImportSubmissionIdentifier } from '../../../application/imports/import-submission-identifier.js';
@@ -56,10 +55,6 @@ export class ImportSubmissionFixture {
       await jobs.start();
       await jobs.createQueue(importFailureQueue.name, importFailureQueue.options);
       await jobs.createQueue(importQueue.name, importQueue.options);
-      const [project] = await games.database.select().from(projects).where(eq(projects.id, games.projectId));
-      await games.database
-        .insert(organizationMembers)
-        .values({ organizationId: project.organizationId, userId: games.hostId, role: OrganizationRole.OWNER });
       return new ImportSubmissionFixture(games, files, jobs);
     } catch (error) {
       await jobs.stop();

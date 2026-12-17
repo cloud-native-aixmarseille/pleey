@@ -98,20 +98,27 @@ export class DrizzleFileStaging {
             and(eq(stagedFiles.state, FileStagingState.STAGING), lte(stagedFiles.expiresAt, new Date())),
           ),
         )
-        .orderBy(stagedFiles.createdAt, stagedFiles.reference)
+        // Claimed rows rotate behind already expired inputs, even if a whole batch fails.
+        .orderBy(stagedFiles.expiresAt, stagedFiles.reference)
         .limit(CLEANUP_BATCH_SIZE)
         .for('update', { skipLocked: true });
       if (!candidates.length) return [];
       const keys = candidates.map(({ reference }) => reference);
       await transaction
         .update(stagedFiles)
-        .set({ state: FileStagingState.DELETING, cleanupToken })
+        .set({ state: FileStagingState.DELETING, cleanupToken, expiresAt: new Date() })
         .where(inArray(stagedFiles.reference, keys));
       return keys;
     });
+    const failures: unknown[] = [];
     for (const reference of references) {
       signal?.throwIfAborted();
-      await this.storage.delete(new FileReference(reference));
+      try {
+        await this.storage.delete(new FileReference(reference));
+      } catch (error) {
+        failures.push(error);
+        continue;
+      }
       await this.database
         .update(stagedFiles)
         .set({ state: FileStagingState.DELETED })
@@ -123,6 +130,7 @@ export class DrizzleFileStaging {
           ),
         );
     }
+    if (failures.length) throw failures[0];
     return references.length;
   }
 }

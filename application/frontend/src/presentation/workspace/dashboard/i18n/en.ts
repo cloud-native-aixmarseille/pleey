@@ -3,7 +3,7 @@ export const dashboardEn = {
     guide: {
       workspace: 'Choose an organization and a project. The game catalog belongs to the selected project.',
       create_game:
-        'Select a project, then create a quiz or prediction game. When imports are enabled, you can also submit a file and follow its processing status. Reopen the import dialog after a reload to recover the same request; a new submission creates another game.',
+        'Select a project, then create a quiz or prediction game. If imports are enabled, you can upload a file and follow its status. Retry with the same file to keep the request. Start a new import to change the draft. The previous request may still complete.',
       create_party:
         'Use a game card to create a party. Review its settings and optional password before confirming. Disabled actions explain what is missing.',
       launch:
@@ -105,6 +105,9 @@ export const dashboardEn = {
         failedItem: 'Check item {{number}} in your source file.',
         closeHelp: 'You can close this dialog. Accepted work continues, and this browser can restore its status.',
         openResult: 'Open imported game',
+        replaceDraft: 'Start a new import',
+        replaceDraftHelp:
+          'A new import stops tracking this request. If the first import succeeds later, submitting again can create a second game.',
         startNew: 'Import another file',
         retrySubmission: 'Retry this submission',
         refresh: 'Check status',

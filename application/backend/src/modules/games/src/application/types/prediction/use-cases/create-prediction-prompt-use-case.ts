@@ -50,7 +50,7 @@ export class CreatePredictionPromptUseCase {
       emptyOptionText: PredictionErrorCode.OPTION_TEXT_EMPTY,
     });
 
-    return this.promptRepository.create(prediction.id, {
+    return this.promptRepository.create(userId, prediction.id, {
       position: command.position,
       promptText: command.promptText,
       timeLimit: command.timeLimit,

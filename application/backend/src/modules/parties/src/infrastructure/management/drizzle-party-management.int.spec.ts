@@ -175,6 +175,13 @@ describe('DrizzlePartyManagement', () => {
               state: PartyRoundState.INTERRUPTED,
               scoringExcluded: true,
             },
+            {
+              partyId: first.party.id,
+              stageId: uuidv7(),
+              stagePosition: 3,
+              state: PartyRoundState.CLOSED,
+              scoringExcluded: true,
+            },
           ])
           .returning();
         await fixture.database.insert(scores).values([
