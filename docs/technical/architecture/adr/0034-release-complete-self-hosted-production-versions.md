@@ -178,6 +178,25 @@ not replace an affected binary or suppress a scanner rule. Native image checks
 must load the bridge and verify the retained notices and inventory on both
 architectures. Recheck this packaging boundary when upgrading Temporal.
 
+## Frontend and media proxy runtime (2026-12-17)
+
+Use the Debian 13 [Docker Hardened Image for Nginx](https://hub.docker.com/hardened-images/catalog/dhi/nginx)
+for both services. Pin the version and multi-platform digest in the
+[Dockerfile](../../../../docker/images/Dockerfile). The existing builder login
+covers this image. Installations continue to pull public Pleey images.
+
+The [ARM64 scan](https://github.com/cloud-native-aixmarseille/pleey/actions/runs/50029943983/job/154236564501)
+reported CVE-2026-38754 in BusyBox and two related packages. The
+[Alpine 3.24 security database](https://secdb.alpinelinux.org/v3.24/main.json)
+listed the fix in 1.37.0-r33 while the ARM64 repository still served r32.
+Trivy 0.70.0 found no fixable high or critical findings in the selected
+Nginx base on either architecture.
+
+The minimal runtime lacks the HTTP client used by Docker, Compose and Helm.
+Reuse the native packaging step to include GNU Wget, its required libraries,
+package records and notices. Qualify the final image with both Nginx
+configurations, the existing HTTP probes and the full vulnerability scans.
+
 ## Implementation gates
 
 - Fresh installation, upgrade with representative existing data, migration retry/concurrency/failure, backup and restore in Compose and Helm.

@@ -80,7 +80,8 @@ export function validateGuide(guide, resources, readPage, anchorSource) {
 }
 
 export function checkUserDocs(root = repositoryRoot) {
-  const { guides, resources } = readUsageModel(root);
+  const model = readUsageModel(root);
+  const { guides, resources } = model;
   if (new Set(guides.map((guide) => guide.id)).size !== guides.length) throw new Error("Duplicate guide id.");
   const source = filesUnder(path.join(root, "application/frontend/src/presentation"))
     .filter((file) => file.endsWith(".tsx") && !file.endsWith(".spec.tsx"))
@@ -101,7 +102,7 @@ export function checkUserDocs(root = repositoryRoot) {
   ])
     validateMarkdownLinks(file, root);
   generateUsageReference(root, true);
-  checkUsageScreenshots(root);
+  checkUsageScreenshots(root, model);
   console.log(`User documentation: ${guides.length} guides, links, locales and generated output checked.`);
 }
 

@@ -1,39 +1,35 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { filesUnder, readUsageModel, repositoryRoot } from "./usage-reference-model.mjs";
+import { readUsageModel, repositoryRoot } from "./usage-reference-model.mjs";
 
-function usageScreenshotSourceFiles(root) {
-  const presentationRoot = path.join(root, "application/frontend/src/presentation");
-  const i18nRoot = path.join(root, "application/frontend/src/i18n");
+const captureInputs = [
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "e2e/tests/usage/guides.spec.ts",
+  "e2e/usage.config.ts",
+  "e2e/playwright.config.ts",
+  "application/upgrade/development/seed.ts",
+];
 
-  return [
-    ...filesUnder(presentationRoot).filter((file) => file.endsWith(".guide.ts")),
-    ...filesUnder(i18nRoot).filter((file) => file.endsWith(".ts")),
-    path.join(root, "pnpm-lock.yaml"),
-    path.join(root, "pnpm-workspace.yaml"),
-    path.join(root, "e2e/tests/usage/guides.spec.ts"),
-    path.join(root, "e2e/usage.config.ts"),
-    path.join(root, "e2e/playwright.config.ts"),
-    path.join(root, "application/upgrade/development/seed.ts"),
-  ].sort();
-}
-
-export function usageScreenshotSourceHash(root = repositoryRoot) {
-  const hash = createHash("sha256");
-  const files = usageScreenshotSourceFiles(root);
-  for (const file of files)
-    hash.update(path.relative(root, file)).update("\0").update(fs.readFileSync(file)).update("\0");
+export function usageScreenshotSourceHash(root = repositoryRoot, model = readUsageModel(root)) {
+  const hash = createHash("sha256").update(JSON.stringify(model)).update("\0");
+  for (const file of captureInputs)
+    hash
+      .update(file)
+      .update("\0")
+      .update(fs.readFileSync(path.join(root, file)))
+      .update("\0");
   return hash.digest("hex");
 }
 
-export function checkUsageScreenshots(root = repositoryRoot) {
+export function checkUsageScreenshots(root = repositoryRoot, model = readUsageModel(root)) {
   const assets = path.join(root, "docs/usage/assets");
   const manifest = JSON.parse(fs.readFileSync(path.join(assets, "manifest.json"), "utf8"));
-  if (manifest.sourceHash !== usageScreenshotSourceHash(root))
+  if (manifest.sourceHash !== usageScreenshotSourceHash(root, model))
     throw new Error("Screenshot inputs changed. Run ./scripts/run-usage-docs.sh capture.");
-  const expected = readUsageModel(root)
-    .guides.flatMap((guide) =>
+  const expected = model.guides
+    .flatMap((guide) =>
       guide.steps.flatMap((step) => ["en", "fr"].map((locale) => `${guide.id}-${step.anchor}-${locale}.png`)),
     )
     .sort();

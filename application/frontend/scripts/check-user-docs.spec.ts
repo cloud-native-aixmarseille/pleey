@@ -56,7 +56,7 @@ describe("user documentation guard", () => {
 });
 
 describe("screenshot freshness guard", () => {
-  it.each(["source", "image"])("rejects a changed %s", async (changed) => {
+  it.each(["guide", "translation", "image", "i18n test"])("checks freshness after a change to %s", async (changed) => {
     // Arrange
     const checker = path.join(path.dirname(script!), "check-usage-screenshots.mjs");
     const { usageScreenshotSourceHash, checkUsageScreenshots } = await import(pathToFileURL(checker).href);
@@ -76,9 +76,12 @@ describe("screenshot freshness guard", () => {
       fs.writeFileSync(path.join(root, file), "");
     }
     fs.writeFileSync(path.join(root, inputs[0]!), `export const guide = ${JSON.stringify(guide)};`);
+    const translation = path.join(root, "application/frontend/src/presentation/example/en.ts");
+    fs.writeFileSync(translation, 'export const title = "Example";');
     fs.writeFileSync(
       path.join(root, inputs[1]!),
-      "export class TranslationResourceComposer { compose() { return {}; } }",
+      `import { title } from "../presentation/example/en";
+       export class TranslationResourceComposer { compose() { return { en: { translation: { title } } }; } }`,
     );
     const assets = path.join(root, "docs/usage/assets");
     fs.mkdirSync(assets, { recursive: true });
@@ -94,16 +97,17 @@ describe("screenshot freshness guard", () => {
       path.join(assets, "manifest.json"),
       JSON.stringify({ sourceHash: usageScreenshotSourceHash(root), screenshots }),
     );
-    // Act
-    fs.appendFileSync(
-      changed === "source" ? path.join(root, inputs[0]!) : path.join(assets, "example-example-en.png"),
-      "changed",
-    );
-    // Assert
     try {
-      expect(() => checkUsageScreenshots(root)).toThrow(
-        changed === "source" ? "inputs changed" : "changed outside capture",
-      );
+      // Act
+      if (changed === "guide") fs.appendFileSync(path.join(root, inputs[0]!), 'guide.steps[0].route = "/changed";');
+      if (changed === "translation") fs.writeFileSync(translation, 'export const title = "Changed";');
+      if (changed === "image") fs.appendFileSync(path.join(assets, "example-example-en.png"), "changed");
+      if (changed === "i18n test") fs.writeFileSync(path.join(root, "application/frontend/src/i18n/init.spec.ts"), "");
+
+      // Assert
+      const check = () => checkUsageScreenshots(root);
+      if (changed === "i18n test") expect(check).not.toThrow();
+      else expect(check).toThrow(changed === "image" ? "changed outside capture" : "inputs changed");
     } finally {
       fs.rmSync(root, { recursive: true });
     }

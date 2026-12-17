@@ -52,8 +52,17 @@ runner builds production role images and the dedicated browser-test image, or us
 the supplied `PLEEY_*_IMAGE` references.
 It creates a unique Compose project with separate database, cache and media volumes,
 seeds it, captures both locales, and removes its containers and volumes on exit.
-It never resets the existing development stack. Disposable build and tool files live under `.cache/usage-docs/` during the run. The runner's `capture` mode writes PNGs and their provenance
-manifest; `check` validates every route and target, tour copy, axe results, keyboard
+It never resets the existing development stack. Disposable fixtures live under
+`.cache/browser-tests/` during the run.
+
+`capture` requests repeatable guest avatars from Pleey's preview endpoint.
+It uses [Playwright's changed snapshot mode](https://playwright.dev/docs/api/class-testconfig#test-config-update-snapshots)
+to write new or visibly changed images. Small differences along text edges can
+leave the existing PNG untouched. The manifest tracks the guide definitions,
+composed translations, capture scripts, seed and dependency inputs. Each recorded
+checksum covers the exact PNG on disk, including images retained from a prior run.
+
+`check` validates every route and target, tour copy, axe results, keyboard
 exit and completion behavior against the same manifests. The dedicated CI browser
 job uses this runner. The normal end-to-end suite excludes these isolated-stack checks.
 

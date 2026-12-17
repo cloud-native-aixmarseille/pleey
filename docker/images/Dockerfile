@@ -126,11 +126,18 @@ FROM backend-base AS backend-admin
 COPY --from=build --chown=1000:1000 /deploy/backend-admin/ ./
 ENTRYPOINT ["node", "dist/main.js"]
 
-FROM nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae AS frontend-web
-# Apply distribution fixes released after the upstream image; scan and promote
-# this exact built image for both static web and Compose media delivery.
-RUN apk add --no-cache busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 \
-    libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 libxml2=2.13.9-r5 ssl_client=1.37.0-r32
+FROM dhi.io/nginx:1.31.11-debian13@sha256:098bb10f664f3e72d4762c61c54fc3f248a7d752c878b1aa0775b63a993d992d AS nginx-runtime
+
+# Docker, Compose and the Helm test use wget to probe the same Nginx image.
+FROM tooling AS frontend-probe
+COPY docker/images/copy-native-runtime.sh ./
+RUN --mount=type=bind,from=nginx-runtime,target=/nginx-base \
+    apt-get update && apt-get install -y --no-install-recommends wget=1.25.0-2 \
+    && rm -rf /var/lib/apt/lists/* \
+    && sh copy-native-runtime.sh /probe /nginx-base /usr/bin/wget
+
+FROM nginx-runtime AS frontend-web
+COPY --from=frontend-probe /probe/ /
 ARG APP_VERSION=dev
 ARG SOURCE_REVISION
 LABEL org.opencontainers.image.source="https://github.com/cloud-native-aixmarseille/pleey" \
