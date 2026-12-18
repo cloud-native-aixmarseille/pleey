@@ -81,7 +81,7 @@
     "markdown-it": "^15.1.0",
     "nanostores": "^1.5.5",
     "postcss": "^8.5.35",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
   },
