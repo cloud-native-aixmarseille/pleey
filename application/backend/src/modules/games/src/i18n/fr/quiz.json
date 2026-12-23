@@ -1,0 +1,13 @@
+{
+  "errors": {
+    "quizNotFound": "Quiz introuvable",
+    "questionNotFound": "Question introuvable",
+    "quizHasParties": "Impossible de supprimer ce quiz car des parties lui sont rattachées",
+    "invalidCorrectAnswer": "La bonne réponse sélectionnée est invalide",
+    "correctAnswerOptionEmpty": "L'option choisie comme bonne réponse ne peut pas être vide",
+    "invalidQuestionMedia": "Ce fichier média de question est invalide",
+    "importInvalidFile": "Ce fichier d'import de quiz n'a pas pu être analysé",
+    "importUnsupportedFormat": "Ce format de fichier de quiz n'est pas pris en charge",
+    "importEmptyFile": "Aucune question n'a été trouvée dans ce fichier d'import"
+  }
+}

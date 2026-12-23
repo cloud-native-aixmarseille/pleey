@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { authEn } from '../../presentation/identity/i18n/en';
 import { CapWidgetBrowserMockFactory } from '../../test-utils/mocks/cap-widget-browser-mock-factory';
@@ -12,7 +12,7 @@ vi.mock('@cap.js/widget', () => {
 });
 
 describe('CapWidgetAdapter', () => {
-  it('uses the local action endpoint and locally bundled solver assets', () => {
+  it('uses the local action endpoint and locally bundled solver assets', async () => {
     // Arrange
     new CapWidgetBrowserMockFactory().register();
     const { Widget } = new CapWidgetAdapter();
@@ -20,6 +20,7 @@ describe('CapWidgetAdapter', () => {
     const { container } = render(
       <Widget action="signup" labels={authEn.auth.captcha} onTokenChange={vi.fn()} onError={vi.fn()} />,
     );
+    await waitFor(() => expect(container.querySelector('cap-widget')).not.toBeNull());
     // Assert
     expect(container.querySelector('cap-widget')).toHaveAttribute(
       'data-cap-api-endpoint',
@@ -37,7 +38,7 @@ describe('CapWidgetAdapter', () => {
     );
   });
 
-  it('clears a token when the widget expires and rejects late events after unmount', () => {
+  it('clears a token when the widget expires and rejects late events after unmount', async () => {
     // Arrange
     new CapWidgetBrowserMockFactory().register();
     const onTokenChange = vi.fn();
@@ -50,6 +51,7 @@ describe('CapWidgetAdapter', () => {
         onError={vi.fn()}
       />,
     );
+    await waitFor(() => expect(container.querySelector('cap-widget')).not.toBeNull());
     const widget = container.querySelector('cap-widget');
     // Act
     act(() => widget?.dispatchEvent(new CustomEvent('solve', { detail: { token: 'solved-token' } })));
@@ -60,7 +62,7 @@ describe('CapWidgetAdapter', () => {
     expect(onTokenChange.mock.calls.map(([token]) => token)).toEqual([null, 'solved-token', null]);
   });
 
-  it('invalidates verification and reports network or solver failures', () => {
+  it('invalidates verification and reports network or solver failures', async () => {
     // Arrange
     new CapWidgetBrowserMockFactory().register();
     const onTokenChange = vi.fn();
@@ -69,6 +71,7 @@ describe('CapWidgetAdapter', () => {
     const { container } = render(
       <Widget action="signup" labels={authEn.auth.captcha} onTokenChange={onTokenChange} onError={onError} />,
     );
+    await waitFor(() => expect(container.querySelector('cap-widget')).not.toBeNull());
     // Act
     act(() => container.querySelector('cap-widget')?.dispatchEvent(new CustomEvent('error')));
     // Assert

@@ -1,10 +1,7 @@
 import { GameType } from '@pleey/domain/game';
 import { inject, injectable } from 'inversify';
 import type { DashboardGameListItem } from '../../../../../domains/game/management/entities/dashboard-game-list-item';
-import type {
-  PlayableContentImportCreationInput,
-  PlayableGameMetadataInput,
-} from '../../../../../domains/game/types/shared/management/playable-management';
+import type { PlayableGameMetadataInput } from '../../../../../domains/game/types/shared/management/playable-management';
 import type { ProjectId } from '../../../../../domains/project/entities/project';
 import type { GameTypeContributor } from '../../shared/ports/game-type-contributor.port';
 import type { PlayableContentImportExampleProvider } from '../../shared/ports/playable-content-import-example-provider.port';
@@ -35,10 +32,6 @@ export class PredictionGameTypeContributor implements GameTypeContributor {
 
   createGame(projectId: ProjectId, input: PlayableGameMetadataInput) {
     return this.predictionManagementFacade.createGame(projectId, input);
-  }
-
-  createGameFromImport(projectId: ProjectId, input: PlayableContentImportCreationInput) {
-    return this.predictionManagementFacade.createGameFromImport(projectId, input);
   }
 
   buildGameSummary(game: DashboardGameListItem) {

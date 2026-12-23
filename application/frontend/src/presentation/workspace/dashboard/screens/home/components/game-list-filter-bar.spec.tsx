@@ -1,13 +1,14 @@
-import { GameType } from '@pleey/domain/game';
+import { GameType, PlayableContentValuePolicy } from '@pleey/domain/game';
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createGameTypeDescriptorFixture } from '../../../../../../test-utils/fixtures/game-type-descriptor-fixture-factory';
+import { MediaSubmissionFixtureFactory } from '../../../../../../test-utils/fixtures/media-submission-fixture-factory';
 import { renderWithUiProvider } from '../../../../../../test-utils/render-with-ui-provider';
 import { PlayableItemEditorValidator } from '../../../../../game/types/shared/management/playable-item-editor-validator';
 import { provideWorkspaceDependencies } from '../../../../shared/contexts/workspace-dependencies-context';
 import { GameListFilterBar } from './game-list-filter-bar';
 
-const playableItemEditorValidator = new PlayableItemEditorValidator();
+const playableItemEditorValidator = new PlayableItemEditorValidator(new PlayableContentValuePolicy());
 
 vi.mock('../../../../../shared/i18n/use-presentation-translation', async () => {
   const { PresentationTranslationMockFactory } = await import(
@@ -82,6 +83,7 @@ describe('GameListFilterBar', () => {
             },
           },
           themeManagementFacade: {} as never,
+          mediaRecovery: new MediaSubmissionFixtureFactory().create().recovery,
           organizationFormFacade: {} as never,
           organizationIdentifier: {
             parseOrNull: () => null,

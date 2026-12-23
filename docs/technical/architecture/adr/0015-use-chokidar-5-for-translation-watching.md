@@ -57,3 +57,11 @@ Verified 2026-10-12:
 - [Unpatched braces advisory discussion](https://github.com/micromatch/braces/issues/73)
 - [proxy-addr advisory and patched version](https://github.com/jshttp/proxy-addr/security/advisories/GHSA-jqcg-44mw-7w3h)
 - [source-map-js patched release](https://github.com/7rulnik/source-map-js/releases/tag/v1.2.2)
+
+## Watcher update (2026-12-17)
+
+The scoped override now resolves [Chokidar 6.0.1](https://www.npmjs.com/package/chokidar/v/6.0.1).
+`nestjs-i18n` 10.8.5 still requests Chokidar 3. Its directory watcher uses
+`watch`, `ignoreInitial`, the `all` event and `close`. The loader integration
+test passed with Chokidar 6 on Linux and Node 26.14.0. The override remains
+limited to that loader.

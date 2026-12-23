@@ -30,7 +30,7 @@ Ajoutez des questions et réorganisez leur ordre dans la liste. Sélectionnez un
 
 ## Ajouter une question
 
-Rédigez la question, ajoutez des réponses et indiquez les bonnes réponses. Choisissez la durée et les points, puis enregistrez. Une question vrai/faux a une seule bonne réponse.
+Rédigez la question, ajoutez les réponses et indiquez les bonnes. Choisissez une durée sans limite ou au moins 5 secondes, des points positifs ou nuls, puis enregistrez. Pour ajouter un média, rouvrez la question enregistrée et envoyez le fichier. Le traitement continue en arrière-plan. Une question vrai/faux a une seule bonne réponse.
 
 [Voir le guide](http://pleey.localhost/quizzes/:quizId?guide=quiz-authoring)
 

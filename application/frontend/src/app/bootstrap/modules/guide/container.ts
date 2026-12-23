@@ -7,6 +7,7 @@ import { playerJoinGuide } from '../../../../presentation/game/party/player/guid
 import { playerPlayGuide } from '../../../../presentation/game/party/player/guide/player-play.guide';
 import { predictionAuthoringGuide } from '../../../../presentation/game/types/prediction/guide/prediction-authoring.guide';
 import { quizAuthoringGuide } from '../../../../presentation/game/types/quiz/guide/quiz-authoring.guide';
+import { installationGuide } from '../../../../presentation/shared/guide/installation.guide';
 import { themeStudioGuide } from '../../../../presentation/theme/guide/theme-studio.guide';
 import { dashboardHomeGuide } from '../../../../presentation/workspace/dashboard/guide/dashboard-home.guide';
 import { AppProviderFactoryToken } from '../../app-provider-factory';
@@ -15,6 +16,7 @@ export const guideContainerModule = new ContainerModule(({ bind }) => {
   bind(GuideCatalogToken).toConstantValue([
     dashboardHomeGuide,
     hostPartyGuide,
+    installationGuide,
     playerJoinGuide,
     playerPlayGuide,
     quizAuthoringGuide,

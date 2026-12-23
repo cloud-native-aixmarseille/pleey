@@ -1,6 +1,6 @@
 import { type PropsWithChildren, useContext } from 'react';
 import type { PresentationUiThemeState, ThemePreviewProps, UiPort } from '../../../application/shared/ports/ui.port';
-import { PresentationUiProviderRequiredError } from '../../../domains/shared/errors/presentation-context-error-code';
+import { PresentationUiProviderRequiredError } from '../../../domains/shared/errors/presentation-ui-provider-required-error.js';
 import { PresentationToastProvider, PresentationToastViewport } from './feedback/presentation-toast';
 import { UiContext } from './ui-context';
 

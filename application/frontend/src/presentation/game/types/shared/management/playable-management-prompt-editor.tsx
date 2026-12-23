@@ -1,7 +1,11 @@
+import { PLAYABLE_CONTENT_DEFAULTS, PLAYABLE_CONTENT_LIMITS } from '@pleey/domain/game';
 import { useEffect, useMemo, useState } from 'react';
+import type { PlayableMedia } from '../../../../../domains/game/types/shared/management/playable-management';
+import { useCapabilities } from '../../../../shared/contexts/capabilities-context';
 import { usePresentationTranslation } from '../../../../shared/i18n/use-presentation-translation';
 import { Button } from '../../../../shared/ui/actions/button';
 import { Badge } from '../../../../shared/ui/feedback/badge';
+import { Checkbox } from '../../../../shared/ui/forms/checkbox';
 import { FieldShell } from '../../../../shared/ui/forms/field-shell';
 import { Input } from '../../../../shared/ui/forms/input';
 import { Select } from '../../../../shared/ui/forms/select';
@@ -11,19 +15,15 @@ import { ActionRow, ContentStack, ResponsiveGrid, SplitWrapRow } from '../../../
 import { ElevatedPanel, InsetPanel } from '../../../../shared/ui/layout/panels';
 import { Heading, SupportingText } from '../../../../shared/ui/layout/typography';
 import { useWorkspaceDependencies } from '../../../../workspace/shared/contexts/workspace-dependencies-context';
-import { PlayableMediaField } from '../media/playable-media-field';
-import {
-  type PlayableItemEditorState,
-  type PlayableItemKindConfig,
-  resolvePlayableItemKindOption,
-} from './playable-content-management-model';
+import { QuestionMediaEditor } from '../media/question-media-editor';
+import { type PlayableItemEditorState, type PlayableItemKindConfig } from './playable-content-management-types.js';
 import {
   type PlayableManagementValidationIssue,
   type PlayableManagementValidationIssueCode,
 } from './playable-item-editor-validator';
+import { resolvePlayableItemKindOption } from './playable-item-kind-option.js';
 import { type PlayableManagementDropPreview } from './playable-management-drag-placement';
 import { PlayableManagementOutcomesEditor } from './playable-management-outcomes-editor';
-import { playableMediaUploadPolicy } from './playable-media-upload-policy';
 import { MAX_PLAYABLE_OUTCOME_COUNT, playableOutcomeEditorPolicy } from './playable-outcome-editor-policy';
 
 interface PlayableManagementPromptEditorProps {
@@ -34,6 +34,7 @@ interface PlayableManagementPromptEditorProps {
   readonly itemNumber: number | null;
   readonly translationRoot: string;
   readonly onSave: () => void;
+  readonly onMediaApplied: (questionId: string, media: PlayableMedia) => void;
   readonly setEditorState: (editorState: PlayableItemEditorState) => void;
 }
 
@@ -50,9 +51,11 @@ export function PlayableManagementPromptEditor({
   itemKindConfig,
   itemNumber,
   onSave,
+  onMediaApplied,
   setEditorState,
   translationRoot,
 }: PlayableManagementPromptEditorProps) {
+  const { media } = useCapabilities();
   const { t } = usePresentationTranslation();
   const { playableItemEditorValidator } = useWorkspaceDependencies();
   const [visibleOutcomeCount, setVisibleOutcomeCount] = useState(() =>
@@ -67,9 +70,6 @@ export function PlayableManagementPromptEditor({
     [editorState, itemKindConfig, playableItemEditorValidator],
   );
   const isReadyToSave = validationIssues.length === 0;
-  const mediaValidationIssue = validationIssues.find(
-    (issue) => issue.code === 'unsupportedMediaType' || issue.code === 'mediaTooLarge',
-  );
   const canReorderOutcomes = fixedOptions === undefined && visibleOutcomeCount > 2;
 
   useEffect(() => {
@@ -149,45 +149,25 @@ export function PlayableManagementPromptEditor({
           </FieldShell>
         ) : null}
 
-        {allowMedia ? (
+        {allowMedia && media ? (
           <ContentStack gap="sm">
             <Heading level={3}>{t(`${translationRoot}.mediaLabel`)}</Heading>
-            <PlayableMediaField
-              acceptedMimeTypes={playableMediaUploadPolicy.acceptedMimeTypes.join(',')}
-              activePrompt={t(`${translationRoot}.mediaActivePrompt`)}
-              discardLabel={t(`${translationRoot}.clearMediaSelection`)}
-              error={
-                mediaValidationIssue
-                  ? t(`${translationRoot}.${resolveValidationTranslationKey(mediaValidationIssue.code)}`)
-                  : undefined
-              }
-              helpText={t(`${translationRoot}.mediaHelpText`)}
-              media={editorState.media}
-              mediaFile={editorState.mediaFile}
-              onFileSelect={(file) =>
-                setEditorState({
-                  ...editorState,
-                  clearMedia: false,
-                  mediaFile: file,
-                })
-              }
-              onRemovePersisted={() =>
-                setEditorState({
-                  ...editorState,
-                  clearMedia: true,
-                  media: null,
-                  mediaFile: null,
-                })
-              }
-              pickerLabel={t(`${translationRoot}.mediaPickerLabel`)}
-              previewLabel={t(`${translationRoot}.mediaLabel`)}
-              prompt={t(`${translationRoot}.mediaPrompt`)}
-              questionText={editorState.text}
-              removeLabel={t(`${translationRoot}.removeMedia`)}
-              replaceLabel={t(`${translationRoot}.replaceMedia`)}
-              savedLabel={t(`${translationRoot}.mediaSavedBadge`)}
-              unsavedLabel={t(`${translationRoot}.mediaUnsavedBadge`)}
-            />
+            {editorState.id ? (
+              <QuestionMediaEditor
+                key={editorState.id}
+                questionId={editorState.id}
+                media={editorState.media}
+                questionText={editorState.text}
+                disabled={isSaving}
+                translationRoot={translationRoot}
+                onApplied={(media) => {
+                  if (editorState.id) onMediaApplied(editorState.id, media);
+                }}
+                onRemove={() => setEditorState({ ...editorState, media: null, clearMedia: true })}
+              />
+            ) : (
+              <SupportingText>{t('shared.processing.saveQuestionFirst')}</SupportingText>
+            )}
           </ContentStack>
         ) : null}
 
@@ -228,20 +208,39 @@ export function PlayableManagementPromptEditor({
         <details>
           <summary>{t(`${translationRoot}.advancedSettings`)}</summary>
           <ContentStack gap="sm" marginTop="sm">
+            <Checkbox
+              checked={editorState.timeLimit === null}
+              label={t(`${translationRoot}.untimedLabel`)}
+              onChange={(event) =>
+                setEditorState({
+                  ...editorState,
+                  timeLimit: event.currentTarget.checked ? null : String(PLAYABLE_CONTENT_DEFAULTS.timeLimit),
+                })
+              }
+            />
             <ResponsiveGrid columns={{ base: 1, sm: 2 }} gap="md">
-              <FieldShell id="playable-item-time-limit" label={t(`${translationRoot}.timeLimitLabel`)} required>
+              <FieldShell
+                id="playable-item-time-limit"
+                label={t(`${translationRoot}.timeLimitLabel`)}
+                required={editorState.timeLimit !== null}
+              >
                 <Input
                   id="playable-item-time-limit"
-                  min={5}
+                  min={PLAYABLE_CONTENT_LIMITS.minTimeLimitSeconds}
+                  max={PLAYABLE_CONTENT_LIMITS.maxInteger}
+                  step={1}
+                  disabled={editorState.timeLimit === null}
                   onChange={(event) => setEditorState({ ...editorState, timeLimit: event.target.value })}
                   type="number"
-                  value={editorState.timeLimit}
+                  value={editorState.timeLimit ?? ''}
                 />
               </FieldShell>
               <FieldShell id="playable-item-points" label={t(`${translationRoot}.pointsLabel`)} required>
                 <Input
                   id="playable-item-points"
-                  min={0}
+                  min={PLAYABLE_CONTENT_LIMITS.minPoints}
+                  max={PLAYABLE_CONTENT_LIMITS.maxInteger}
+                  step={1}
                   onChange={(event) => setEditorState({ ...editorState, points: event.target.value })}
                   type="number"
                   value={editorState.points}

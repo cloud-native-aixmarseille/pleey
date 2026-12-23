@@ -1,5 +1,5 @@
 {
-  "name": "pleey-e2e-tests",
+  "name": "@pleey/e2e",
   "version": "1.0.0",
   "description": "End-to-end tests for Pleey application",
   "private": true,
@@ -10,7 +10,11 @@
     "test:smoke": "playwright test --grep @smoke",
     "test:debug": "playwright test --debug",
     "report": "playwright show-report --host 0.0.0.0 --port 9323",
-    "docs:screenshots": "playwright test --config usage.config.ts"
+    "docs:screenshots": "playwright test --config usage.config.ts",
+    "test:contracts": "vitest run",
+    "test:ci": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint:ci": "pnpm typecheck"
   },
   "keywords": [
     "e2e",
@@ -18,8 +22,27 @@
     "testing"
   ],
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.0",
-    "@playwright/test": "^1.65.1",
-    "@types/node": "^26.6.6"
+    "@temporalio/client": "1.28.0",
+    "@kubernetes/client-node": "2.0.3",
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "@pleey/domain": "workspace:*",
+    "@pleey/frontend-web": "workspace:*",
+    "reflect-metadata": "^0.2.2",
+    "vitest": "^5.1.2",
+    "@pleey/backend-games": "workspace:*",
+    "typescript": "^6.0.3",
+    "uuid": "^14.0.3",
+    "@pleey/backend-realtime": "workspace:*",
+    "@pleey/backend-worker": "workspace:*",
+    "@pleey/backend-database": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "@pleey/backend-configuration": "workspace:*",
+    "@pleey/backend-coordination": "workspace:*",
+    "@pleey/backend-fleet-control": "workspace:*",
+    "@pleey/backend-parties": "workspace:*",
+    "@pleey/backend-identity": "workspace:*",
+    "@colyseus/sdk": "0.18.10"
   }
 }

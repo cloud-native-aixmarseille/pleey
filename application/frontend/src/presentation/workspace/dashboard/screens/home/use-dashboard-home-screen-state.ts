@@ -1,4 +1,3 @@
-import { PlayableContentImportErrorKind, resolvePlayableContentImportErrorKind } from '@pleey/domain/errors';
 import type { GameId } from '@pleey/domain/game';
 import { useEffect, useMemo, useState } from 'react';
 import type { DashboardHomeActionsFacade } from '../../../../../application/workspace/dashboard/facades/dashboard-home-actions.facade';
@@ -6,7 +5,6 @@ import type { DashboardWorkspaceGateway } from '../../../../../application/works
 import type { DashboardGameListQuery } from '../../../../../domains/game/management/entities/dashboard-game-list-query';
 import type { Party } from '../../../../../domains/game/party/shared/entities/party';
 import type { GameTypeDescriptor } from '../../../../../domains/game/types/shared/game-type-catalog';
-import { resolvePresentationErrorCode } from '../../../../shared/errors/resolve-presentation-error-message';
 import { usePresentationTranslation } from '../../../../shared/i18n/use-presentation-translation';
 import { usePresentationFeedbackChannel } from '../../../../shared/ui/feedback/use-presentation-feedback-channel';
 import type { AppIconName } from '../../../../shared/ui/icons/app-icon';
@@ -18,6 +16,7 @@ import { useProjectGames } from '../../hooks/use-project-games';
 import { createEmptyDashboardGameForm, type DashboardGameFormValues } from './components/dashboard-game-form-values';
 import { useDashboardHomeActions } from './use-dashboard-home-actions';
 import { useDashboardHomePartyCreation } from './use-dashboard-home-party-creation';
+import { useDashboardImport } from './use-dashboard-import';
 
 type DashboardPartyGameTypeBadge = {
   readonly iconName: AppIconName;
@@ -29,29 +28,6 @@ interface UseDashboardHomeScreenStateParams {
   readonly dashboardWorkspace: DashboardWorkspaceGateway;
   readonly gameTypes: readonly GameTypeDescriptor[];
   readonly resolvePartyRoute: (party: Party) => string;
-}
-
-function resolveImportErrorMessage(error: unknown): string {
-  const code = resolvePresentationErrorCode(error) ?? '';
-  const importErrorKind = resolvePlayableContentImportErrorKind(code);
-
-  if (importErrorKind === PlayableContentImportErrorKind.EmptyFile) {
-    return 'dashboard.games.import.emptyError';
-  }
-
-  if (importErrorKind === PlayableContentImportErrorKind.UnsupportedFormat) {
-    return 'dashboard.games.import.unsupportedFormat';
-  }
-
-  if (importErrorKind === PlayableContentImportErrorKind.InvalidFile) {
-    return 'dashboard.games.import.invalidFormat';
-  }
-
-  if (code === 'dashboard.games.import.error') {
-    return code;
-  }
-
-  return 'dashboard.games.import.failed';
 }
 
 export function useDashboardHomeScreenState({
@@ -127,22 +103,7 @@ export function useDashboardHomeScreenState({
   const [isCreateGameDialogOpen, setIsCreateGameDialogOpen] = useState(false);
   const [isCreatingGame, setIsCreatingGame] = useState(false);
 
-  const [importGameForm, setImportGameForm] = useState<DashboardGameFormValues>(() =>
-    createEmptyDashboardGameForm(gameTypes),
-  );
-  const [importGameFile, setImportGameFile] = useState<File | null>(null);
-  const [importGameErrorMessage, setImportGameErrorMessage] = useState<string | null>(null);
-  const [isImportGameDialogOpen, setIsImportGameDialogOpen] = useState(false);
-  const [isImportingGame, setIsImportingGame] = useState(false);
-
-  const importExampleProvider = useMemo(
-    () => (importGameForm.type === null ? null : dashboardHomeActions.getImportExampleProvider(importGameForm.type)),
-    [dashboardHomeActions, importGameForm.type],
-  );
-  const importAcceptedFileTypes = useMemo(
-    () => dashboardHomeActions.resolveImportAcceptedFileTypes(importGameForm.type),
-    [dashboardHomeActions, importGameForm.type],
-  );
+  const imports = useDashboardImport(dashboardHomeActions, workspace.projectId, gameTypes);
 
   const partyCreation = useDashboardHomePartyCreation({
     createParty: (gameId, options) => dashboardWorkspace.createParty(gameId, options),
@@ -153,13 +114,6 @@ export function useDashboardHomeScreenState({
 
   useEffect(() => {
     setCreateGameForm((current) => {
-      if (gameTypes.some((gameType) => gameType.key === current.type)) {
-        return current;
-      }
-
-      return createEmptyDashboardGameForm(gameTypes);
-    });
-    setImportGameForm((current) => {
       if (gameTypes.some((gameType) => gameType.key === current.type)) {
         return current;
       }
@@ -212,60 +166,6 @@ export function useDashboardHomeScreenState({
     }
   };
 
-  const handleOpenImportGameDialog = () => {
-    setImportGameForm(createEmptyDashboardGameForm(gameTypes));
-    setImportGameFile(null);
-    setImportGameErrorMessage(null);
-    setIsImportGameDialogOpen(true);
-  };
-
-  const handleCloseImportGameDialog = () => {
-    setImportGameErrorMessage(null);
-    setIsImportGameDialogOpen(false);
-  };
-
-  const handleImportGameFormChange = (patch: Partial<DashboardGameFormValues>) => {
-    setImportGameForm((current) => ({ ...current, ...patch }));
-  };
-
-  const handleImportGameFileChange = (file: File | null) => {
-    setImportGameFile(file);
-    setImportGameErrorMessage(null);
-  };
-
-  const handleImportGame = async () => {
-    if (
-      workspace.projectId === null ||
-      importGameForm.type === null ||
-      importGameForm.title.trim().length === 0 ||
-      importGameFile === null
-    ) {
-      return;
-    }
-
-    setImportGameErrorMessage(null);
-    setIsImportingGame(true);
-
-    try {
-      await actions.handleCreateGameFromImport({
-        description: importGameForm.description.trim() || null,
-        file: importGameFile,
-        projectId: workspace.projectId,
-        title: importGameForm.title.trim(),
-        type: importGameForm.type,
-      });
-      games.reload();
-      feedback.notify('success', t('dashboard.games.import.success'), {
-        id: 'dashboard-game-import-success-toast',
-      });
-      setIsImportGameDialogOpen(false);
-    } catch (importGameError) {
-      setImportGameErrorMessage(resolveImportErrorMessage(importGameError));
-    } finally {
-      setIsImportingGame(false);
-    }
-  };
-
   return {
     createGameForm,
     createGameErrorMessage,
@@ -274,18 +174,7 @@ export function useDashboardHomeScreenState({
     handleCloseCreateGameDialog,
     handleCreateGame,
     handleCreateGameFormChange,
-    handleOpenImportGameDialog,
-    handleCloseImportGameDialog,
-    handleImportGame,
-    handleImportGameFormChange,
-    handleImportGameFileChange,
-    importGameForm,
-    importGameFile,
-    importGameErrorMessage,
-    importExampleProvider,
-    importAcceptedFileTypes,
-    isImportGameDialogOpen,
-    isImportingGame,
+    ...imports,
     games: games.games,
     gamesErrorMessage: games.errorMessage,
     handleCreateParty: partyCreation.handleCreateParty,

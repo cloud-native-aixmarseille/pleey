@@ -1,6 +1,6 @@
 import type { OrganizationRole } from '@pleey/domain/organization';
+import type { PaginatedResult, PaginationQuery } from '@pleey/domain/pagination';
 import type { PartySettings } from '@pleey/domain/party';
-import type { PaginatedResult, PaginationQuery } from '@pleey/domain/shared/primitives';
 import type { ThemeId } from '@pleey/domain/theme';
 import type { Organization, OrganizationId } from '../entities/organization';
 import type { OrganizationDashboard } from '../entities/organization-dashboard';

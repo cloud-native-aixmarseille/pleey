@@ -1,13 +1,12 @@
 import { vi } from 'vitest';
-import { AuthPayloadInspector } from '../../domains/identity/services/auth-payload-inspector';
 import { GraphqlClient } from '../../infrastructure/graphql/client/graphql-client';
+import { NativeAuthenticationClient } from '../../infrastructure/identity/native-authentication-client';
 
 type GraphqlRequestMock = (
   operation: string,
   variables?: Record<string, unknown>,
   options?: {
-    readonly authToken?: string;
-    readonly skipAuthRefresh?: boolean;
+    readonly signal?: AbortSignal;
   },
 ) => Promise<unknown>;
 
@@ -23,15 +22,14 @@ interface GraphqlClientMock {
 
 class GraphqlClientDouble extends GraphqlClient {
   constructor(private readonly requestMockImpl: GraphqlRequestMock) {
-    super(new AuthPayloadInspector());
+    super(new NativeAuthenticationClient());
   }
 
   override request<TData, TVariables extends Record<string, unknown> = Record<string, unknown>>(
     operation: string,
     variables?: TVariables,
     options?: {
-      readonly authToken?: string;
-      readonly skipAuthRefresh?: boolean;
+      readonly signal?: AbortSignal;
     },
   ): Promise<TData> {
     return this.requestMockImpl(operation, variables, options) as Promise<TData>;

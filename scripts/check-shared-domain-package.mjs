@@ -5,6 +5,7 @@ const workspaceRoot = path.resolve(import.meta.dirname, "..");
 
 const EXPECTED_EXPORT_ENTRIES = [
   ".",
+  "./capabilities",
   "./errors",
   "./game",
   "./identifier",
@@ -13,52 +14,39 @@ const EXPECTED_EXPORT_ENTRIES = [
   "./media",
   "./organization",
   "./package.json",
+  "./pagination",
   "./party",
+  "./permissions",
+  "./processing",
   "./project",
-  "./shared/primitives",
   "./theme",
 ].sort();
 
-const EXPECTED_PACKAGE_FILES = [
-  "README.md",
-  "empty.ts",
-  "errors/",
-  "game/",
-  "identifier/",
-  "identity/",
-  "i18n/",
-  "media/",
-  "organization/",
-  "package.json",
-  "party/",
-  "project/",
-  "shared/",
-  "theme/",
-].sort();
+const EXPECTED_PACKAGE_FILES = ["README.md", "dist/**"].sort();
 
 const SUPERSEDED_APPLICATION_CONTRACTS = [
-  "application/backend/src/domain/game/entities/game.ts",
-  "application/backend/src/domain/game/party/enums/party-role.enum.ts",
-  "application/backend/src/domain/game/party/enums/party-status.enum.ts",
-  "application/backend/src/domain/game/party/enums/party-player-kind.enum.ts",
-  "application/backend/src/domain/game/party/player/entities/party-player-identity.ts",
-  "application/backend/src/domain/game/party/shared/entities/party-action.ts",
-  "application/backend/src/domain/game/party/shared/entities/party-settings.ts",
-  "application/backend/src/domain/game/party/shared/entities/party-stage.ts",
-  "application/backend/src/domain/game/party/shared/entities/party.ts",
-  "application/backend/src/domain/game/party/host/value-objects/host-party-permissions.ts",
-  "application/backend/src/domain/game/types/shared/entities/game-type.ts",
-  "application/backend/src/domain/identity/enums/captcha-action.enum.ts",
-  "application/backend/src/domain/identity/types/auth-token.ts",
-  "application/backend/src/domain/organization/enums/organization-role.enum.ts",
-  "application/backend/src/domain/shared/value-objects/pagination-limits.ts",
-  "application/backend/src/domain/theme/entities/theme-id.ts",
-  "application/backend/src/domain/theme/entities/theme-document.ts",
-  "application/backend/src/domain/theme/value-objects/theme-permissions.ts",
-  "application/backend/src/application/shared/services/identifier-parser/identifier-parser.ts",
-  "application/backend/src/domain/theme/services/curated-theme-palettes.ts",
-  "application/backend/src/domain/theme/services/cyber-arcade-theme-palette.ts",
-  "application/backend/src/domain/theme/services/solar-grid-theme-palette.ts",
+  "application/backend/src/modules/games/src/domain/entities/game.ts",
+  "application/backend/src/modules/parties/src/domain/enums/party-role.enum.ts",
+  "application/backend/src/modules/parties/src/domain/enums/party-status.enum.ts",
+  "application/backend/src/modules/parties/src/domain/enums/party-player-kind.enum.ts",
+  "application/backend/src/modules/parties/src/domain/player/entities/party-player-identity.ts",
+  "application/backend/src/modules/parties/src/domain/shared/entities/party-action.ts",
+  "application/backend/src/modules/parties/src/domain/shared/entities/party-settings.ts",
+  "application/backend/src/modules/parties/src/domain/shared/entities/party-stage.ts",
+  "application/backend/src/modules/parties/src/domain/shared/entities/party.ts",
+  "application/backend/src/modules/parties/src/domain/host/value-objects/host-party-permissions.ts",
+  "application/backend/src/modules/games/src/domain/types/shared/entities/game-type.ts",
+  "application/backend/src/modules/identity/src/domain/enums/captcha-action.enum.ts",
+  "application/backend/src/modules/identity/src/domain/types/auth-token.ts",
+  "application/backend/src/modules/workspaces/src/domain/organizations/enums/organization-role.enum.ts",
+  "application/backend/src/platform/primitives/src/domain/value-objects/pagination-limits.ts",
+  "application/backend/src/modules/themes/src/domain/entities/theme-id.ts",
+  "application/backend/src/modules/themes/src/domain/entities/theme-document.ts",
+  "application/backend/src/modules/themes/src/domain/value-objects/theme-permissions.ts",
+  "application/backend/src/platform/primitives/src/application/services/identifier-parser/identifier-parser.ts",
+  "application/backend/src/modules/themes/src/domain/services/curated-theme-palettes.ts",
+  "application/backend/src/modules/themes/src/domain/services/cyber-arcade-theme-palette.ts",
+  "application/backend/src/modules/themes/src/domain/services/solar-grid-theme-palette.ts",
   "application/frontend/src/domains/game/entities/game.ts",
   "application/frontend/src/domains/game/party/shared/entities/party-action.ts",
   "application/frontend/src/domains/game/party/shared/entities/party-role.ts",
@@ -82,23 +70,17 @@ const SUPERSEDED_APPLICATION_CONTRACTS = [
 
 const FORBIDDEN_IMPORT_RULES = [
   { matcher: "@nestjs/", reason: "NestJS runtime imports must stay application-local." },
-  { matcher: "@prisma/", reason: "Prisma imports must stay infrastructure-local." },
-  { matcher: "prisma", reason: "Prisma imports must stay infrastructure-local." },
+  { matcher: "drizzle-orm", reason: "Persistence imports must stay infrastructure-local." },
+  { matcher: "drizzle-orm/", reason: "Persistence imports must stay infrastructure-local." },
+  { matcher: "better-auth", reason: "Authentication runtime imports must stay infrastructure-local." },
+  { matcher: "better-auth/", reason: "Authentication runtime imports must stay infrastructure-local." },
+  { matcher: "@colyseus/", reason: "Realtime framework imports must stay transport-local." },
   { matcher: "@apollo/", reason: "Apollo imports must stay transport-local." },
   { matcher: "react", reason: "React imports must stay frontend presentation-local." },
   { matcher: "react-dom", reason: "React DOM imports must stay frontend presentation-local." },
   { matcher: "@mantine/", reason: "Mantine imports must stay frontend presentation-local." },
-  { matcher: "socket.io", reason: "Socket.IO runtime imports must stay transport-local." },
-  { matcher: "socket.io-client", reason: "Socket.IO runtime imports must stay transport-local." },
   { matcher: "inversify", reason: "Composition-framework imports must stay application-local." },
   { matcher: "node:", reason: "Node runtime imports are not allowed in shared domain sources." },
-];
-
-const FRONTEND_TO_BACKEND_ENUMS = [
-  "SocketIoPartyObservationEventName",
-  "SocketIoPartyJoinEventName",
-  "SocketIoPartyHostCommandEventName",
-  "SocketIoPartyPlayerCommandEventName",
 ];
 
 function fail(message) {
@@ -127,10 +109,7 @@ function isSameSortedValues(left, right) {
 }
 
 function resolveSharedPackageRoot() {
-  return resolveExistingPath(
-    [path.join(workspaceRoot, "application/shared"), "/usr/src/shared"],
-    "shared domain package root",
-  );
+  return resolveExistingPath([path.join(workspaceRoot, "application/domain")], "shared domain package root");
 }
 
 function checkPackageApiSurface(packageRoot) {
@@ -158,7 +137,7 @@ function checkPackageApiSurface(packageRoot) {
   for (const exportName of EXPECTED_EXPORT_ENTRIES) {
     if (exportName === "./package.json") continue;
     const exportEntry = packageJson.exports[exportName];
-    for (const condition of ["types", "import", "default"]) {
+    for (const condition of ["pleey-source", "types", "default"]) {
       const target = exportEntry?.[condition] ?? (condition === "default" ? exportEntry : null);
       if (typeof target !== "string" || !fs.existsSync(path.join(packageRoot, target))) {
         fail(`Shared package export "${exportName}" has no valid ${condition} target.`);
@@ -168,19 +147,16 @@ function checkPackageApiSurface(packageRoot) {
 }
 
 function checkSupersededApplicationContracts(root = workspaceRoot) {
-  const repositoryRoot =
-    fs.existsSync(path.join(root, "application"))
-      ? root
-      : fs.existsSync(path.join("/usr/src/repository", "application"))
-        ? "/usr/src/repository"
-        : null;
+  const repositoryRoot = fs.existsSync(path.join(root, "application")) ? root : null;
   if (!repositoryRoot) return;
 
   const restoredContracts = SUPERSEDED_APPLICATION_CONTRACTS.filter((file) =>
     fs.existsSync(path.join(repositoryRoot, file)),
   );
   if (restoredContracts.length > 0) {
-    fail(`Superseded application contracts must remain removed:\n${restoredContracts.map((file) => `- ${file}`).join("\n")}`);
+    fail(
+      `Superseded application contracts must remain removed:\n${restoredContracts.map((file) => `- ${file}`).join("\n")}`,
+    );
   }
 }
 
@@ -293,171 +269,23 @@ function checkSharedSourceImports(packageRoot) {
   }
 }
 
-function parseConstObjectValues(sourceText, constName) {
-  const expression = new RegExp(`export const ${constName}\\s*=\\s*\\{([\\s\\S]*?)\\}\\s*as const;`);
-  const match = sourceText.match(expression);
-  if (!match) {
-    fail(`Unable to parse ${constName} from source.`);
-  }
-
-  return asSortedUnique(
-    [...match[1].matchAll(/:\s*["']([^"']+)["']/g)].map((entry) => entry[1]),
-  );
-}
-
-function parseEnumValues(sourceText, enumName) {
-  const expression = new RegExp(`export enum ${enumName}\\s*\\{([\\s\\S]*?)\\}`);
-  const match = sourceText.match(expression);
-  if (!match) {
-    fail(`Unable to parse enum ${enumName} from source.`);
-  }
-
-  return asSortedUnique([...match[1].matchAll(/=\s*'([^']+)'/g)].map((entry) => entry[1]));
-}
-
-function resolveCrossApplicationContractPaths(packageRoot) {
-  const fixturePath = resolveExistingPath(
-    [
-      path.join(workspaceRoot, "scripts/fixtures/shared-domain/party-realtime-events.json"),
-      "/usr/src/shared-scripts/fixtures/shared-domain/party-realtime-events.json",
-    ],
-    "party realtime fixture file",
-  );
+function resolveCrossApplicationContractPaths() {
   const graphqlFixturePath = resolveExistingPath(
-    [
-      path.join(workspaceRoot, "scripts/fixtures/shared-domain/graphql-theme-document-scalar.json"),
-      "/usr/src/shared-scripts/fixtures/shared-domain/graphql-theme-document-scalar.json",
-    ],
+    [path.join(workspaceRoot, "scripts/fixtures/shared-domain/graphql-theme-document-scalar.json")],
     "GraphQL scalar fixture file",
   );
 
   return {
-    backendEventsPath: resolveExistingPath(
-      [
-        path.join(workspaceRoot, "application/backend/src/presentation/game/party/realtime/party-socket-events.ts"),
-        "/usr/src/backend/src/presentation/game/party/realtime/party-socket-events.ts",
-        "/usr/src/app/src/presentation/game/party/realtime/party-socket-events.ts",
-      ],
-      "backend party realtime events source",
-    ),
     backendSchemaPath: resolveExistingPath(
-      [
-        path.join(workspaceRoot, "application/backend/src/schema.gql"),
-        "/usr/src/backend/src/schema.gql",
-        "/usr/src/app/src/schema.gql",
-      ],
+      [path.join(workspaceRoot, "application/backend/src/runtimes/http/src/schema.gql")],
       "backend GraphQL schema source",
     ),
-    frontendEventsPath: resolveExistingPath(
-      [
-        path.join(
-          workspaceRoot,
-          "application/frontend/src/infrastructure/game/party/shared/socket-io-party-realtime.types.ts",
-        ),
-        "/usr/src/frontend/src/infrastructure/game/party/shared/socket-io-party-realtime.types.ts",
-        "/usr/src/app/src/infrastructure/game/party/shared/socket-io-party-realtime.types.ts",
-      ],
-      "frontend party realtime events source",
-    ),
     frontendCodegenPath: resolveExistingPath(
-      [
-        path.join(workspaceRoot, "application/frontend/codegen.ts"),
-        "/usr/src/frontend/codegen.ts",
-        "/usr/src/app/codegen.ts",
-      ],
+      [path.join(workspaceRoot, "application/frontend/codegen.ts")],
       "frontend GraphQL codegen configuration",
     ),
-    fixturePath,
     graphqlFixturePath,
-    sharedPartyEventsPath: path.join(packageRoot, "party/index.ts"),
   };
-}
-
-function checkPartyRealtimeFixtures(paths) {
-  const fixture = readJson(paths.fixturePath);
-  const backendEventsText = fs.readFileSync(paths.backendEventsPath, "utf8");
-  const frontendEventsText = fs.readFileSync(paths.frontendEventsPath, "utf8");
-  const readBackendOrSharedEvents = (constName) => {
-    try {
-      return parseConstObjectValues(backendEventsText, constName);
-    } catch (error) {
-      if (!paths.sharedPartyEventsPath || !backendEventsText.includes("@pleey/domain/party")) {
-        throw error;
-      }
-
-      const sharedEventsText = fs.readFileSync(paths.sharedPartyEventsPath, "utf8");
-      return parseConstObjectValues(sharedEventsText, constName);
-    }
-  };
-  const backendInboundEvents = readBackendOrSharedEvents("PARTY_SOCKET_INBOUND_EVENTS");
-  const backendOutboundEvents = readBackendOrSharedEvents("PARTY_SOCKET_OUTBOUND_EVENTS");
-
-  const frontendOutboundEvents = asSortedUnique(
-    FRONTEND_TO_BACKEND_ENUMS.flatMap((enumName) => parseEnumValues(frontendEventsText, enumName)),
-  );
-  const frontendInboundEvents = parseEnumValues(frontendEventsText, "SocketIoPartyInboundEventName");
-
-  if (!isSameSortedValues(frontendOutboundEvents, backendInboundEvents)) {
-    const missingFromFrontend = backendInboundEvents.filter((eventName) => !frontendOutboundEvents.includes(eventName));
-    const missingFromBackend = frontendOutboundEvents.filter((eventName) => !backendInboundEvents.includes(eventName));
-    fail(
-      [
-        "Realtime producer/consumer drift detected for inbound party events.",
-        `Missing from frontend outbound enums: ${missingFromFrontend.join(", ") || "none"}.`,
-        `Missing from backend inbound constants: ${missingFromBackend.join(", ") || "none"}.`,
-      ].join(" "),
-    );
-  }
-
-  const missingOutboundConsumerEvents = backendOutboundEvents.filter(
-    (eventName) => !frontendInboundEvents.includes(eventName),
-  );
-  if (missingOutboundConsumerEvents.length > 0) {
-    fail(
-      `Frontend inbound event enum is missing backend outbound event(s): ${missingOutboundConsumerEvents.join(", ")}.`,
-    );
-  }
-
-  const requiredFixtureKeys = [
-    "validClientToServerEvents",
-    "invalidClientToServerEvents",
-    "validServerToClientEvents",
-    "invalidServerToClientEvents",
-  ];
-
-  for (const key of requiredFixtureKeys) {
-    if (!Array.isArray(fixture[key])) {
-      fail(`Fixture key "${key}" must be an array.`);
-    }
-  }
-
-  const validClientEvents = asSortedUnique(fixture.validClientToServerEvents);
-  const validServerEvents = asSortedUnique(fixture.validServerToClientEvents);
-
-  if (!isSameSortedValues(validClientEvents, backendInboundEvents)) {
-    fail(
-      `Client-to-server fixture events must match backend inbound events. Fixture: ${validClientEvents.join(", ")}. Backend: ${backendInboundEvents.join(", ")}.`,
-    );
-  }
-
-  if (!isSameSortedValues(validServerEvents, backendOutboundEvents)) {
-    fail(
-      `Server-to-client fixture events must match backend outbound events. Fixture: ${validServerEvents.join(", ")}. Backend: ${backendOutboundEvents.join(", ")}.`,
-    );
-  }
-
-  const invalidClientEvents = asSortedUnique(fixture.invalidClientToServerEvents);
-  const invalidServerEvents = asSortedUnique(fixture.invalidServerToClientEvents);
-
-  const invalidClientOverlap = invalidClientEvents.filter((eventName) => backendInboundEvents.includes(eventName));
-  if (invalidClientOverlap.length > 0) {
-    fail(`Invalid client-to-server fixture events overlap with valid backend inbound events: ${invalidClientOverlap.join(", ")}.`);
-  }
-
-  const invalidServerOverlap = invalidServerEvents.filter((eventName) => backendOutboundEvents.includes(eventName));
-  if (invalidServerOverlap.length > 0) {
-    fail(`Invalid server-to-client fixture events overlap with valid backend outbound events: ${invalidServerOverlap.join(", ")}.`);
-  }
 }
 
 function checkGraphqlScalarContract(paths) {
@@ -476,7 +304,7 @@ function checkGraphqlScalarContract(paths) {
     fail(`Backend GraphQL schema is missing scalar "${scalarName}".`);
   }
 
-  const mappingMatch = codegenText.match(new RegExp(`${scalarName}:\\s*'([^']+)'`));
+  const mappingMatch = codegenText.match(new RegExp(`${scalarName}:\\s*['\"]([^'\"]+)['\"]`));
   if (!mappingMatch) {
     fail(`Frontend GraphQL codegen config is missing a scalar mapping for "${scalarName}".`);
   }
@@ -490,8 +318,7 @@ function checkGraphqlScalarContract(paths) {
 }
 
 function checkCrossApplicationContracts(packageRoot) {
-  const paths = resolveCrossApplicationContractPaths(packageRoot);
-  checkPartyRealtimeFixtures(paths);
+  const paths = resolveCrossApplicationContractPaths();
   checkGraphqlScalarContract(paths);
 }
 
@@ -507,7 +334,6 @@ export {
   checkCrossApplicationContracts,
   checkGraphqlScalarContract,
   checkPackageApiSurface,
-  checkPartyRealtimeFixtures,
   checkSharedSourceImports,
   checkSupersededApplicationContracts,
   resolveSharedPackageRoot,

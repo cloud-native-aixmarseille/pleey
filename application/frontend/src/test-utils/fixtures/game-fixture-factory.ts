@@ -5,7 +5,7 @@ import {
   type GameTypeId,
   LaunchReadinessDisabledReason,
 } from '@pleey/domain/game';
-import { decodeActionPermission } from '@pleey/domain/shared/primitives';
+import { decodeActionPermission } from '@pleey/domain/permissions';
 import { GameIdentifier } from '../../application/game/shared/services/identifiers/game-identifier';
 import { GameTypeIdentifier } from '../../application/game/types/shared/services/game-type-identifier';
 import { GameTypeParser } from '../../application/game/types/shared/services/game-type-parser';

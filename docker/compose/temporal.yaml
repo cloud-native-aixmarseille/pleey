@@ -1,0 +1,104 @@
+---
+# Native Temporal service definitions shared by the Compose installations.
+x-runtime: &runtime
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  stop_grace_period: 45s
+  tmpfs: ["/tmp:rw,nosuid,nodev,size=64m"]
+  networks: [application]
+  mem_limit: 512m
+  cpus: 1
+  pids_limit: 128
+services:
+  temporal-databases:
+    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [application]
+    entrypoint: [sh, /pleey/databases.sh]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGDATABASE: postgres
+      PGPASSWORD_FILE: /run/secrets/postgres-admin-password
+      TEMPORAL_DB_PASSWORD_FILE: /run/secrets/temporal-postgresql-password
+      TEMPORAL_DB_USER: ${PLEEY_TEMPORAL_POSTGRES_USER:-pleey_temporal}
+      TEMPORAL_DATABASE: ${PLEEY_TEMPORAL_DATABASE:-temporal}
+      TEMPORAL_VISIBILITY_DATABASE: ${PLEEY_TEMPORAL_VISIBILITY_DATABASE:-temporal_visibility}
+    secrets: [postgres-admin-password, temporal-postgresql-password]
+    volumes: [./temporal/databases.sh:/pleey/databases.sh:ro]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  temporal-schema:
+    <<: *runtime
+    image: temporalio/admin-tools:1.32.3@sha256:3543f8b37ea077e2a220e56644ddb87024ad1b4311d217de57faed0b49ef40d5
+    restart: "no"
+    entrypoint: [sh, /pleey/schema.sh]
+    environment:
+      SQL_HOST: ${PLEEY_TEMPORAL_POSTGRES_HOST:-postgres}
+      SQL_PORT: ${PLEEY_TEMPORAL_POSTGRES_PORT:-5432}
+      SQL_PLUGIN: postgres12
+      SQL_USER: ${PLEEY_TEMPORAL_POSTGRES_USER:-pleey_temporal}
+      TEMPORAL_DATABASE: ${PLEEY_TEMPORAL_DATABASE:-temporal}
+      TEMPORAL_VISIBILITY_DATABASE: ${PLEEY_TEMPORAL_VISIBILITY_DATABASE:-temporal_visibility}
+      SQL_PASSWORD_FILE: /run/secrets/temporal-postgresql-password
+    secrets: [temporal-postgresql-password]
+    volumes: [./temporal/schema.sh:/pleey/schema.sh:ro]
+    depends_on:
+      temporal-databases:
+        condition: service_completed_successfully
+  temporal:
+    <<: *runtime
+    image: temporalio/server:1.32.3@sha256:58396de462cc6bba5fc9590412ca1a1e7a112f2a1ae048b1db93b0ca5d8aa3a3
+    entrypoint: [sh, /pleey/server.sh]
+    environment:
+      DB: postgres12
+      DB_PORT: ${PLEEY_TEMPORAL_POSTGRES_PORT:-5432}
+      POSTGRES_SEEDS: ${PLEEY_TEMPORAL_POSTGRES_HOST:-postgres}
+      POSTGRES_USER: ${PLEEY_TEMPORAL_POSTGRES_USER:-pleey_temporal}
+      DBNAME: ${PLEEY_TEMPORAL_DATABASE:-temporal}
+      VISIBILITY_DBNAME: ${PLEEY_TEMPORAL_VISIBILITY_DATABASE:-temporal_visibility}
+      POSTGRES_PWD_FILE: /run/secrets/temporal-postgresql-password
+      BIND_ON_IP: 0.0.0.0
+      SQL_MAX_CONNS: "5"
+      SQL_MAX_IDLE_CONNS: "5"
+      SQL_VIS_MAX_CONNS: "3"
+      SQL_VIS_MAX_IDLE_CONNS: "3"
+      DYNAMIC_CONFIG_FILE_PATH: /pleey/dynamic.yaml
+    secrets: [temporal-postgresql-password]
+    volumes:
+      - ./temporal/server.sh:/pleey/server.sh:ro
+      - ./temporal/dynamic.yaml:/pleey/dynamic.yaml:ro
+    tmpfs:
+      - /etc/temporal/config:rw,nosuid,nodev,size=16m,uid=1000,gid=1000
+      - /tmp:rw,nosuid,nodev,size=64m
+    mem_limit: 2g
+    cpus: 2
+    depends_on:
+      temporal-schema:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, nc, -z, 127.0.0.1, "7233"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  temporal-namespace:
+    <<: *runtime
+    image: temporalio/admin-tools:1.32.3@sha256:3543f8b37ea077e2a220e56644ddb87024ad1b4311d217de57faed0b49ef40d5
+    restart: "no"
+    entrypoint: [sh, /pleey/namespace.sh]
+    environment:
+      TEMPORAL_ADDRESS: ${PLEEY_TEMPORAL_ADDRESS:-temporal:7233}
+      TEMPORAL_NAMESPACE: ${PLEEY_TEMPORAL_NAMESPACE:-pleey}
+      TEMPORAL_TLS: ${PLEEY_TEMPORAL_TLS:-false}
+    volumes:
+      - ./temporal/namespace.sh:/pleey/namespace.sh:ro
+      - ./temporal/cli.sh:/pleey/cli.sh:ro
+    depends_on:
+      temporal:
+        condition: service_healthy

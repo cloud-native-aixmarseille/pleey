@@ -1,0 +1,29 @@
+backend:
+  config:
+    environment:
+      PLEEY_CAPABILITY_DISTRIBUTED_PARTIES: "true"
+      TEMPORAL_ADDRESS: temporal-frontend.temporal.svc.cluster.local:7233
+      TEMPORAL_NAMESPACE: pleey
+      TEMPORAL_TLS: "false"
+    secrets:
+      VALKEY_URL: {name: pleey-runtime, key: VALKEY_URL}
+      FLEET_CONTROL_TOKEN: {name: pleey-runtime, key: FLEET_CONTROL_TOKEN}
+  roles:
+    realtime:
+      replicas: 2
+    coordination:
+      enabled: true
+    fleet-control:
+      enabled: true
+    worker:
+      pools:
+        coordination:
+          queues: [coordination]
+          concurrency: {coordination: 4}
+          replicas: 1
+          databaseMaxConnections: 2
+networkPolicy:
+  # Synthetic render fixture. Real cluster tests substitute their actual endpoint.
+  fleetApiEgress:
+    - to: [{ipBlock: {cidr: 192.0.2.1/32}}]
+      ports: [{protocol: TCP, port: 6443}]

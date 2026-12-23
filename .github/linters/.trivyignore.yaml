@@ -16,3 +16,44 @@ vulnerabilities:
       False positive: the reviewed advisory affects >=7.0.0 <11.0.1.
       Version 3.1.5 does not contain the vulnerable preprocessing code.
       See https://github.com/advisories/GHSA-g3hv-75wg-m249.
+
+misconfigurations:
+  - id: KSV-0020
+    paths:
+      [
+        charts/application/charts/*/templates/*,
+        charts/application/charts/seaweedfs/templates/*/*,
+      ]
+    statement: >-
+      Selected images use vendor-owned non-root UIDs 1000 and 101. Restricted
+      Pod Security, read-only roots and dropped capabilities are enforced.
+  - id: KSV-0021
+    paths:
+      [
+        charts/application/charts/*/templates/*,
+        charts/application/charts/seaweedfs/templates/*/*,
+      ]
+    statement: Vendor-owned non-root groups match the selected image users.
+  - id: KSV-0110
+    paths:
+      [
+        charts/application/charts/*/templates/*,
+        charts/application/charts/seaweedfs/templates/*/*,
+      ]
+    statement: >-
+      Helm supplies the installation namespace. CI installs the prepared
+      archive into its restricted pleey namespace and checks admitted resources.
+  - id: KSV-0109
+    paths:
+      - charts/application/charts/backend/templates/configmap.yaml
+      - charts/application/charts/valkey/templates/init_config.yaml
+    statement: >-
+      False positives on password-reset duration and native Valkey shell variable
+      names. Credentials come from external Secrets, never these ConfigMaps.
+  - id: KSV-01010
+    paths:
+      - charts/application/charts/backend/templates/configmap.yaml
+      - charts/application/charts/valkey/templates/init_config.yaml
+    statement: >-
+      Public ports, timeouts, sender address and native shell variable names
+      are not credentials. The backend values schema rejects secret environment keys.

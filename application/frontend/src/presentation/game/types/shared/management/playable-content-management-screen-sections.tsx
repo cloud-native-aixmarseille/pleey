@@ -12,11 +12,9 @@ import { ActionRow, ContentStack, ResponsiveGrid, SplitWrapRow } from '../../../
 import { ElevatedPanel, InsetPanel } from '../../../../shared/ui/layout/panels';
 import { Heading, SummaryText, SupportingText } from '../../../../shared/ui/layout/typography';
 import { useWorkspaceDependencies } from '../../../../workspace/shared/contexts/workspace-dependencies-context';
-import {
-  createPlayableItemEditorStateFromItem,
-  type PlayableItemKindConfig,
-} from './playable-content-management-model';
+import { createPlayableItemEditorStateFromItem } from './playable-content-management-model';
 import { editorLayoutStyle, tabsStyle } from './playable-content-management-screen-sections.styles';
+import { type PlayableItemKindConfig } from './playable-content-management-types.js';
 import {
   type PlayableItemEditorValidator,
   type PlayableManagementValidationIssueCode,
@@ -213,7 +211,7 @@ function ReviewItemSummaryCard({
           </Badge>
         </SplitWrapRow>
         <SupportingText>
-          {t(`${translationRoot}.itemStats`, {
+          {t(`${translationRoot}.${item.timeLimit === null ? 'untimedItemStats' : 'itemStats'}`, {
             points: String(item.points),
             seconds: String(item.timeLimit),
           })}
@@ -321,7 +319,7 @@ export function ReviewPanel({
   const issueCount = itemSummaries.length - readyCount;
   const hasItems = items.length > 0;
   const isReadyForPlay = gameTitle.trim().length > 0 && hasItems && issueCount === 0;
-  const totalDuration = items.reduce((sum, item) => sum + item.timeLimit, 0);
+  const totalDuration = items.reduce((sum, item) => sum + (item.timeLimit ?? 0), 0);
 
   return (
     <ElevatedPanel padding="lg">
@@ -346,9 +344,12 @@ export function ReviewPanel({
           <ReviewMetricCard label={t(`${translationRoot}.incomplete`)} value={String(issueCount)} />
           <ReviewMetricCard
             label={t(`${translationRoot}.reviewTotalDurationLabel`)}
-            value={t(`${translationRoot}.reviewTotalDurationValue`, {
-              seconds: String(totalDuration),
-            })}
+            value={t(
+              `${translationRoot}.${items.some((item) => item.timeLimit === null) ? 'reviewUntimedDurationValue' : 'reviewTotalDurationValue'}`,
+              {
+                seconds: String(totalDuration),
+              },
+            )}
           />
         </ResponsiveGrid>
         <ResponsiveGrid columns={{ base: 1, lg: 2 }} gap="lg">

@@ -1,4 +1,5 @@
 import { inject, injectable } from 'inversify';
+import { lazy } from 'react';
 import { PartyRouteService } from '../../../../application/game/party/shared/services/party-route.service';
 import {
   GAME_TYPE_CATALOG_GATEWAY,
@@ -11,7 +12,10 @@ import {
   type DashboardWorkspaceGateway,
 } from '../../../../application/workspace/dashboard/facades/dashboard-workspace.facade';
 import { ProtectedRoute } from '../../../shared/routing/protected-route';
-import { DashboardHomeScreen } from '../screens/home/dashboard-home-screen';
+
+const DashboardHomeScreen = lazy(() =>
+  import('../screens/home/dashboard-home-screen').then((module) => ({ default: module.DashboardHomeScreen })),
+);
 
 @injectable()
 export class DashboardRoutesFactory implements RouteFactory {

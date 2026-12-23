@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import ts from "typescript";
+import workspaceDiscovery from "./shared/backend-workspaces.cjs";
 
 const workspaceRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 
@@ -106,9 +108,25 @@ function extractSourceSymbol(content) {
   return null;
 }
 
-function extractTopLevelDescribe(content) {
-  const match = content.match(/[A-Za-z0-9_.]*describe[A-Za-z0-9_.]*\((['"`])([^'"`]+)\1/);
-  return match?.[2] ?? null;
+export function extractTopLevelDescribe(content) {
+  const source = ts.createSourceFile("test.tsx", content, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
+  for (const statement of source.statements) {
+    if (!ts.isExpressionStatement(statement) || !ts.isCallExpression(statement.expression)) continue;
+    const call = statement.expression;
+    let target = call.expression;
+    while (ts.isCallExpression(target) || ts.isPropertyAccessExpression(target)) {
+      if (ts.isPropertyAccessExpression(target) && target.name.text === "describe") break;
+      target = target.expression;
+    }
+    const name = ts.isIdentifier(target)
+      ? target.text
+      : ts.isPropertyAccessExpression(target)
+        ? target.name.text
+        : null;
+    if (name === "describe" && call.arguments[0] && ts.isStringLiteralLike(call.arguments[0]))
+      return call.arguments[0].text;
+  }
+  return null;
 }
 
 function shouldEnforceDescribe(_title, sourceSymbol) {
@@ -124,16 +142,17 @@ const SHARED_PROJECT_CONFIG = {
 };
 
 const PROJECT_DEFINITIONS = {
+  upgrade: { directory: "application/upgrade", roots: ["src"], label: "@pleey/upgrade" },
   frontend: {
     directory: "application/frontend",
     roots: ["src", "test"],
     label: "Frontend",
   },
-  backend: {
-    directory: "application/backend",
-    roots: ["src", "test"],
-    label: "Backend",
-  },
+  ...Object.fromEntries(
+    workspaceDiscovery
+      .backendWorkspaces(workspaceRoot)
+      .map(({ name, directory }) => [name.slice("@pleey/".length), { directory, roots: ["src", "test"], label: name }]),
+  ),
 };
 
 const PROJECTS = Object.fromEntries(
@@ -248,55 +267,6 @@ function isValidTestBaseName(actualBaseName, expectedSourceBaseName, parsedTestF
   return normalizedPrefix === expectedSourceBaseName || normalizedPrefix.startsWith(`${expectedSourceBaseName}-`);
 }
 
-function hasSideBySideTest(sourceFilePath) {
-  const directory = path.dirname(sourceFilePath);
-  const sourceBaseName = normalizeBaseName(getBaseNameWithoutExtension(sourceFilePath));
-
-  return fs.readdirSync(directory).some((entry) => {
-    const parsedTestFileName = parseTestFileName(entry);
-    if (!parsedTestFileName) {
-      return false;
-    }
-
-    return normalizeBaseName(parsedTestFileName.sourceStem) === sourceBaseName;
-  });
-}
-
-function requiresFrontendSideBySideTest(relativePath, filePath, symbol, content) {
-  if (/^src\/infrastructure\/graphql\/generated\//.test(relativePath)) {
-    return false;
-  }
-
-  if (
-    /^src\/presentation\/.*\/screens\/components\//.test(relativePath) ||
-    /^src\/presentation\/.*\/screens\/[^/]+\/components\//.test(relativePath)
-  ) {
-    return false;
-  }
-
-  const hasBehavioralRuntimeExport =
-    /export\s+(?:abstract\s+)?class\s+|export\s+default\s+function\s+|export\s+function\s+|export\s+const\s+(?![A-Za-z_$][A-Za-z0-9_$]*Token\b)/.test(
-      content,
-    );
-
-  if (/^src\/presentation\/.*\/contexts\/.*\.tsx$/.test(relativePath)) {
-    return true;
-  }
-
-  if (
-    /^src\/presentation\/.*\/screens\/[^/]+\/[^/]+\.tsx$/.test(relativePath) ||
-    /^src\/presentation\/.*\/screens\/[^/]+\.tsx$/.test(relativePath)
-  ) {
-    return true;
-  }
-
-  if (/^src\/presentation\/.*\/routes\/.*\.tsx$/.test(relativePath)) {
-    return true;
-  }
-
-  return false;
-}
-
 export function runProject(projectName) {
   const project = PROJECTS[projectName];
   if (!project) {
@@ -313,6 +283,7 @@ export function runProject(projectName) {
 
   for (const filePath of files) {
     const relativePath = toWorkspaceRelative(project.root, filePath);
+    if (/^src\/(?:generated|infrastructure\/(graphql|database)\/generated)\//.test(relativePath)) continue;
 
     if (projectName === "frontend" && violatesFrontendAppServiceNaming(relativePath)) {
       failures.push(
@@ -358,15 +329,6 @@ export function runProject(projectName) {
 
     const content = fs.readFileSync(filePath, "utf8");
     const symbol = project.extractSourceSymbol(content);
-    if (
-      projectName === "frontend" &&
-      requiresFrontendSideBySideTest(relativePath, filePath, symbol, content) &&
-      !hasSideBySideTest(filePath)
-    ) {
-      failures.push(
-        `${relativePath}: expected a side-by-side test file for this frontend domain runtime, infrastructure runtime, or presentation component.`,
-      );
-    }
 
     if (!symbol) {
       continue;

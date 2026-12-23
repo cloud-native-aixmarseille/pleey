@@ -13,58 +13,24 @@ Community game platform with real-time experiences (quizzes and more) to energiz
 - 🔄 Real-time with WebSockets
 - 🌍 Multi-language support (English/French)
 
-## 🚀 Quick Start
+## Run Pleey
 
-```bash
-git clone <repo-url> && cd pleey
-make setup
-```
+Install a published release with [Docker Compose or Helm](docs/technical/deployment/index.md).
+Both use public Pleey images and a persistent database. Installation settings,
+TLS and provider credentials are supplied by the administrator.
 
-The application will be available at:
+For local development, follow the [setup guide](docs/technical/development/index.md).
+`make setup` starts the development installation at `http://pleey.localhost:8080`.
+Development fixture accounts are listed in that guide and must not be used in production.
 
-- Frontend: `http://pleey.localhost`
-- Backend API: `http://pleey.localhost/api`
-- Traefik Dashboard: `http://traefik.localhost`
-
-**Default accounts:**
-
-| Role   | Email             | Password    |
-| ------ | ----------------- | ----------- |
-| Admin  | `admin@quiz.com`  | `admin123`  |
-| Player | `player@quiz.com` | `player123` |
-
-**Essential commands:** `make up`, `make down`, `make logs`, `make test`, `make help`
-
-See [docs/technical/development/index.md](docs/technical/development/index.md) for full setup, prerequisites, and all available commands.
-
-## 📚 Documentation
-
-All documentation lives in [`/docs`](docs/) — the single source of truth.
-
-### Usage
+## Documentation
 
 - [User guides](docs/usage/index.md)
 - [Workspace and game launch](docs/usage/dashboard.md)
-
-### Architecture
-
-- [Architecture Reference](docs/technical/architecture/index.md) — layers, dependency rules, ports & adapters, error strategy, tech stack
-- [Backend Architecture](docs/technical/architecture/backend.md) — directory structure, use-case pattern, modules, config, testing
-- [Frontend Architecture](docs/technical/architecture/frontend.md) — DI, facades, routing, GraphQL codegen, testing
-
-### Development
-
-- [Development Reference](docs/technical/development/index.md) — setup, commands, coding standards, commits, PR process
-- [Backend Development](docs/technical/development/backend/index.md) — tooling, testing, application patterns, operations, pagination
-- [Frontend Development](docs/technical/development/frontend/index.md) — tooling, testing, application patterns, standards, pagination
-
-### Contributing
-
-- [CONTRIBUTING.md](CONTRIBUTING.md) — contribution workflow, accessibility standards, bug reporting
-
-### For AI Agents
-
-- [AGENTS.md](AGENTS.md) — instructions for AI assistants
+- [Installation](docs/technical/deployment/index.md)
+- [Backup and recovery](docs/technical/deployment/recovery.md)
+- [Contributing](CONTRIBUTING.md)
+- [Technical documentation](docs/technical/architecture/index.md)
 
 ## 📜 License
 

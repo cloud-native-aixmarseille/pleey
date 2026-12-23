@@ -1,4 +1,7 @@
+import { ThemeMediaTarget } from '@pleey/domain/theme';
 import i18next from 'i18next';
+import { MediaProcessingFacade } from '../../../application/media/facades/media-processing.facade';
+import { MediaSubmissionFixtureFactory } from '../../../test-utils/fixtures/media-submission-fixture-factory';
 import { sharedEn } from '../../shared/i18n/en';
 import { themeEn } from '../i18n/en';
 
@@ -14,6 +17,10 @@ import { ThemeFixtureFactory } from '../../../test-utils/fixtures/theme-fixture-
 import { renderThemeEditor as renderWithProviders } from '../../../test-utils/render-theme-editor';
 import { ThemeBuilderForm } from './theme-builder-form';
 
+vi.mock('../../identity/contexts/auth-context', async (importOriginal) => {
+  const { AuthContextMockFactory } = await import('src/test-utils/mocks/auth-context-mock-factory');
+  return new AuthContextMockFactory().createPartialModule(importOriginal, { isAuthenticated: true });
+});
 const fixtures = new ThemeFixtureFactory();
 describe('ThemeBuilderForm', () => {
   it('shows a localized error for an invalid imported theme JSON file', async () => {
@@ -82,12 +89,9 @@ describe('ThemeBuilderForm', () => {
     // Arrange
     const theme = fixtures.createManagedTheme();
     const user = userEvent.setup();
-    const upload = vi.spyOn(ThemeManagementFacade.prototype, 'upload').mockResolvedValue({
-      id: '01900000-0000-7000-8000-000000000002',
-      url: '/api/theme-assets/01900000-0000-7000-8000-000000000002',
-      width: 32,
-      height: 32,
-    });
+    const upload = vi
+      .spyOn(MediaProcessingFacade.prototype, 'submit')
+      .mockImplementation(async (pending) => new MediaSubmissionFixtureFactory().completed(pending));
     onTestFinished(() => upload.mockRestore());
     renderWithProviders(
       <ThemeBuilderForm organizationId={theme.organizationId} theme={theme} onSaved={vi.fn()} onCancel={vi.fn()} />,
@@ -95,23 +99,25 @@ describe('ThemeBuilderForm', () => {
     // Act
     fireEvent.click(await screen.findByRole('button', { name: 'Assets' }));
     await user.upload(screen.getByLabelText('Logo'), new File(['png'], 'logo.png', { type: 'image/png' }));
+    await user.click(screen.getByRole('button', { name: 'Upload and process' }));
+    await user.click(await screen.findByRole('button', { name: 'Use processed asset' }));
     // Assert
     await waitFor(() => expect(screen.getAllByRole('img', { name: 'Meetup logo' })).toHaveLength(1));
-    expect(upload).toHaveBeenCalledWith(theme.organizationId, expect.any(File));
+    expect(upload).toHaveBeenCalledWith(
+      expect.objectContaining({ target: { kind: ThemeMediaTarget.ASSET, resourceId: theme.organizationId } }),
+      expect.any(File),
+    );
   });
   it('retries the selected image after an upload failure', async ({ onTestFinished }) => {
     // Arrange
     const theme = fixtures.createManagedTheme();
     const file = new File(['png'], 'logo.png', { type: 'image/png' });
     const upload = vi
-      .spyOn(ThemeManagementFacade.prototype, 'upload')
+      .spyOn(MediaProcessingFacade.prototype, 'submit')
       .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValue({
-        id: '01900000-0000-7000-8000-000000000002',
-        url: '/api/theme-assets/01900000-0000-7000-8000-000000000002',
-        width: 32,
-        height: 32,
-      });
+      .mockImplementation(async (pending) => new MediaSubmissionFixtureFactory().completed(pending));
+    const inspect = vi.spyOn(MediaProcessingFacade.prototype, 'inspect').mockResolvedValue(null);
+    onTestFinished(() => inspect.mockRestore());
     onTestFinished(() => upload.mockRestore());
     renderWithProviders(
       <ThemeBuilderForm organizationId={theme.organizationId} theme={theme} onSaved={vi.fn()} onCancel={vi.fn()} />,
@@ -119,13 +125,20 @@ describe('ThemeBuilderForm', () => {
     // Act
     fireEvent.click(await screen.findByRole('button', { name: 'Assets' }));
     fireEvent.change(screen.getByLabelText('Logo'), { target: { files: [file] } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry upload' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Upload and process' }));
+    await screen.findByText(
+      'No accepted request was found. Reselect the original file and retry with the same request.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Upload and process' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use processed asset' }));
     // Assert
     expect(await screen.findByRole('img', { name: 'Logo preview' })).toHaveAttribute(
       'src',
-      '/api/theme-assets/01900000-0000-7000-8000-000000000002',
+      '/api/media/00000000-0000-7000-8000-000000000073?scope=theme',
     );
-    expect(upload).toHaveBeenNthCalledWith(2, theme.organizationId, file);
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(upload.mock.calls[1][0].id).toBe(upload.mock.calls[0][0].id);
+    expect(upload.mock.calls[1][1]).toBe(file);
   });
   it('uses the upload decision independently and exposes its reason on the existing control', async ({
     onTestFinished,
@@ -133,7 +146,7 @@ describe('ThemeBuilderForm', () => {
     // Arrange
     const theme = fixtures.createManagedTheme();
     const permissions = { ...fixtures.createPermissions(), uploadAsset: fixtures.createPermissions(false).uploadAsset };
-    const upload = vi.spyOn(ThemeManagementFacade.prototype, 'upload');
+    const upload = vi.spyOn(MediaProcessingFacade.prototype, 'submit');
     onTestFinished(() => upload.mockRestore());
     renderWithProviders(
       <ThemeBuilderForm organizationId={theme.organizationId} theme={theme} onSaved={vi.fn()} onCancel={vi.fn()} />,

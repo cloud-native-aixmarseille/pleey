@@ -1,4 +1,4 @@
-import { PartyStatus } from '@pleey/domain/party';
+import { PartyRoundState, PartyStatus } from '@pleey/domain/party';
 import { useEffect, useState } from 'react';
 import type { PartyObservation } from '../../../../../../../domains/game/party/shared/entities/party-observation';
 import { PartyRuntimePhase } from '../../../../../../../domains/game/party/shared/entities/party-runtime-context';
@@ -9,7 +9,6 @@ export function useStageTiming(party: PartyObservation) {
   const lifecycle = party.context?.lifecycle;
   const phase = lifecycle?.phase;
   const stageEndsAtEpochMs = lifecycle?.stageEndsAtEpochMs ?? null;
-  const readingEndsAtEpochMs = lifecycle?.reading?.endsAtEpochMs ?? null;
   const [, setNowEpochMs] = useState(() => Date.now());
   const nowEpochMs = Date.now();
 
@@ -18,24 +17,14 @@ export function useStageTiming(party: PartyObservation) {
 
     const tick = () => setNowEpochMs(Date.now());
     const intervalId = stageEndsAtEpochMs === null ? undefined : window.setInterval(tick, COUNTDOWN_TICK_INTERVAL_MS);
-    const readingTimeoutId =
-      readingEndsAtEpochMs !== null
-        ? window.setTimeout(tick, Math.max(0, readingEndsAtEpochMs - Date.now()))
-        : undefined;
 
     return () => {
       window.clearInterval(intervalId);
-      window.clearTimeout(readingTimeoutId);
     };
-  }, [phase, party.status, stageEndsAtEpochMs, readingEndsAtEpochMs]);
+  }, [phase, party.status, stageEndsAtEpochMs]);
 
   const totalDurationMs = lifecycle?.stageTimeLimitSeconds ? lifecycle.stageTimeLimitSeconds * 1_000 : null;
-  const isReading =
-    phase === PartyRuntimePhase.STAGE &&
-    !!lifecycle?.reading &&
-    (party.status === PartyStatus.PAUSED || readingEndsAtEpochMs === null
-      ? lifecycle.reading.remainingDurationMs > 0
-      : nowEpochMs < readingEndsAtEpochMs);
+  const isReading = phase === PartyRuntimePhase.STAGE && party.roundState === PartyRoundState.READING;
   let remainingDurationMs: number | null = null;
 
   if (phase === PartyRuntimePhase.STAGE) {

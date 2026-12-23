@@ -3,7 +3,7 @@ import { PartyStatus } from '@pleey/domain/party';
 import { injectable } from 'inversify';
 import type { PartyObservation } from '../../../../../domains/game/party/shared/entities/party-observation';
 import { PartyRuntimePhase } from '../../../../../domains/game/party/shared/entities/party-runtime-context';
-import { PartyScreenSection } from './use-party-lobby-screen-state';
+import { PartyScreenSection } from './party-lobby-screen-route-utils.js';
 
 interface ResolveRuntimeRedirectParams {
   readonly party: PartyObservation | undefined;

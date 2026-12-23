@@ -1,222 +1,130 @@
-{{- define "pleey.backend.applicationName" -}}
-{{- default "pleey-app" .Values.global.applicationName | trunc 63 | trimSuffix "-" }}
-{{- end }}
+{{- define "pleey.backend.name" -}}
+{{- $name := default .Release.Name .Values.nameOverride -}}
+{{- if gt (len $name) 38 -}}
+{{- printf "%s-%s" ($name | trunc 29 | trimSuffix "-") ($name | sha256sum | trunc 8) -}}
+{{- else -}}{{- $name -}}{{- end -}}
+{{- end -}}
 
-{{- define "pleey.backend.applicationFullname" -}}
-{{- if .Values.global.fullnameOverride }}
-{{- .Values.global.fullnameOverride | trunc 63 | trimSuffix "-" }}
-{{- else }}
-{{- $name := include "pleey.backend.applicationName" . }}
-{{- if contains $name .Release.Name }}
-{{- .Release.Name | trunc 63 | trimSuffix "-" }}
-{{- else }}
-{{- printf "%s-%s" .Release.Name $name | trunc 63 | trimSuffix "-" }}
-{{- end }}
-{{- end }}
-{{- end }}
+{{- define "pleey.backend.selector" -}}
+app.kubernetes.io/instance: {{ .Release.Name | quote }}
+app.kubernetes.io/name: backend-http
+{{- end -}}
 
-{{- define "pleey.backend.fullname" -}}
-{{- printf "%s-backend" (include "pleey.backend.applicationFullname" .) | trunc 63 | trimSuffix "-" }}
-{{- end }}
+{{- define "pleey.backend.workerAutoscaling" -}}
+{{- $enabled := false -}}
+{{- range .Values.roles.worker.pools -}}
+{{- if .autoscaling -}}{{- $enabled = true -}}{{- end -}}
+{{- end -}}
+{{- if $enabled -}}true{{- end -}}
+{{- end -}}
 
-{{- define "pleey.backend.databaseFullname" -}}
-{{- default (printf "%s-postgres" (include "pleey.backend.applicationFullname" .)) .Values.database.cloudnativepg.clusterName | trunc 63 | trimSuffix "-" }}
-{{- end }}
+{{- define "pleey.backend.workerName" -}}
+{{- printf "%s-backend-worker-%s" (include "pleey.backend.name" .root) .pool -}}
+{{- end -}}
 
-{{- define "pleey.backend.appSecretName" -}}
-{{- printf "%s-app" (include "pleey.backend.applicationFullname" .) | trunc 63 | trimSuffix "-" }}
-{{- end }}
-
-{{- define "pleey.backend.databaseApplicationSecretName" -}}
-{{- printf "%s-app" (include "pleey.backend.databaseFullname" .) | trunc 63 | trimSuffix "-" }}
-{{- end }}
-
-{{- define "pleey.backend.chart" -}}
-{{- printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
-{{- end }}
-
-{{- define "pleey.backend.selectorLabels" -}}
-app.kubernetes.io/name: {{ include "pleey.backend.applicationName" . }}
-app.kubernetes.io/instance: {{ .Release.Name }}
-app.kubernetes.io/component: backend
-{{- end }}
+{{/* A previous binding must not supply a smaller queue set during a rollout. */}}
+{{- define "pleey.backend.workerBindings" -}}
+{{- $env := .root.Values.config.environment -}}
+{{- list (sortAlpha .queues) $env.PLEEY_CAPABILITY_MEDIA $env.PLEEY_CAPABILITY_IMPORTS | toJson | sha256sum | trunc 16 -}}
+{{- end -}}
 
 {{- define "pleey.backend.labels" -}}
-helm.sh/chart: {{ include "pleey.backend.chart" . }}
-app.kubernetes.io/name: {{ include "pleey.backend.applicationName" . }}
-app.kubernetes.io/instance: {{ .Release.Name }}
-app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+{{ include "pleey.backend.selector" . }}
+app.kubernetes.io/part-of: pleey
 app.kubernetes.io/managed-by: {{ .Release.Service }}
-app.kubernetes.io/part-of: {{ include "pleey.backend.applicationName" . }}
-app.kubernetes.io/component: backend
-{{- end }}
-
-{{- define "pleey.backend.namespace" -}}
-{{- .Release.Namespace -}}
-{{- end }}
-
-{{- define "pleey.backend.serviceAccountName" -}}
-{{- default (include "pleey.backend.applicationFullname" .) .Values.serviceAccount.name -}}
-{{- end }}
+helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | quote }}
+{{- end -}}
 
 {{- define "pleey.backend.image" -}}
-{{- $registry := default .Values.global.imageRegistry .Values.image.registry -}}
-{{- $repository := required "backend.image.repository is required" .Values.image.repository -}}
-{{- $tag := default .Chart.AppVersion .Values.image.tag -}}
-{{- $digest := default "" .Values.image.digest -}}
-{{- if $registry -}}
-{{- if $digest -}}{{- printf "%s/%s@%s" $registry $repository $digest -}}{{- else -}}{{- printf "%s/%s:%s" $registry $repository $tag -}}{{- end -}}
-{{- else -}}
-{{- if $digest -}}{{- printf "%s@%s" $repository $digest -}}{{- else -}}{{- printf "%s:%s" $repository $tag -}}{{- end -}}
-{{- end -}}
-{{- end }}
-
-{{- define "pleey.backend.imagePullPolicy" -}}
-{{- default (default "IfNotPresent" .Values.global.imagePullPolicy) .Values.image.pullPolicy }}
-{{- end }}
-
-{{- define "pleey.backend.imagePullSecrets" -}}
-{{- $secrets := concat (default list .Values.global.imagePullSecrets) (default list .Values.imagePullSecrets) -}}
-{{- if $secrets }}
-imagePullSecrets:
-{{- toYaml $secrets | nindent 2 }}
-{{- end }}
-{{- end }}
-
-{{- define "pleey.backend.jwtSecretName" -}}
-{{- default (include "pleey.backend.appSecretName" .) .Values.auth.existingSecret.name }}
-{{- end }}
-
-{{- define "pleey.backend.jwtSecretKey" -}}
-{{- default "JWT_SECRET" .Values.auth.existingSecret.jwtSecretKey }}
-{{- end }}
-
-{{- define "pleey.backend.jwtSecret" -}}
-{{- $secretName := include "pleey.backend.appSecretName" . -}}
-{{- $secret := lookup "v1" "Secret" (include "pleey.backend.namespace" .) $secretName -}}
-{{- if and $secret (hasKey $secret.data "JWT_SECRET") -}}
-{{- index $secret.data "JWT_SECRET" | b64dec -}}
-{{- else if .Values.auth.jwtSecret -}}
-{{- .Values.auth.jwtSecret -}}
-{{- else -}}
-{{- randAlphaNum 48 -}}
-{{- end -}}
-{{- end }}
-
-{{- define "pleey.backend.databaseProvider" -}}
-{{- if .Values.database.external.url -}}external{{- else -}}{{- default "cloudnativepg" .Values.database.provider -}}{{- end -}}
+{{- if .digest -}}{{ printf "%s@%s" .repository .digest }}{{- else -}}{{ printf "%s:%s" .repository .tag }}{{- end -}}
 {{- end -}}
 
-{{- define "pleey.backend.databaseSecretName" -}}
-{{- if eq (include "pleey.backend.databaseProvider" .) "cloudnativepg" -}}
-{{- include "pleey.backend.databaseApplicationSecretName" . -}}
-{{- else if .Values.database.external.existingSecret.name -}}
-{{- .Values.database.external.existingSecret.name -}}
-{{- else -}}
-{{- include "pleey.backend.appSecretName" . -}}
+{{- define "pleey.backend.security" -}}
+runAsNonRoot: true
+runAsUser: 1000
+runAsGroup: 1000
+fsGroup: 1000
+seccompProfile: {type: RuntimeDefault}
 {{- end -}}
-{{- end }}
 
-{{- define "pleey.backend.databaseSecretKey" -}}
-{{- if eq (include "pleey.backend.databaseProvider" .) "cloudnativepg" -}}
-uri
-{{- else if .Values.database.external.existingSecret.name -}}
-{{- .Values.database.external.existingSecret.key -}}
-{{- else -}}
-DATABASE_URL
+{{- define "pleey.backend.containerSecurity" -}}
+allowPrivilegeEscalation: false
+readOnlyRootFilesystem: true
+capabilities: {drop: [ALL]}
 {{- end -}}
-{{- end }}
 
-{{- define "pleey.backend.databaseUrl" -}}
-{{- if eq (include "pleey.backend.databaseProvider" .) "external" -}}
-{{- required "database.external.url is required when database.provider=external or database.external.url is set and no existing secret is provided" .Values.database.external.url -}}
-{{- else -}}
-{{- "" -}}
+{{- define "pleey.backend.roleSelector" -}}
+app.kubernetes.io/instance: {{ .root.Release.Name | quote }}
+app.kubernetes.io/name: backend-{{ .role }}
+{{- with .pool }}
+pleey.io/worker-pool: {{ . | quote }}
+{{- end }}
 {{- end -}}
-{{- end }}
 
-{{- define "pleey.backend.databaseWaitHost" -}}
-{{- if eq (include "pleey.backend.databaseProvider" .) "cloudnativepg" -}}
-{{- printf "%s-rw" (include "pleey.backend.databaseFullname" .) -}}
-{{- else -}}
-{{- .Values.database.external.host -}}
+{{- define "pleey.backend.roleSecrets" -}}
+{{- $keys := list "DATABASE_URL" -}}
+{{- $env := .root.Values.config.environment -}}
+{{- if has .role (list "http" "realtime" "bundle" "admin") -}}
+{{- $keys = append $keys "BETTER_AUTH_SECRET" -}}
 {{- end -}}
-{{- end }}
-
-{{- define "pleey.backend.databaseWaitPort" -}}
-{{- default 5432 .Values.database.external.port -}}
-{{- end }}
-
-{{- define "pleey.backend.valkeySecretName" -}}
-{{- if and (eq .Values.valkey.provider "external") .Values.valkey.external.existingSecret.name -}}
-{{- .Values.valkey.external.existingSecret.name -}}
-{{- else -}}
-{{- include "pleey.backend.appSecretName" . -}}
+{{- if and (eq $env.PLEEY_CAPABILITY_CAPTCHA "true") (has .role (list "http" "bundle")) -}}
+{{- $keys = concat $keys (list "CAP_SECRET" "VALKEY_URL") -}}
 {{- end -}}
-{{- end }}
-
-{{- define "pleey.backend.valkeySecretKey" -}}
-{{- if and (eq .Values.valkey.provider "external") .Values.valkey.external.existingSecret.name -}}
-{{- .Values.valkey.external.existingSecret.key -}}
-{{- else -}}
-VALKEY_URL
-{{- end -}}
-{{- end }}
-
-{{- define "pleey.backend.valkeyFullname" -}}
-{{- if .Values.valkey.fullnameOverride -}}
-{{- .Values.valkey.fullnameOverride | trunc 63 | trimSuffix "-" -}}
-{{- else -}}
-{{- $name := default "valkey" .Values.valkey.nameOverride -}}
-{{- if contains $name .Release.Name -}}
-{{- .Release.Name | trunc 63 | trimSuffix "-" -}}
-{{- else -}}
-{{- printf "%s-%s" .Release.Name $name | trunc 63 | trimSuffix "-" -}}
+{{- if eq $env.PLEEY_CAPABILITY_DISTRIBUTED_PARTIES "true" -}}
+{{- if has .role (list "http" "realtime") -}}{{- $keys = append $keys "VALKEY_URL" -}}{{- end -}}
+{{- if has .role (list "realtime" "coordination" "fleet-control") -}}{{- $keys = append $keys "FLEET_CONTROL_TOKEN" -}}{{- end -}}
+{{- if and (hasKey .root.Values.config.secrets "TEMPORAL_API_KEY") (or (has .role (list "realtime" "fleet-control")) (and (eq .role "worker") (has "coordination" .queues))) -}}
+{{- $keys = append $keys "TEMPORAL_API_KEY" -}}
 {{- end -}}
 {{- end -}}
-{{- end }}
-
-{{- define "pleey.backend.valkeyUrl" -}}
-{{- if eq .Values.valkey.provider "builtin" -}}
-{{- printf "redis://%s:%d" (include "pleey.backend.valkeyFullname" .) (int .Values.valkey.service.port) -}}
-{{- else -}}
-{{- required "valkey.external.url is required when valkey.provider=external and no existing secret is provided" .Values.valkey.external.url -}}
+{{- $storage := or (eq $env.PLEEY_CAPABILITY_MEDIA "true") (eq $env.PLEEY_CAPABILITY_IMPORTS "true") -}}
+{{- if and $storage (has .role (list "http" "worker" "bundle")) -}}
+{{- if or (ne .role "worker") (has "maintenance" .queues) (has "imports" .queues) (has "media" .queues) -}}
+{{- if eq $env.FILE_STORAGE_PROVIDER "s3" -}}
+{{- $keys = concat $keys (list "FILE_STORAGE_S3_ACCESS_KEY_ID" "FILE_STORAGE_S3_SECRET_ACCESS_KEY") -}}
 {{- end -}}
-{{- end }}
-
-{{- define "pleey.backend.jwtSecretMountPath" -}}
-/var/run/pleey-secrets/jwt
-{{- end }}
-
-{{- define "pleey.backend.jwtSecretFile" -}}
-{{- printf "%s/%s" (include "pleey.backend.jwtSecretMountPath" .) (include "pleey.backend.jwtSecretKey" .) -}}
-{{- end }}
-
-{{- define "pleey.backend.databaseSecretMountPath" -}}
-/var/run/pleey-secrets/database
-{{- end }}
-
-{{- define "pleey.backend.databaseSecretFile" -}}
-{{- printf "%s/%s" (include "pleey.backend.databaseSecretMountPath" .) (include "pleey.backend.databaseSecretKey" .) -}}
-{{- end }}
-
-{{- define "pleey.backend.valkeySecretMountPath" -}}
-/var/run/pleey-secrets/valkey
-{{- end }}
-
-{{- define "pleey.backend.valkeySecretFile" -}}
-{{- printf "%s/%s" (include "pleey.backend.valkeySecretMountPath" .) (include "pleey.backend.valkeySecretKey" .) -}}
-{{- end }}
-
-{{- define "pleey.backend.capSecretName" -}}
-{{- default (include "pleey.backend.appSecretName" .) .Values.captcha.existingSecret.name }}
-{{- end }}
-
-{{- define "pleey.backend.capSecret" -}}
-{{- $secret := lookup "v1" "Secret" (include "pleey.backend.namespace" .) (include "pleey.backend.appSecretName" .) -}}
-{{- if and $secret (hasKey $secret.data "CAP_SECRET") -}}
-{{- index $secret.data "CAP_SECRET" | b64dec -}}
-{{- else -}}
-{{- randAlphaNum 64 -}}
 {{- end -}}
+{{- end -}}
+{{- if and (eq .role "upgrade") (eq $env.FILE_STORAGE_PROVIDER "s3") -}}
+{{- range $name := list "FILE_STORAGE_S3_ACCESS_KEY_ID" "FILE_STORAGE_S3_SECRET_ACCESS_KEY" -}}
+{{- if hasKey $.root.Values.config.secrets $name -}}{{- $keys = append $keys $name -}}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $selected := dict -}}
+{{- range $name := uniq $keys -}}
+{{- $_ := set $selected $name (required (printf "backend.config.secrets.%s is required for %s" $name $.role) (index $.root.Values.config.secrets $name)) -}}
+{{- end -}}
+{{- if ne .role "upgrade" -}}
+{{- range $name := list "OTEL_EXPORTER_OTLP_HEADERS" "SMTP_USER" "SMTP_PASSWORD" -}}
+{{- if and (hasKey $.root.Values.config.secrets $name) (or (eq $name "OTEL_EXPORTER_OTLP_HEADERS") (and (eq $env.PLEEY_CAPABILITY_EMAIL "true") (or (eq $.role "bundle") (and (eq $.role "worker") (has "email" $.queues))))) -}}
+{{- $_ := set $selected $name (index $.root.Values.config.secrets $name) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{ toYaml $selected }}
+{{- end -}}
+
+{{- define "pleey.backend.environment" -}}
+{{- range $name, $value := .root.Values.config.environment }}
+{{- $concurrency := index (dict "MAIL_CONCURRENCY" "email" "IMPORT_CONCURRENCY" "imports" "MEDIA_PROCESSING_CONCURRENCY" "media" "COORDINATION_RELAY_CONCURRENCY" "coordination") $name | default "" }}
+{{- $injected := and (eq (default "" $.role) "coordination") (has $name (list "TEMPORAL_ADDRESS" "TEMPORAL_NAMESPACE" "TEMPORAL_TLS")) }}
+{{- if and (not $injected) (not (hasKey (default (dict) $.overrides) $concurrency)) }}
+- name: {{ $name }}
+  valueFrom:
+    configMapKeyRef:
+      name: {{ include "pleey.backend.name" $.root }}-backend-config
+      key: {{ $name }}
 {{- end }}
+{{- end }}
+{{- range $name, $secret := .secrets }}
+- name: {{ $name }}_FILE
+  value: {{ printf "/run/secrets/pleey/%s" $name | quote }}
+{{- end }}
+{{- end -}}
+
+{{- define "pleey.backend.roleLabels" -}}
+{{ include "pleey.backend.roleSelector" . }}
+app.kubernetes.io/part-of: pleey
+app.kubernetes.io/managed-by: {{ .root.Release.Service }}
+helm.sh/chart: {{ printf "%s-%s" .root.Chart.Name .root.Chart.Version | replace "+" "_" | quote }}
+{{- end -}}

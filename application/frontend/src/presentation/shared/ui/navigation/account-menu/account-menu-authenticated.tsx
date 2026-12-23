@@ -20,6 +20,7 @@ import {
 interface AccountMenuAuthenticatedProps {
   readonly appVersion?: string;
   readonly feedbackUrl: string;
+  readonly onNavigate: () => void;
   readonly onNavigateToProfile: () => void;
   readonly onSignOut: () => void;
   readonly onToggle: () => void;
@@ -31,6 +32,7 @@ interface AccountMenuAuthenticatedProps {
 export function AccountMenuAuthenticated({
   appVersion = '',
   feedbackUrl,
+  onNavigate,
   onNavigateToProfile,
   onSignOut,
   onToggle,
@@ -71,7 +73,7 @@ export function AccountMenuAuthenticated({
             </AccountMenuActionRow>
           </AccountMenuActionButton>
           <AccountMenuDivider />
-          <AccountMenuPreferencesPanel />
+          <AccountMenuPreferencesPanel onNavigate={onNavigate} />
           {normalizedAppVersion.length > 0 || normalizedFeedbackUrl.length > 0 ? (
             <>
               <AccountMenuDivider />

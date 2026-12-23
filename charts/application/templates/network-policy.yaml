@@ -1,48 +1,100 @@
 {{- if .Values.networkPolicy.enabled }}
+{{- $distributed := and .Values.backend.enabled (eq .Values.backend.config.environment.PLEEY_CAPABILITY_DISTRIBUTED_PARTIES "true") }}
+{{- $roles := list "pleey-test" "backend-admin" }}
+{{- if .Values.backend.enabled }}
+{{- range $name := list "http" "realtime" "worker" "bundle" "coordination" "fleet-control" }}
+{{- if (index $.Values.backend.roles $name).enabled }}{{- $roles = append $roles (printf "backend-%s" $name) }}{{- end }}
+{{- end }}
+{{- if .Values.backend.roles.upgrade.enabled }}{{- $roles = append $roles "upgrade" }}{{- end }}
+{{- end }}
+{{- if index .Values "frontend-web" "enabled" }}{{- $roles = append $roles "frontend-web" }}{{- end }}
+{{- range $role := $roles }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ include "pleey.fullname" . }}
-  labels:
-    {{- include "pleey.labels" . | nindent 4 }}
+  name: {{ include "pleey.name" $ }}-{{ $role }}
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/instance: {{ .Release.Name }}
-    matchExpressions:
-      - key: app.kubernetes.io/component
-        operator: NotIn
-        values:
-          - smtp
-  policyTypes:
-    - Ingress
-    - Egress
+      app.kubernetes.io/instance: {{ $.Release.Name | quote }}
+      app.kubernetes.io/name: {{ $role }}
+  policyTypes: [Ingress, Egress]
   ingress:
+    {{- if has $role (list "backend-http" "backend-realtime" "backend-bundle" "frontend-web") }}
+    - from:
+        {{- toYaml $.Values.networkPolicy.gatewayPeers | nindent 8 }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ $.Release.Name | quote }}
+              app.kubernetes.io/name: pleey-test
+      ports:
+        - protocol: TCP
+          port: {{ if eq $role "frontend-web" }}8080{{ else if eq $role "backend-realtime" }}3001{{ else }}3000{{ end }}
+        {{- if eq $role "backend-bundle" }}
+        - {protocol: TCP, port: 3001}
+        {{- end }}
+    {{- else if eq $role "backend-fleet-control" }}
     - from:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/instance: {{ .Release.Name }}
-    {{- if or .Values.frontend.enabled .Values.backend.enabled (eq (include "pleey.root.backendCloudnativepgOperatorEnabled" .) "true") }}
-    - ports:
-        {{- if .Values.frontend.enabled }}
-        - port: {{ include "pleey.frontend.targetPort" . }}
-          protocol: TCP
-        {{- end }}
-        {{- if .Values.backend.enabled }}
-        - port: {{ include "pleey.backend.targetPort" . }}
-          protocol: TCP
-        {{- end }}
-        {{- if eq (include "pleey.root.backendCloudnativepgOperatorEnabled" .) "true" }}
-        - port: 9443
-          protocol: TCP
-        {{- end }}
-    {{- end }}
-    {{- with .Values.networkPolicy.ingress }}
-    {{- toYaml . | nindent 4 }}
+              app.kubernetes.io/instance: {{ $.Release.Name | quote }}
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [backend-realtime, backend-coordination]
+      ports: [{protocol: TCP, port: 3000}]
+    {{- else }} []
     {{- end }}
   egress:
-    - {}
-    {{- with .Values.networkPolicy.egress }}
+    {{- if ne $role "frontend-web" }}
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    {{- end }}
+    {{- if or (hasPrefix "backend-" $role) (eq $role "upgrade") }}
+    {{- toYaml $.Values.networkPolicy.databaseEgress | nindent 4 }}
+    {{- end }}
+    {{- if and $distributed (has $role (list "backend-realtime" "backend-worker" "backend-coordination" "backend-fleet-control")) }}
+    {{- with $.Values.networkPolicy.temporalEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
+    {{- end }}
+    {{- if and $distributed (has $role (list "backend-realtime" "backend-coordination")) }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ $.Release.Name | quote }}
+              app.kubernetes.io/name: backend-fleet-control
+      ports: [{protocol: TCP, port: 3000}]
+    {{- end }}
+    {{- if eq $role "backend-fleet-control" }}
+    {{- toYaml $.Values.networkPolicy.fleetApiEgress | nindent 4 }}
+    - to:
+        {{- toYaml $.Values.networkPolicy.gatewayPeers | nindent 8 }}
+      ports: [{protocol: TCP, port: 80}, {protocol: TCP, port: 443}, {protocol: TCP, port: 8000}, {protocol: TCP, port: 8443}]
+    {{- end }}
+    {{- if has $role (list "backend-http" "backend-realtime" "backend-worker" "backend-bundle" "backend-coordination" "backend-fleet-control" "upgrade") }}
+    {{- with $.Values.networkPolicy.backendEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    {{- with $.Values.networkPolicy.externalEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    {{- else if eq $role "pleey-test" }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ $.Release.Name | quote }}
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [backend-http, backend-realtime, backend-bundle, frontend-web]
+      ports: [{protocol: TCP, port: 3000}, {protocol: TCP, port: 3001}, {protocol: TCP, port: 8080}]
+    {{- else if eq $role "frontend-web" }} []
+    {{- end }}
+---
+{{- end }}
 {{- end }}

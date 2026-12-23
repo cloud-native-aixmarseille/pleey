@@ -29,6 +29,3 @@ export const PROJECT_ERROR_DEFINITIONS: Readonly<Record<ProjectErrorCode, Domain
     messageKey: 'project.errors.updateFailed',
   },
 };
-
-export { ProjectCreateFailedError } from './project-create-failed-error';
-export { ProjectUpdateFailedError } from './project-update-failed-error';

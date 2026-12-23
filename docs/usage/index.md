@@ -12,6 +12,7 @@ Start guidance from the corresponding screen. Completed guides can be replayed.
 | Organization member        | Create and edit quiz and prediction content                    |
 | Organization owner/manager | Manage organization, projects, and member access               |
 
+- [Install Pleey](installation.md) ([Français](fr/installation.md))
 - [Workspace and game launch](dashboard.md)
 - [Host a party](host-party.md)
 - [Join a party](player-join.md)

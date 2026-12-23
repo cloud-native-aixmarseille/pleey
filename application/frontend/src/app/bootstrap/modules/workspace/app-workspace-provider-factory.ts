@@ -1,6 +1,7 @@
 import { inject, injectable } from 'inversify';
 import { createElement, type PropsWithChildren, type ReactNode } from 'react';
 import { GameTypeParser } from '../../../../application/game/types/shared/services/game-type-parser';
+import { MediaProcessingFacade } from '../../../../application/media/facades/media-processing.facade';
 import { OrganizationFormFacade } from '../../../../application/workspace/organizations/facades/organization-form.facade';
 import { ProjectFormFacade } from '../../../../application/workspace/projects/facades/project-form.facade';
 import { OrganizationIdentifier } from '../../../../application/workspace/shared/services/identifiers/organization-identifier';
@@ -26,6 +27,7 @@ export class AppWorkspaceProviderFactory extends BaseAppProviderFactory {
   readonly order = AppProviderOrder.WORKSPACE;
 
   constructor(
+    @inject(MediaProcessingFacade) private readonly mediaRecovery: MediaProcessingFacade,
     @inject(ThemeManagementFacade) private readonly themeManagementFacade: ThemeManagementFacade,
     @inject(GameTypeParser)
     private readonly gameTypeParser: GameTypeParser,
@@ -45,6 +47,7 @@ export class AppWorkspaceProviderFactory extends BaseAppProviderFactory {
 
   protected create(children: ReactNode): ReactNode {
     const dependencies: WorkspaceDependencies = {
+      mediaRecovery: this.mediaRecovery,
       themeManagementFacade: this.themeManagementFacade,
       gameTypeParser: this.gameTypeParser,
       organizationFormFacade: this.organizationFormFacade,

@@ -33,9 +33,9 @@ function ThemeStateProbe() {
 describe('provider', () => {
   it('keeps the mounted UI provider available to a reloaded consumer module', async () => {
     // Arrange: a versioned import reproduces a new module instance loaded during development.
-    const refreshedModulePath = './provider.tsx?context-regression';
     const { usePresentationThemeState: useRefreshedThemeState } = (await import(
-      /* @vite-ignore */ refreshedModulePath
+      // @ts-expect-error Vite supports versioned module URLs for this HMR regression.
+      './provider.tsx?context-regression'
     )) as typeof import('./provider');
 
     // Act

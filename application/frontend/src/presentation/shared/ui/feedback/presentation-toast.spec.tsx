@@ -4,6 +4,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderWithUiProvider } from '../../../../test-utils/render-with-ui-provider';
 import { usePresentationFeedbackChannel } from './use-presentation-feedback-channel';
 
+vi.mock('../../i18n/use-presentation-translation', async (importOriginal) => {
+  const { PresentationTranslationMockFactory } = await import(
+    'src/test-utils/mocks/presentation-translation-mock-factory'
+  );
+  return new PresentationTranslationMockFactory().createPartialModule(importOriginal);
+});
+
 function stubMatchMedia(matches: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({
     addEventListener: vi.fn(),

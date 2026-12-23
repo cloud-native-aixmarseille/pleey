@@ -40,12 +40,13 @@ If a change can alter how the system is structured, operated, or extended, it ne
 
 ## Registry
 
+ADRs 0028-0046 record the decisions adopted across the [six merged phases](../../plans/0027-0036-architecture-modernization/index.md#phase-validation). Acceptance dates use the first implementation commit on the main branch. Later extensions keep their own PR evidence. The [release checks](../../deployment/qualification.md) apply to each candidate.
+
 - 0001: [Adopt the current application stack](./0001-adopt-the-current-application-stack.md) - Accepted - 2026-08-15
 - 0002: [Use Clean Architecture with strict boundaries](./0002-use-clean-architecture-with-strict-boundaries.md) - Accepted - 2026-08-15
 - 0003: [Use an internal design system on top of Mantine](./0003-use-an-internal-design-system-on-top-of-mantine.md) - Accepted - 2026-08-15
 - 0004: [Use GraphQL for the primary API and Socket.IO for realtime](./0004-use-graphql-for-primary-api-and-socketio-for-realtime.md) - Accepted - 2026-08-15
 - 0005: [Adopt the current test strategy](./0005-adopt-the-current-test-strategy.md) - Accepted - 2026-08-15
-- 0006: [Use GraphQL subscriptions instead of custom stage-management event flows where useful](./0006-limit-graphql-subscriptions-to-secondary-realtime-surfaces.md) - Proposed - 2026-08-15
 - 0007: [Move play session settings to party-owned defaults](./0007-move-play-session-settings-to-party-owned-defaults.md) - Proposed - 2026-09-02
 - 0008: [Upgrade the backend to NestJS 12](./0008-upgrade-the-backend-to-nestjs-12.md) - Accepted - 2026-08-28
 - 0009: [Redesign account identity, recovery, sessions, and delivery](./0009-harden-identity-recovery-and-sessions.md) - Proposed - 2026-09-09
@@ -64,3 +65,22 @@ If a change can alter how the system is structured, operated, or extended, it ne
 - 0024: [Single-source end user documentation as code](./0024-single-source-end-user-documentation-as-code.md) - Accepted - 2026-11-17
 - 0025: [Share business error translations](./0025-share-business-error-translations.md) - Accepted - 2026-11-19
 - 0026: [Factorize create and update forms](./0026-factorize-create-and-update-forms.md) - Accepted - 2026-11-20
+- 0028: [Unify authentication with Better Auth](./0028-unify-authentication-with-better-auth.md) - Accepted - 2026-12-05
+- 0029: [Retain guest identities independently of party history](./0029-retain-guest-identities-independently-of-party-history.md) - Accepted - 2026-12-05
+- 0030: [Retain GraphQL for management](./0030-retain-graphql-for-management.md) - Accepted - 2026-12-05
+- 0031: [Use Colyseus for authoritative gameplay](./0031-use-colyseus-for-authoritative-gameplay.md) - Accepted - 2026-12-05
+- 0032: [Persist game commands and fence runtime ownership](./0032-persist-game-commands-and-fence-runtime-ownership.md) - Accepted - 2026-12-05
+- 0033: [Coordinate browser recovery with XState](./0033-coordinate-browser-recovery-with-xstate.md) - Accepted - 2026-12-05
+- 0034: [Release complete self-hosted production versions](./0034-release-complete-self-hosted-production-versions.md) - Accepted - 2026-12-03
+- 0035: [Operate game workers with safe drain and recovery](./0035-operate-game-workers-with-safe-drain-and-recovery.md) - Accepted - 2026-12-05
+- 0036: [Keep online gameplay lightweight and installation optional](./0036-add-an-installable-pwa-with-conservative-updates.md) - Accepted - 2026-12-05
+- 0037: [Configure optional product capabilities without deployment profiles](./0037-separate-product-capabilities-from-deployment-profiles.md) - Accepted - 2026-12-05
+- 0038: [Support PostgreSQL and PGlite with Drizzle and pg-boss](./0038-assess-embedded-and-server-database-backends.md) - Accepted - 2026-12-05 - Persistent PGlite superseded by [ADR 0043](./0043-require-postgresql-for-production-persistence.md)
+- 0039: [Use one backend codebase with independently deployable entrypoints](./0039-separate-management-and-game-runtimes-in-one-workspace.md) - Accepted - 2026-12-03
+- 0040: [Sequence complete modernization cutovers](./0040-sequence-complete-modernization-cutovers.md) - Accepted - 2026-12-03
+- 0041: [Rebuild Helm delivery with explicit ownership and tested contracts](./0041-rebuild-helm-delivery-with-explicit-ownership.md) - Accepted - 2026-12-03
+- 0042: [Review backend feature and runtime boundaries](./0042-review-backend-feature-and-runtime-boundaries.md) - Accepted - 2026-12-03
+- 0043: [Require PostgreSQL for production persistence](./0043-require-postgresql-for-production-persistence.md) - Accepted - 2026-12-05
+- 0044: [Isolate release migrations from serving code](./0044-isolate-release-migrations-from-serving-code.md) - Accepted - 2026-12-07
+- 0045: [Enforce business rule ownership](./0045-enforce-business-rule-ownership.md) - Accepted - 2026-12-07
+- 0046: [Enforce business module ownership](./0046-enforce-business-module-ownership.md) - Accepted - 2026-12-07

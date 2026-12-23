@@ -9,14 +9,10 @@ function resolveFrontendRoot() {
     path.join(process.cwd(), "application/frontend"),
   ];
 
-  const frontendRoot = candidates.find((candidate) =>
-    fs.existsSync(path.join(candidate, "src/presentation")),
-  );
+  const frontendRoot = candidates.find((candidate) => fs.existsSync(path.join(candidate, "src/presentation")));
 
   if (!frontendRoot) {
-    throw new Error(
-      `Unable to locate frontend presentation root from candidates: ${candidates.join(", ")}`,
-    );
+    throw new Error(`Unable to locate frontend presentation root from candidates: ${candidates.join(", ")}`);
   }
 
   return frontendRoot;
@@ -122,7 +118,9 @@ export function runFrontendCreateEditFactorizationCheck() {
 
   console.error("Frontend create/edit form factorization guard failed:");
   for (const violation of violations) {
-    console.error(`- ${toFrontendRelative(violation.createFilePath)} and ${toFrontendRelative(violation.peerFilePath)} define a parallel create/edit form pair without a shared companion form/state file.`);
+    console.error(
+      `- ${toFrontendRelative(violation.createFilePath)} and ${toFrontendRelative(violation.peerFilePath)} define a parallel create/edit form pair without a shared companion form/state file.`,
+    );
     console.error(
       `  Add a shared ${violation.resourceName}-form-dialog.tsx and use-${violation.resourceName}-form-dialog-state.ts, or add an explicit exemption token '${EXEMPTION_TOKEN}' with rationale.`,
     );

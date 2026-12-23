@@ -1,5 +1,5 @@
+import type { PaginatedResult, PaginationQuery } from '@pleey/domain/pagination';
 import type { PartySettings } from '@pleey/domain/party';
-import type { PaginatedResult, PaginationQuery } from '@pleey/domain/shared/primitives';
 import type { ThemeId } from '@pleey/domain/theme';
 import type { OrganizationId } from '../../organization/entities/organization';
 import type { Project, ProjectId } from '../entities/project';

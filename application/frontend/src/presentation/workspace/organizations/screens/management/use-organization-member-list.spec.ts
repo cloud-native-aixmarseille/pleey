@@ -1,4 +1,4 @@
-import type { PaginatedResult } from '@pleey/domain/shared/primitives';
+import type { PaginatedResult } from '@pleey/domain/pagination';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { OrganizationMember } from '../../../../../domains/organization/entities/organization-member';
@@ -6,6 +6,13 @@ import { OrganizationFixtureFactory } from '../../../../../test-utils/fixtures/o
 import { OrganizationScreenFixtureFactory } from '../../../../../test-utils/fixtures/organization-screen-fixture-factory';
 import { usePresentationFeedbackChannel } from '../../../../shared/ui/feedback/use-presentation-feedback-channel';
 import { useOrganizationMemberList } from './use-organization-member-list';
+
+vi.mock('../../../../shared/i18n/use-presentation-translation', async (importOriginal) => {
+  const { PresentationTranslationMockFactory } = await import(
+    'src/test-utils/mocks/presentation-translation-mock-factory'
+  );
+  return new PresentationTranslationMockFactory().createPartialModule(importOriginal);
+});
 
 const organizations = new OrganizationFixtureFactory();
 const fixtures = new OrganizationScreenFixtureFactory();

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { StorageKey } from '../../domains/shared/value-objects/storage-key';
+import { ThemeDraftPolicy } from '../../domains/theme/services/theme-draft-policy';
 import { ThemeFixtureFactory } from '../../test-utils/fixtures/theme-fixture-factory';
 import { StoragePortMockFactory } from '../../test-utils/mocks/storage-port-mock-factory';
 import { PersistedThemeDraftAdapter } from './persisted-theme-draft.adapter';
@@ -10,7 +11,7 @@ const scope = { userId: 'user-1', organizationId: 'organization-1', themeId: 'ne
 describe('PersistedThemeDraftAdapter', () => {
   it('recovers incomplete edits and their source revision only in the matching scope', () => {
     // Arrange
-    const adapter = new PersistedThemeDraftAdapter(storageFactory.create());
+    const adapter = new PersistedThemeDraftAdapter(storageFactory.create(), new ThemeDraftPolicy());
     const draft = {
       document: fixtures.createDocument({ name: '', overrides: { radius: { panel: '1' } } }),
       sourceRevision: 2,
@@ -26,7 +27,7 @@ describe('PersistedThemeDraftAdapter', () => {
   });
   it('discards expired drafts', () => {
     // Arrange
-    const adapter = new PersistedThemeDraftAdapter(storageFactory.create());
+    const adapter = new PersistedThemeDraftAdapter(storageFactory.create(), new ThemeDraftPolicy());
     adapter.write(scope, {
       document: fixtures.createDocument(),
       sourceRevision: null,
@@ -41,7 +42,10 @@ describe('PersistedThemeDraftAdapter', () => {
     'ignores malformed storage %s',
     (raw) => {
       // Arrange
-      const adapter = new PersistedThemeDraftAdapter(storageFactory.create({ [StorageKey.THEME_DRAFTS]: raw }));
+      const adapter = new PersistedThemeDraftAdapter(
+        storageFactory.create({ [StorageKey.THEME_DRAFTS]: raw }),
+        new ThemeDraftPolicy(),
+      );
       // Act
       const draft = adapter.read(scope);
       // Assert
@@ -54,7 +58,7 @@ describe('PersistedThemeDraftAdapter', () => {
     vi.mocked(storage.setItem).mockImplementation(() => {
       throw new Error('Quota exceeded');
     });
-    const adapter = new PersistedThemeDraftAdapter(storage);
+    const adapter = new PersistedThemeDraftAdapter(storage, new ThemeDraftPolicy());
     // Act
     const persisted = adapter.write(scope, {
       document: fixtures.createDocument(),
@@ -66,7 +70,7 @@ describe('PersistedThemeDraftAdapter', () => {
   });
   it('removes the requested draft while preserving another theme', () => {
     // Arrange
-    const adapter = new PersistedThemeDraftAdapter(storageFactory.create());
+    const adapter = new PersistedThemeDraftAdapter(storageFactory.create(), new ThemeDraftPolicy());
     const draft = { document: fixtures.createDocument(), sourceRevision: null, updatedAt: Date.now() };
     adapter.write(scope, draft);
     adapter.write({ ...scope, themeId: 'other' }, draft);

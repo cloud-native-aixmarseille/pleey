@@ -2,23 +2,34 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type BrowserContext, type Page, test } from "@playwright/test";
-import type { UiThemeSeed } from "../../../application/frontend/src/presentation/shared/ui/foundation/ui-theme-contract";
-import { loginViaApi, resolveGraphqlUrl } from "../helpers/auth";
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import {
+  createUiThemeCssVariables,
+  createUiThemeTokens,
+  cyberArcadeThemeSeed,
+  solarGridThemeSeed,
+} from "@pleey/frontend-web/testing/theme";
+import { loginViaApi, publicOrigin, resolveGraphqlUrl } from "../helpers/auth";
 
 const root = fs.existsSync("/repository/scripts") ? "/repository" : path.resolve(__dirname, "../../..");
-// The generator and browser checks discover the same co-located manifests.
-
-const assets = path.join(root, "docs/usage/assets");
 const capture = process.env.USAGE_CAPTURE === "1";
 const fixedCaptureTimestamp = Date.parse("2026-11-18T11:39:00.000Z");
 const fixedCaptureTime = new Date(fixedCaptureTimestamp);
-const fixedGuestAvatarSeed = "01974c4e-3e24-7c39-ae9f-5e0b8f7b2c31";
 const fixedMathRandomSeed = 0x6d2b79f5;
 
-async function stabilizeCaptureContext(context: BrowserContext) {
+async function stabilizeCaptureContext(context: BrowserContext, guestAvatars: Map<string, string>) {
+  if (capture) {
+    // Keep each guest recognizable across the preview, host and player screens without fixing session UUIDs.
+    await context.route("**/api/avatars/guests/preview/*", (route) => {
+      const url = new URL(route.request().url());
+      const seed = guestAvatars.get(url.pathname) ?? `guide-guest-${guestAvatars.size + 1}`;
+      guestAvatars.set(url.pathname, seed);
+      url.pathname = `/api/avatars/guests/preview/${seed}`;
+      return route.continue({ url: url.href });
+    });
+  }
   await context.addInitScript(
-    ({ fixedSeed, fixedNow, randomSeed }) => {
+    ({ fixedNow, randomSeed }) => {
       function defineStableGlobalValue(target: object, key: string, value: unknown) {
         const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
         if (!descriptor || descriptor.configurable) {
@@ -39,23 +50,17 @@ async function stabilizeCaptureContext(context: BrowserContext) {
 
       defineStableGlobalValue(Math, "random", () => nextDeterministicRandom());
       defineStableGlobalValue(Date, "now", () => fixedNow);
-
-      Object.defineProperty(globalThis.crypto, "randomUUID", {
-        configurable: true,
-        value: () => fixedSeed,
-      });
     },
     {
-      fixedSeed: fixedGuestAvatarSeed,
       fixedNow: fixedCaptureTimestamp,
       randomSeed: fixedMathRandomSeed,
     },
   );
 }
 
-async function graphql(page: Page, token: string, query: string, variables = {}) {
+async function graphql(page: Page, query: string, variables = {}) {
   const response = await page.request.post(resolveGraphqlUrl(), {
-    headers: { authorization: `Bearer ${token}`, "apollo-require-preflight": "true" },
+    headers: { origin: publicOrigin(), "apollo-require-preflight": "true" },
     data: { query, variables },
   });
   const payload = await response.json();
@@ -65,18 +70,19 @@ async function graphql(page: Page, token: string, query: string, variables = {})
 
 test("all user guides resolve real routes, localized copy and targets, with accessible tours", async ({ browser }) => {
   test.setTimeout(120_000);
-  const { loadDataModule, readUsageModel, translate } = await import(
-    path.join(root, "scripts/usage-reference-model.mjs")
-  );
-  const { guides, resources } = readUsageModel(root);
+  const { readUsageModel, translate } = await import(path.join(root, "scripts/usage-reference-model.mjs"));
+  const model = readUsageModel(root);
+  const { guides, resources } = model;
   const { usageScreenshotSourceHash, checkUsageScreenshots } = await import(
     path.join(root, "scripts/check-usage-screenshots.mjs")
   );
-  if (!capture) checkUsageScreenshots(root);
+  if (!capture) checkUsageScreenshots(root, model);
+  const guestAvatars = new Map<string, string>();
   const snapshots: Record<string, string> = {};
-  fs.mkdirSync(assets, { recursive: true });
   for (const locale of ["en", "fr"]) {
     const context = await browser.newContext({
+      baseURL: process.env.BASE_URL,
+      ignoreHTTPSErrors: process.env.E2E_IGNORE_HTTPS_ERRORS === "true",
       viewport: { width: 1280, height: 900 },
       locale,
       reducedMotion: "reduce",
@@ -84,31 +90,29 @@ test("all user guides resolve real routes, localized copy and targets, with acce
       colorScheme: "light",
       deviceScaleFactor: 1,
     });
-    await stabilizeCaptureContext(context);
+    await stabilizeCaptureContext(context, guestAvatars);
     const page = await context.newPage();
     await page.clock.setFixedTime(fixedCaptureTime);
     await page.addStyleTag({ content: "textarea, input { caret-color: transparent !important; }" });
-    const { accessToken } = await loginViaApi(page, {
+    await loginViaApi(page, {
       email: process.env.E2E_ADMIN_EMAIL ?? "admin@pleey.com",
       password: process.env.E2E_ADMIN_PASSWORD ?? "admin123",
     });
-    const { myOrganizations } = await graphql(page, accessToken, "query { myOrganizations { items { id name } } }");
+    const { myOrganizations } = await graphql(page, "query { myOrganizations { items { id name } } }");
     const organizationId = myOrganizations.items.find((item: { name: string }) => item.name === "Arcade Labs")?.id;
     if (!organizationId) throw new Error("Documentation checks require the isolated seeded stack.");
     const { organizationProjects } = await graphql(
       page,
-      accessToken,
       "query($id: ID!) { organizationProjects(input: { organizationId: $id }) { items { id } } }",
       { id: organizationId },
     );
     const projectId = organizationProjects.items[0].id;
     const { projectGames } = await graphql(
       page,
-      accessToken,
       "query($id: ID!) { projectGames(input: { projectId: $id }) { items { gameId type gameTypeId } } }",
       { id: projectId },
     );
-    const { listParties } = await graphql(page, accessToken, "query { listParties { items { partyId pin } } }");
+    const { listParties } = await graphql(page, "query { listParties { items { partyId pin } } }");
     const party = listParties.items.find((item: { pin: string }) => item.pin === "123456");
     const parameters: Record<string, string> = {
       organizationId,
@@ -133,6 +137,8 @@ test("all user guides resolve real routes, localized copy and targets, with acce
       if (guide.id.startsWith("player-")) {
         if (!playerPage) {
           const playerContext = await browser.newContext({
+            baseURL: process.env.BASE_URL,
+            ignoreHTTPSErrors: process.env.E2E_IGNORE_HTTPS_ERRORS === "true",
             viewport: { width: 1280, height: 900 },
             locale,
             reducedMotion: "reduce",
@@ -140,7 +146,7 @@ test("all user guides resolve real routes, localized copy and targets, with acce
             colorScheme: "light",
             deviceScaleFactor: 1,
           });
-          await stabilizeCaptureContext(playerContext);
+          await stabilizeCaptureContext(playerContext, guestAvatars);
           playerPage = await playerContext.newPage();
           await playerPage.clock.setFixedTime(fixedCaptureTime);
           await playerPage.addStyleTag({ content: "textarea, input { caret-color: transparent !important; }" });
@@ -165,33 +171,36 @@ test("all user guides resolve real routes, localized copy and targets, with acce
       expect(launchBox?.width).toBeLessThanOrEqual(48);
       expect(launchBox?.height).toBeGreaterThanOrEqual(44);
       for (const step of guide.steps) {
-        if (step.anchor === 'authoring-editor') {
-          if (guide.id === 'quiz-authoring')
-            await targetPage.getByText('What is the capital of France?', { exact: true }).first().click();
-          if (guide.id === 'prediction-authoring')
-            await targetPage.getByText('Which team will win the opening match?', { exact: true }).first().click();
+        if (step.anchor === "authoring-editor") {
+          if (guide.id === "quiz-authoring")
+            await targetPage.getByText("What is the capital of France?", { exact: true }).first().click();
+          if (guide.id === "prediction-authoring")
+            await targetPage.getByText("Which team will win the opening match?", { exact: true }).first().click();
         }
-        if (guide.id === 'dashboard-home' && ['workspace', 'create-party', 'launch'].includes(step.anchor))
-          await targetPage.getByText('General Knowledge - Sample').first().click();
+        if (guide.id === "dashboard-home" && ["workspace", "create-party", "launch"].includes(step.anchor))
+          await targetPage.getByText("General Knowledge - Sample").first().click();
         const target = targetPage.locator(`[data-tour="${step.anchor}"]`);
         await expect(target).toHaveCount(1);
         await expect(target).toBeVisible();
+        if (!capture) continue;
         await target.scrollIntoViewIfNeeded();
         await targetPage.mouse.move(0, 0);
         await targetPage.evaluate(() => {
           if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         });
         await targetPage.evaluate(() => document.fonts.ready);
+        await target
+          .locator("img:visible")
+          .evaluateAll((images) => Promise.all(images.map((image) => (image as HTMLImageElement).decode())));
         const file = `${guide.id}-${step.anchor}-${locale}.png`;
-        if (capture)
-          await target.screenshot({
-            path: path.join(assets, file),
-            animations: "disabled",
-            style: "[data-app-shell-header] { visibility: hidden !important; }",
-          });
-        else expect(fs.existsSync(path.join(assets, file)), `Missing screenshot ${file}`).toBe(true);
+        const image = await target.screenshot({
+          animations: "disabled",
+          style: "[data-app-shell-header] { visibility: hidden !important; }",
+        });
+        // Allow sparse glyph-edge noise (at most one pixel in 20,000), even on large targets.
+        expect(image).toMatchSnapshot(file, { threshold: 0.02, maxDiffPixelRatio: 0.00005 });
         snapshots[file] = createHash("sha256")
-          .update(fs.readFileSync(path.join(assets, file)))
+          .update(fs.readFileSync(test.info().snapshotPath(file)))
           .digest("hex");
       }
       await launch.click();
@@ -226,22 +235,18 @@ test("all user guides resolve real routes, localized copy and targets, with acce
     }
     if (locale === "en") {
       // Exercise the overlay's token contract without creating or changing saved themes.
-      const foundation = path.join(root, "application/frontend/src/presentation/shared/ui/foundation");
-      const { createUiThemeTokens, createUiThemeCssVariables } = loadDataModule(
-        path.join(foundation, "ui-theme-tokens.ts"),
-      );
-      for (const theme of ["cyber-arcade", "solar-grid"]) {
-        const seed = Object.values(loadDataModule(path.join(foundation, `${theme}-theme.ts`))).find(
-          (value) => value !== null && typeof value === "object" && "colorScales" in value,
-        ) as UiThemeSeed;
-        for (const scheme of ["dark", "light"]) {
+      for (const seed of [cyberArcadeThemeSeed, solarGridThemeSeed]) {
+        const theme = seed.id;
+        for (const scheme of ["dark", "light"] as const) {
           await test.step(`${theme}, ${scheme}, ${scheme === "light" ? "phone" : "desktop"}`, async () => {
             const viewport = { width: scheme === "light" ? 320 : 1280, height: scheme === "light" ? 740 : 900 };
             await page.setViewportSize(viewport);
-            const variables = createUiThemeCssVariables(createUiThemeTokens(seed, scheme), true);
-            seed.colorScales.accent.forEach((color: string, index: number) => {
-              variables[`--mantine-color-brand-${index}`] = color;
-            });
+            const variables = {
+              ...createUiThemeCssVariables(createUiThemeTokens(seed, scheme), true),
+              ...Object.fromEntries(
+                seed.colorScales.accent.map((color, index) => [`--mantine-color-brand-${index}`, color]),
+              ),
+            };
             await page.evaluate(
               ({ variables, scheme }) => {
                 for (const element of [
@@ -282,7 +287,7 @@ test("all user guides resolve real routes, localized copy and targets, with acce
   }
   if (capture)
     fs.writeFileSync(
-      path.join(assets, "manifest.json"),
-      JSON.stringify({ sourceHash: usageScreenshotSourceHash(root), screenshots: snapshots }, null, 2) + "\n",
+      test.info().snapshotPath("manifest.json"),
+      JSON.stringify({ sourceHash: usageScreenshotSourceHash(root, model), screenshots: snapshots }, null, 2) + "\n",
     );
 });

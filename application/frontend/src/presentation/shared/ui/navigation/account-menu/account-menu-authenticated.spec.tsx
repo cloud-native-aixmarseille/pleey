@@ -33,6 +33,7 @@ describe('AccountMenuAuthenticated', () => {
       <AccountMenuAuthenticated
         appVersion=""
         feedbackUrl="https://example.com/feedback"
+        onNavigate={vi.fn()}
         onNavigateToProfile={vi.fn()}
         onSignOut={vi.fn()}
         onToggle={onToggle}
@@ -62,6 +63,7 @@ describe('AccountMenuAuthenticated', () => {
       <AccountMenuAuthenticated
         appVersion="1.2.3"
         feedbackUrl="https://example.com/feedback"
+        onNavigate={vi.fn()}
         onNavigateToProfile={onNavigateToProfile}
         onSignOut={onSignOut}
         onToggle={vi.fn()}
@@ -91,6 +93,7 @@ describe('AccountMenuAuthenticated', () => {
       <AccountMenuAuthenticated
         appVersion="  "
         feedbackUrl="https://example.com/feedback"
+        onNavigate={vi.fn()}
         onNavigateToProfile={vi.fn()}
         onSignOut={vi.fn()}
         onToggle={vi.fn()}
@@ -110,6 +113,7 @@ describe('AccountMenuAuthenticated', () => {
       <AccountMenuAuthenticated
         appVersion="1.2.3"
         feedbackUrl="  "
+        onNavigate={vi.fn()}
         onNavigateToProfile={vi.fn()}
         onSignOut={vi.fn()}
         onToggle={vi.fn()}

@@ -1,0 +1,93 @@
+{
+  "name": "@pleey/backend-http",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Pleey backend http",
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "files": [
+    "dist/**",
+    "!dist/**/*.spec.*",
+    "!dist/test-utils/**",
+    "!dist/exports/testing.*",
+    "src/i18n/**"
+  ],
+  "exports": {
+    "./testing": {
+      "pleey-source": "./src/exports/testing.ts"
+    },
+    "./runtime": {
+      "pleey-source": "./src/runtime.ts",
+      "types": "./dist/runtime.d.ts",
+      "default": "./dist/runtime.js"
+    },
+    "./configuration": {
+      "pleey-source": "./src/configuration.ts",
+      "types": "./dist/configuration.d.ts",
+      "default": "./dist/configuration.js"
+    },
+    "./i18n/en/auth.json": "./dist/i18n/en/auth.json"
+  },
+  "scripts": {
+    "build": "nest build && node ../../../../../scripts/assemble-backend-translations.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node ../../../../../scripts/assemble-backend-translations.mjs && vitest run",
+    "test:ci": "node ../../../../../scripts/assemble-backend-translations.mjs && vitest run --reporter=default --reporter=junit --outputFile.junit=junit.xml --coverage.enabled --coverage.reporter=lcov --coverage.reporter=text",
+    "test:watch": "node ../../../../../scripts/assemble-backend-translations.mjs && vitest --watch",
+    "lint:guards": "node ../../../../../scripts/lint-backend-package.mjs backend-http",
+    "lint:ci": "pnpm lint:guards && pnpm typecheck && biome ci --config-path biome.json --error-on-warnings .",
+    "lint:fix": "biome check --config-path biome.json --write --error-on-warnings .",
+    "format": "biome format --config-path biome.json --write .",
+    "generate:schema": "node dist/generate-schema.js"
+  },
+  "dependencies": {
+    "@nestjs/apollo": "^14.2.2",
+    "@nestjs/common": "^12.7.2",
+    "@nestjs/core": "^12.7.2",
+    "@nestjs/graphql": "^14.2.2",
+    "@nestjs/terminus": "^12.2.1",
+    "@pleey/backend-bootstrap": "workspace:*",
+    "@pleey/backend-configuration": "workspace:*",
+    "@pleey/backend-database": "workspace:*",
+    "@pleey/backend-games": "workspace:*",
+    "@pleey/backend-identity": "workspace:*",
+    "@pleey/backend-media": "workspace:*",
+    "@pleey/backend-parties": "workspace:*",
+    "@pleey/backend-primitives": "workspace:*",
+    "@pleey/backend-themes": "workspace:*",
+    "@pleey/backend-workspaces": "workspace:*",
+    "@pleey/domain": "workspace:*",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "express": "5.3.0",
+    "graphql": "^16.15.0",
+    "graphql-upload-minimal": "^2.0.0",
+    "nestjs-i18n": "^10.8.5",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7",
+    "@as-integrations/express5": "^1.1.2",
+    "graphql-ws": "^6.5.0",
+    "@nestjs/platform-node": "^12.7.2",
+    "@thallesp/nestjs-better-auth": "^2.8.1",
+    "better-auth": "^1.7.30",
+    "@pleey/backend-jobs": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "@pleey/backend-capabilities": "workspace:*",
+    "@pleey/backend-file-storage": "workspace:*",
+    "range-parser": "^2.0.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@nestjs/cli": "^12.0.15",
+    "@nestjs/schematics": "^12.0.17",
+    "@nestjs/testing": "^12.7.2",
+    "@types/node": "^26.6.12",
+    "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "supertest": "^7.3.2",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

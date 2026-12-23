@@ -1,6 +1,6 @@
 import { createContext, createElement, type ReactNode, useContext } from 'react';
 import type { GuideTourFacade } from '../../../application/guide/facades/guide-tour.facade';
-import { PresentationRuntimeDependencyProviderRequiredError } from '../../../domains/shared/errors/presentation-context-error-code';
+import { PresentationRuntimeDependencyProviderRequiredError } from '../../../domains/shared/errors/presentation-runtime-dependency-provider-required-error.js';
 
 const GuideContext = createContext<GuideTourFacade | null>(null);
 export function provideGuide(children: ReactNode, value: GuideTourFacade) {

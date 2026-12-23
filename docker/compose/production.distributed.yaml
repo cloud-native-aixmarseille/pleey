@@ -1,0 +1,165 @@
+---
+# Optional distributed parties. The base production installation remains service-minimal.
+x-runtime: &runtime
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  stop_grace_period: 45s
+  tmpfs: ["/tmp:rw,nosuid,nodev,size=64m"]
+  networks: [application]
+  mem_limit: 512m
+  cpus: 1
+  pids_limit: 128
+x-coordination: &coordination
+  PLEEY_CAPABILITY_DISTRIBUTED_PARTIES: "true"
+  TEMPORAL_ADDRESS: ${PLEEY_TEMPORAL_ADDRESS:-temporal:7233}
+  TEMPORAL_NAMESPACE: ${PLEEY_TEMPORAL_NAMESPACE:-pleey}
+  TEMPORAL_TLS: ${PLEEY_TEMPORAL_TLS:-false}
+  TEMPORAL_DEPLOYMENT_NAME: ${PLEEY_TEMPORAL_DEPLOYMENT_NAME:-${COMPOSE_PROJECT_NAME:-pleey}-coordination}
+  TEMPORAL_WORKER_BUILD_ID: ${PLEEY_RELEASE_VERSION:?Use the release compose.images.env}
+  FLEET_CONTROL_URL: http://backend-fleet-control:3000
+  FLEET_CONTROL_TOKEN_FILE: /run/secrets/fleet-control-token
+  OTEL_CONSOLE_DIAGNOSTICS_ENABLED: "false"
+  OTEL_CONSOLE_EXPORTERS_ENABLED: "false"
+  OTEL_CONSOLE_LOGS_ENABLED: "true"
+services:
+  backend-http:
+    environment:
+      PLEEY_CAPABILITY_DISTRIBUTED_PARTIES: "true"
+  backend-worker:
+    environment:
+      PLEEY_CAPABILITY_DISTRIBUTED_PARTIES: "true"
+  backend-realtime:
+    environment:
+      <<: *coordination
+      VALKEY_URL_FILE: /run/secrets/valkey-url
+    secrets: [fleet-control-token, valkey-url]
+    deploy:
+      replicas: ${PLEEY_REALTIME_REPLICAS:-2}
+    pre_stop:
+      - command:
+          [node, node_modules/@pleey/backend-realtime/dist/commands/pre-stop.js]
+    depends_on:
+      backend-worker-coordination:
+        condition: service_healthy
+      backend-coordination:
+        condition: service_started
+        required: false
+      backend-fleet-control:
+        condition: service_healthy
+      gateway:
+        condition: service_healthy
+      temporal-namespace:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+  backend-coordination:
+    <<: *runtime
+    image: ${PLEEY_BACKEND_COORDINATION_IMAGE:?Use the release compose.images.env}
+    environment:
+      <<: *coordination
+      DATABASE_URL_FILE: /run/secrets/database-url
+      DATABASE_MAX_CONNECTIONS: "2"
+    secrets: [database-url, fleet-control-token]
+    # The release command runs immutable one-off versions and retains required old pollers.
+    deploy:
+      replicas: 0
+    depends_on:
+      temporal-namespace:
+        condition: service_completed_successfully
+  backend-worker-coordination:
+    <<: *runtime
+    image: ${PLEEY_BACKEND_WORKER_IMAGE:?Use the release compose.images.env}
+    environment:
+      <<: *coordination
+      DATABASE_URL_FILE: /run/secrets/database-url
+      DATABASE_MAX_CONNECTIONS: "3"
+      WORKER_QUEUES: coordination
+    secrets: [database-url, fleet-control-token]
+    depends_on:
+      upgrade:
+        condition: service_completed_successfully
+      temporal-namespace:
+        condition: service_completed_successfully
+  backend-fleet-control:
+    <<: *runtime
+    image: ${PLEEY_BACKEND_FLEET_CONTROL_IMAGE:?Use the release compose.images.env}
+    networks: [application, proxy]
+    group_add: ["${PLEEY_DOCKER_SOCKET_GID:?Set the Docker socket group ID}"]
+    environment:
+      <<: *coordination
+      DATABASE_URL_FILE: /run/secrets/database-url
+      DATABASE_MAX_CONNECTIONS: "5"
+      FRONTEND_URL: ${PLEEY_PUBLIC_ORIGIN:?Set the public HTTPS origin}
+      FLEET_ROUTE_PROBE_ORIGIN: https://${PLEEY_HOST}:8443
+      FLEET_PLATFORM: compose
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-pleey}
+      FLEET_COMPOSE_NETWORK: ${COMPOSE_PROJECT_NAME:-pleey}_proxy
+      FLEET_ROUTES_DIRECTORY: /var/lib/pleey/routes
+    secrets: [database-url, fleet-control-token]
+    volumes:
+      - ${PLEEY_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+      - realtime-routes:/var/lib/pleey/routes
+    depends_on:
+      upgrade:
+        condition: service_completed_successfully
+      temporal-namespace:
+        condition: service_completed_successfully
+  gateway:
+    command:
+      - --entrypoints.web.address=:8080
+      - --entrypoints.websecure.address=:8443
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --providers.file.watch=true
+      - --ping=true
+      - --entrypoints.traefik.address=:8082
+      - --ping.entrypoint=traefik
+    configs: !override
+      - source: gateway-routes
+        target: /etc/traefik/dynamic/base.yaml
+    volumes:
+      - realtime-routes:/etc/traefik/dynamic:ro
+    networks:
+      proxy:
+        aliases: ["${PLEEY_HOST}"]
+    depends_on: !override
+      backend-fleet-control:
+        condition: service_started
+      frontend-web:
+        condition: service_healthy
+  temporal-databases:
+    extends:
+      file: temporal.yaml
+      service: temporal-databases
+
+  temporal-schema:
+    extends:
+      file: temporal.yaml
+      service: temporal-schema
+
+  temporal:
+    extends:
+      file: temporal.yaml
+      service: temporal
+
+  temporal-namespace:
+    extends:
+      file: temporal.yaml
+      service: temporal-namespace
+
+  valkey:
+    extends:
+      file: production.captcha.yaml
+      service: valkey
+secrets:
+  fleet-control-token:
+    file: ${PLEEY_SECRETS_DIRECTORY}/fleet-control-token
+  temporal-postgresql-password:
+    file: ${PLEEY_SECRETS_DIRECTORY}/temporal-postgresql-password
+  valkey-url:
+    file: ${PLEEY_SECRETS_DIRECTORY}/valkey-url
+  valkey.conf:
+    file: ${PLEEY_SECRETS_DIRECTORY}/valkey.conf
+volumes:
+  realtime-routes: {}

@@ -9,11 +9,7 @@ or {
       r"['\"].*/application/workspace/projects/use-cases(?:/.*)?['\"]",
       r"['\"].*/projects/use-cases(?:/.*)?['\"]"
     },
-    register_diagnostic(
-      span = $source,
-      message = "Dashboard application code must not depend on project use-cases. Promote shared behavior into dashboard-owned or shared application contracts instead of routing dashboard behavior through project.",
-      severity = "error"
-    )
+    register_diagnostic(span=$source, message="Dashboard application code must not depend on project use-cases. Promote shared behavior into dashboard-owned or shared application contracts instead of routing dashboard behavior through project.", severity="error")
   },
   JsExportFromClause() as $statement where {
     $statement <: contains JsModuleSource() as $source,
@@ -22,10 +18,6 @@ or {
       r"['\"].*/application/workspace/projects/use-cases(?:/.*)?['\"]",
       r"['\"].*/projects/use-cases(?:/.*)?['\"]"
     },
-    register_diagnostic(
-      span = $source,
-      message = "Dashboard application code must not re-export project use-cases. Promote shared behavior into dashboard-owned or shared application contracts instead of routing dashboard behavior through project.",
-      severity = "error"
-    )
+    register_diagnostic(span=$source, message="Dashboard application code must not re-export project use-cases. Promote shared behavior into dashboard-owned or shared application contracts instead of routing dashboard behavior through project.", severity="error")
   }
 }

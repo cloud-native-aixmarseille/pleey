@@ -71,7 +71,7 @@ describe('RegisterScreen', () => {
       expect(mocks.register).not.toHaveBeenCalled();
     });
 
-    it('submits registration data and renders the success state', async () => {
+    it('submits registration data and clears credentials after success', async () => {
       // Arrange
       arrangeScreen();
       mocks.register.mockResolvedValue(undefined);
@@ -99,8 +99,7 @@ describe('RegisterScreen', () => {
           password: 'secret',
         });
       });
-      expect(await screen.findByRole('heading', { name: 'auth.register.success.title' })).toBeInTheDocument();
-      expect(screen.getByText('auth.register.success.message')).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByLabelText('auth.form.passwordLabel *')).toHaveValue(''));
     });
 
     it('renders the translated generic fallback when registration fails without an Error instance', async () => {

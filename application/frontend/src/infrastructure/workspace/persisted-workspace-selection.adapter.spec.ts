@@ -47,7 +47,7 @@ describe('PersistedWorkspaceSelectionAdapter', () => {
     });
   });
 
-  it('clears the project selection when the organization changes', () => {
+  it('persists only the requested organization value', () => {
     // Arrange
     const storage = storagePortMockFactory.create({
       [StorageKey.WORKSPACE_ORGANIZATION_ID]: '4',
@@ -60,10 +60,10 @@ describe('PersistedWorkspaceSelectionAdapter', () => {
 
     // Assert
     expect(storage.setItem).toHaveBeenCalledWith(StorageKey.WORKSPACE_ORGANIZATION_ID, organizationIdentifier.parse(6));
-    expect(storage.removeItem).toHaveBeenCalledWith(StorageKey.WORKSPACE_PROJECT_ID);
+    expect(storage.removeItem).not.toHaveBeenCalledWith(StorageKey.WORKSPACE_PROJECT_ID);
   });
 
-  it('clears both workspace keys when the organization is reset', () => {
+  it('removes only the requested organization key', () => {
     // Arrange
     const storage = storagePortMockFactory.create();
     const service = new PersistedWorkspaceSelectionAdapter(storage, organizationIdentifier, projectIdentifier);
@@ -73,6 +73,6 @@ describe('PersistedWorkspaceSelectionAdapter', () => {
 
     // Assert
     expect(storage.removeItem).toHaveBeenCalledWith(StorageKey.WORKSPACE_ORGANIZATION_ID);
-    expect(storage.removeItem).toHaveBeenCalledWith(StorageKey.WORKSPACE_PROJECT_ID);
+    expect(storage.removeItem).not.toHaveBeenCalledWith(StorageKey.WORKSPACE_PROJECT_ID);
   });
 });

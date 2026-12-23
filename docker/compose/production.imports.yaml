@@ -1,0 +1,14 @@
+# Include the storage overlay (or configure an external provider) with this capability.
+services:
+  backend-http:
+    environment:
+      PLEEY_CAPABILITY_IMPORTS: "true"
+  backend-realtime:
+    environment:
+      PLEEY_CAPABILITY_IMPORTS: "true"
+  backend-worker:
+    environment:
+      PLEEY_CAPABILITY_IMPORTS: "true"
+      IMPORT_CONCURRENCY: "1"
+      IMPORT_MAX_ITEMS: "1000"
+      PLAYABLE_CONTENT_IMPORT_MAX_FILE_SIZE_BYTES: "5242880"

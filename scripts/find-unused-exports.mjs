@@ -1,3 +1,4 @@
+import { localDynamicMemberImports, localNamespaceImports } from "./shared/local-namespace-imports.mjs";
 /**
  * Scans a directory for exported symbols (classes, functions, constants, types, interfaces, enums, React components)
  * and reports any that are never imported by another file.
@@ -36,7 +37,8 @@ function walk(dir) {
   return results;
 }
 
-const allFiles = walk(absRoot);
+const sourceFiles = walk(absRoot);
+const allFiles = [...sourceFiles, ...process.argv.slice(3).flatMap((root) => walk(path.resolve(root)))];
 
 const isTestFile = (f) =>
   /\.(test|spec|e2e-spec)\.(ts|tsx)$/.test(f) ||
@@ -72,7 +74,7 @@ const exportPatterns = [
   /export\s+type\s+(\w+)\s*[=<{]/g,
 ];
 
-for (const file of allFiles) {
+for (const file of sourceFiles) {
   if (isTestFile(file)) continue;
   if (isBarrelFile(file)) continue;
   if (isEntryFile(file)) continue;
@@ -129,10 +131,11 @@ for (const file of allFiles) {
 // Extract all import names
 for (const [file, content] of contentCache) {
   // Named imports: import { A, B, C } from '...'
-  const namedImportRe = /import\s+(?:type\s+)?{([^}]+)}\s+from\s+/g;
+  const namedImportRe =
+    /(?:import\s+(?:type\s+)?{([^}]+)}\s+from\s+|(?:const|let)\s+{([^}]+)}\s*=\s*await\s+import\s*\()/g;
   let m;
   while ((m = namedImportRe.exec(content)) !== null) {
-    const names = m[1]
+    const names = (m[1] ?? m[2])
       .split(",")
       .map((n) => {
         const parts = n.trim().split(/\s+as\s+/);
@@ -151,6 +154,21 @@ for (const [file, content] of contentCache) {
   while ((m = defaultImportRe.exec(content)) !== null) {
     const name = m[1];
     if (name === "type") continue;
+    importedNames.add(name);
+    if (!importedByFile.has(name)) importedByFile.set(name, new Set());
+    importedByFile.get(name).add(file);
+  }
+
+  // A namespace can be passed or spread as a whole (for example Drizzle relations).
+  // Resolve its local module instead of mistaking its public members for dead exports.
+  for (const source of localNamespaceImports(file, content, exportsByFile)) {
+    for (const { name } of exportsByFile.get(source) ?? []) {
+      importedNames.add(name);
+      if (!importedByFile.has(name)) importedByFile.set(name, new Set());
+      importedByFile.get(name).add(file);
+    }
+  }
+  for (const name of localDynamicMemberImports(file, content, exportsByFile)) {
     importedNames.add(name);
     if (!importedByFile.has(name)) importedByFile.set(name, new Set());
     importedByFile.get(name).add(file);

@@ -145,6 +145,7 @@ describe('DashboardGamesSection', () => {
         }}
         importGameFile={null}
         importGameErrorMessage={null}
+        importProgress={null}
         importExampleProvider={null}
         importAcceptedFileTypes=".json,application/json,.csv,text/csv"
         isImportGameDialogOpen={false}

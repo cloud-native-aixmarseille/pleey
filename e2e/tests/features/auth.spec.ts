@@ -41,21 +41,16 @@ test.describe("Authentication Flow - Nominal Use Case", () => {
 
     expect(initiallyDisabled).toBe(true);
     expect([...solverOrigins]).toEqual([new URL(page.url()).origin]);
-    await expect(page.getByRole("heading", { name: /account created!/i })).toBeVisible();
+    await expect(page).toHaveURL(/\/workspace\/dashboard/);
 
-    const signInLink = page.getByRole("link", {
-      name: /sign in now/i,
-    });
-    await expect(signInLink).toBeVisible();
-
-    await Promise.all([page.waitForURL(/\/identity\/sign-in/), signInLink.click()]);
-
-    await expect(page.getByRole("heading", { name: /welcome back\./i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /your games/i })).toBeVisible();
   });
 
-  test("should request password recovery after completing the security check", async ({ page }) => {
+  test("should request password recovery after completing the security check", async ({ page, request }) => {
     await page.goto("/identity/forgot-password");
-    await page.getByLabel("Email address").fill(`recovery-${Date.now()}@example.com`);
+    const mailbox = process.env.MAILPIT_API_URL;
+    if (!mailbox) throw new Error("The isolated installation must provide its SMTP capture endpoint.");
+    await page.getByLabel("Email address").fill(adminCredentials.email);
     const submitButton = page.getByRole("button", { name: "Send reset link", exact: true });
     const initiallyDisabled = await submitButton.isDisabled();
 
@@ -67,6 +62,19 @@ test.describe("Authentication Flow - Nominal Use Case", () => {
     await expect(page.getByRole("status")).toHaveText(
       "If an account with that email exists, you will receive reset instructions shortly.",
     );
+    await expect
+      .poll(
+        async () => {
+          const response = await request.get(`${mailbox}/api/v1/search`, {
+            params: { query: `to:${adminCredentials.email}` },
+          });
+          expect(response.ok()).toBe(true);
+          const result = await response.json();
+          return result.messages?.length ?? 0;
+        },
+        { timeout: 15_000 },
+      )
+      .toBeGreaterThan(0);
   });
 
   test("should login with valid credentials", async ({ page }) => {

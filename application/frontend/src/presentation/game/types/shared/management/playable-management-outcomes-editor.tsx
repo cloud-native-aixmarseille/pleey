@@ -9,7 +9,7 @@ import { Input } from '../../../../shared/ui/forms/input';
 import { ActionRow, ContentStack } from '../../../../shared/ui/layout/containers';
 import { ConfirmDialog } from '../../../../shared/ui/overlay/confirm-dialog';
 import { useConfirmDialog } from '../../../../shared/ui/overlay/use-confirm-dialog';
-import type { PlayableItemEditorState, PlayableItemKindConfig } from './playable-content-management-model';
+import type { PlayableItemEditorState, PlayableItemKindConfig } from './playable-content-management-types.js';
 import { type PlayableManagementDropPreview } from './playable-management-drag-placement';
 import { PlayableManagementIconActionButton } from './playable-management-icon-action-button';
 import { createOutcomeBlockStyle, outcomeDropZoneStyle } from './playable-management-outcomes-editor.styles';

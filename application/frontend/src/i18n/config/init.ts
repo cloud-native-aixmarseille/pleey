@@ -39,6 +39,11 @@ export function initializeI18n({
     return;
   }
 
+  // Initialization also emits languageChanged, before the first screen renders.
+  i18n.on('languageChanged', (language) => {
+    document.documentElement.lang = i18n.resolvedLanguage ?? language;
+  });
+
   i18n.use(initReactI18next).init({
     resources: translationResourceComposer.compose(),
     lng: languagePreferenceResolver.resolve(),

@@ -3,6 +3,8 @@
 **/node_modules
 **/dist
 **/coverage
+**/test-results
+**/playwright-report
 **/.cache
 **/.npm
 **/.vite
@@ -12,7 +14,10 @@
 **/*.log
 **/.env
 **/.env.*
-!**/.env.example
+!application/backend/.env.example
 **/.npmrc
 **/*.pem
 **/*.key
+application/backend/src/platform/database/src/generated
+.cache
+.cache/**

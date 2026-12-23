@@ -1,0 +1,41 @@
+{{- if .Values.postgresql.enabled -}}
+{{- if .Values.backend.enabled -}}
+{{- with .Values.backend.config.databaseConnectionBudget -}}
+{{- if gt (int .maxConnections) (int $.Values.postgresql.cluster.postgresql.parameters.max_connections) -}}
+{{- fail "databaseConnectionBudget.maxConnections cannot exceed the bundled PostgreSQL max_connections" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $name := include "cluster.fullname" .Subcharts.postgresql -}}
+{{- if gt (len $name) 50 -}}
+{{- fail "CloudNativePG requires a Cluster name of at most 50 characters; set postgresql.fullnameOverride and matching database Secret/egress references" -}}
+{{- end -}}
+{{- end -}}
+{{- if and .Values.backend.enabled (eq .Values.backend.config.environment.PLEEY_CAPABILITY_DISTRIBUTED_PARTIES "true") -}}
+{{- if and .Values.networkPolicy.enabled (empty .Values.networkPolicy.fleetApiEgress) -}}
+{{- fail "distributed fleet control requires networkPolicy.fleetApiEgress for the cluster API endpoint" -}}
+{{- end -}}
+{{- if and .Values.routing.enabled (not (deepEqual .Values.routing.parentRef .Values.backend.config.fleetGateway)) -}}
+{{- fail "backend.config.fleetGateway must match routing.parentRef" -}}
+{{- end -}}
+{{- end -}}
+{{- if .Values.seaweedfs.enabled -}}
+{{- if not .Values.backend.enabled -}}{{- fail "bundled SeaweedFS requires the backend component" -}}{{- end -}}
+{{- $env := .Values.backend.config.environment -}}
+{{- if not (or (eq $env.PLEEY_CAPABILITY_MEDIA "true") (eq $env.PLEEY_CAPABILITY_IMPORTS "true") .Values.backend.roles.upgrade.enabled) -}}
+{{- fail "bundled SeaweedFS requires media, imports or an upgrade task" -}}
+{{- end -}}
+{{- if ne $env.FILE_STORAGE_PROVIDER "s3" -}}{{- fail "bundled SeaweedFS requires the S3 provider; disable it for another provider" -}}{{- end -}}
+{{- $storage := .Subcharts.seaweedfs -}}
+{{- $service := include "seaweedfs.componentName" (list $storage "s3") -}}
+{{- $namespace := include "seaweedfs.namespace" $storage -}}
+{{- if or (ne $namespace .Release.Namespace) (not (or $storage.Values.s3.enabled $storage.Values.filer.s3.enabled)) -}}
+{{- fail "bundled SeaweedFS requires an S3 Service in the release namespace for storage initialization and routing" -}}
+{{- end -}}
+{{- $qualified := printf "%s.%s" $service $namespace -}}
+{{- $hosts := list $service $qualified (printf "%s.svc" $qualified) (printf "%s.svc.cluster.local" $qualified) -}}
+{{- $endpoint := urlParse $env.FILE_STORAGE_S3_ENDPOINT -}}
+{{- if or (not (has $endpoint.scheme (list "http" "https"))) (not (has (lower $endpoint.hostname) $hosts)) (ne .Values.routing.media.serviceName $service) -}}
+{{- fail "bundled SeaweedFS requires routing.media.serviceName and FILE_STORAGE_S3_ENDPOINT to identify its S3 service; disable SeaweedFS for external storage" -}}
+{{- end -}}
+{{- end -}}

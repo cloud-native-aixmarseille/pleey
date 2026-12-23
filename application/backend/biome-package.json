@@ -1,0 +1,40 @@
+{
+  "$schema": "../../node_modules/@biomejs/biome/configuration_schema.json",
+  "root": false,
+  "extends": ["../biome-server.json"],
+  "overrides": [
+    {
+      "includes": ["src/application/**/*.ts", "src/domain/**/*.ts", "!!src/**/*.spec.ts", "!!src/**/*.test.ts"],
+      "plugins": ["../../../biome/plugins/application-domain-boundaries.grit"]
+    },
+    {
+      "includes": [
+        "src/application/**/*.ts",
+        "src/domain/**/*.ts",
+        "src/infrastructure/**/*.ts",
+        "src/presentation/**/*.ts",
+        "!!src/**/*.spec.ts",
+        "!!src/**/*.test.ts",
+        "!!src/**/*.int.spec.ts"
+      ],
+      "plugins": ["../../../biome/plugins/domain-error-throw-shape.grit"]
+    },
+    {
+      "includes": [
+        "src/application/**/*.ts",
+        "src/domain/**/*.ts",
+        "src/infrastructure/**/*.ts",
+        "src/presentation/**/*.ts"
+      ],
+      "plugins": ["../../../biome/plugins/identifier-boundaries.grit"]
+    },
+    {
+      "includes": ["src/presentation/**/*.ts"],
+      "plugins": ["../../../biome/plugins/presentation-boundaries.grit"]
+    },
+    {
+      "includes": ["src/application/dashboard/**/*.ts"],
+      "plugins": ["../../../biome/plugins/dashboard-application-boundaries.grit"]
+    }
+  ]
+}

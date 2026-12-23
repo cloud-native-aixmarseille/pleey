@@ -1,3 +1,4 @@
+import { localDynamicMemberImports, localNamespaceImports } from "./shared/local-namespace-imports.mjs";
 /**
  * Scans a directory for exported symbols that are imported ONLY by test files.
  *
@@ -272,7 +273,9 @@ function collectTestOnlyMembers(absRoot, allFiles, contentCache) {
   const fallbackCompilerOptions = {
     allowJs: false,
     jsx: ts.JsxEmit.ReactJSX,
-    module: ts.ModuleKind.ESNext,
+    module: ts.ModuleKind.NodeNext,
+    customConditions: ["pleey-source"],
+    experimentalDecorators: true,
     moduleResolution: ts.ModuleResolutionKind.NodeNext,
     skipLibCheck: true,
     target: ts.ScriptTarget.ESNext,
@@ -324,14 +327,16 @@ function collectTestOnlyMembers(absRoot, allFiles, contentCache) {
   return flaggedMembers;
 }
 
-export function runCheckTestOnlyExports(rootDir) {
+export function runCheckTestOnlyExports(rootDir, consumerRoots = []) {
   if (!rootDir) {
     console.error("Usage: node check-test-only-exports.mjs <rootDir>");
     process.exit(1);
   }
 
   const absRoot = path.resolve(rootDir);
-  const allFiles = getSearchRoots(absRoot).flatMap((directory) => walk(directory));
+  const allFiles = [...getSearchRoots(absRoot), ...consumerRoots.map((root) => path.resolve(root))].flatMap(
+    (directory) => walk(directory),
+  );
 
   const contentCache = new Map();
   for (const file of allFiles) {
@@ -356,6 +361,7 @@ export function runCheckTestOnlyExports(rootDir) {
         ) {
           continue;
         }
+        if (new RegExp(`\\b${name}\\s*=\\s*pgTable\\(`).test(content)) continue;
         exports.push(name);
       }
     }
@@ -389,12 +395,17 @@ export function runCheckTestOnlyExports(rootDir) {
       }
     }
 
-    const dynamicNamedRe = /{([^}]+)}\s*=\s*await\s+import\s*\(/g;
+    const dynamicNamedRe = /{([^{}]+)}\s*=\s*await\s+import\s*\(/g;
     while ((match = dynamicNamedRe.exec(content)) !== null) {
       for (const name of splitDestructuredNames(match[1])) {
         addImporter(name, file);
       }
     }
+
+    for (const source of localNamespaceImports(file, content, exportsByFile)) {
+      for (const name of exportsByFile.get(source)) addImporter(name, file);
+    }
+    for (const name of localDynamicMemberImports(file, content, exportsByFile)) addImporter(name, file);
 
     const promiseAllRe = /\[([\s\S]*?)\]\s*=\s*await\s+Promise\.all\s*\(/g;
     while ((match = promiseAllRe.exec(content)) !== null) {
@@ -463,5 +474,5 @@ export function runCheckTestOnlyExports(rootDir) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  runCheckTestOnlyExports(process.argv[2]);
+  runCheckTestOnlyExports(process.argv[2], process.argv.slice(3));
 }

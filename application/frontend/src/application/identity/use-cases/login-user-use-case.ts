@@ -1,10 +1,11 @@
-import type { AuthSession } from '@pleey/domain/identity';
 import { inject, injectable } from 'inversify';
+import type { IdentityAccessResult } from '../../../domains/identity/entities/identity-linking';
 import { type AuthRepository, AuthRepositoryToken } from '../../../domains/identity/ports/auth-repository';
 
-export interface LoginUserCommand {
+interface LoginUserCommand {
   readonly email: string;
   readonly password: string;
+  readonly linkIntentId?: string;
 }
 
 @injectable()
@@ -14,7 +15,7 @@ export class LoginUserUseCase {
     private readonly authRepository: AuthRepository,
   ) {}
 
-  execute(command: LoginUserCommand): Promise<AuthSession> {
-    return this.authRepository.login(command.email, command.password);
+  execute(command: LoginUserCommand): Promise<IdentityAccessResult> {
+    return this.authRepository.login(command.email, command.password, command.linkIntentId);
   }
 }

@@ -3,11 +3,86 @@ export const sharedEn = {
     permissions: { unavailable: 'This action is currently unavailable. Refresh to check your access.' },
     loading: 'Loading...',
     cancel: 'Cancel',
+    close: 'Close',
     patience: {
       aria: 'Background animation is active while waiting.',
     },
   },
   shared: {
+    installation: {
+      title: 'Install Pleey',
+      intro:
+        'Open Pleey from an icon on your device. You can also keep playing in your browser. Both need a network connection.',
+      prompt: 'Install',
+      accepted: 'You accepted the installation. Look for Pleey in your apps when it finishes.',
+      dismissed: 'Installation dismissed. You can keep using this browser.',
+      standalone: 'Pleey is already running in its own window.',
+      iphone: {
+        title: 'iPhone',
+        instructions:
+          'In Safari, tap Share, then Add to Home Screen. Turn on Open as Web App if offered, then tap Add.',
+      },
+      android: {
+        title: 'Android',
+        instructions: 'In Chrome, open the menu and choose Add to home screen, then Install if available.',
+      },
+      desktop: {
+        title: 'Computer',
+        instructions:
+          'In Chrome or Edge, look for the install icon in the address bar. In Safari on Mac, choose File, then Add to Dock.',
+      },
+      launch: 'Opening Pleey again',
+      sessions:
+        'The icon opens the home page. Your device may use a separate session. You may need to sign in or rejoin as a guest. Switching apps can interrupt a game.',
+      updates:
+        'If Pleey asks you to update, reconnect and check pending answers first. Wait until timed play ends, then choose Reload Pleey.',
+      remove: 'Removing the app',
+      removal:
+        'On a phone, press and hold the icon and choose Remove or Uninstall. On a computer, use the app menu to uninstall, or move the Safari web app to the Trash. Keep site data if prompted.',
+      home: 'Back to the home page',
+      guide: {
+        chooseDevice: 'Choose your device',
+        install:
+          'Open Install Pleey in preferences or your account menu. Use the install button when available, or follow the steps for your browser. If no option appears, play online in your browser.',
+        launch:
+          'The icon opens the home page. Use the same session to resume a party. Reconnect and confirm pending answers before reloading for an update.',
+        remove:
+          'Use your device or app menu to remove Pleey. If an old shortcut opens a specific party, replace it from the home page after play. Avoid clearing site data.',
+      },
+    },
+    processing: {
+      sending: 'Uploading {{fileName}}...',
+      unknown: 'Checking acceptance of {{fileName}}...',
+      queued: '{{fileName}} is queued.',
+      processing: 'Processing {{fileName}}...',
+      succeeded: '{{fileName}} is ready.',
+      failed: 'Processing failed. The existing media was kept.',
+      conflict: 'This request belongs to a different file. Reselect the original file to recover it.',
+      invalid: 'Choose a supported file within the size limit.',
+      accessRevoked: 'Your access changed. The file could not be published.',
+      superseded: 'A newer upload or media removal replaced this request.',
+      storageUnavailable: 'Browser storage is unavailable. Enable it before uploading so the request can be recovered.',
+      notAccepted: 'No accepted request was found. Reselect the original file and retry with the same request.',
+      disabled: 'Media processing is disabled on this installation.',
+      connectionInterrupted: 'Connection interrupted. Check the request status before starting another upload.',
+      refresh: 'Check status',
+      newUpload: 'Start a new upload',
+      submit: 'Upload and process',
+      refreshPreview: 'Show processed media',
+      applyAsset: 'Use processed asset',
+      saveQuestionFirst: 'Save the question before adding media.',
+      mediaHelp:
+        'Files are processed in the background. You can reopen this editor to check progress and recover an interrupted upload.',
+    },
+    bootstrap: {
+      updateRequired: 'This version of Pleey needs an update. Reload when it is safe to continue.',
+      waitBeforeReload: 'Finish or reconnect to your party and confirm any pending answer before reloading.',
+      reload: 'Reload Pleey',
+      pageUnavailable: 'This page could not load. Check your connection and try again. Your party connection is kept.',
+      loading: 'Connecting to Pleey...',
+      unavailable: 'Pleey could not load. Check your connection and try again.',
+      retry: 'Try again',
+    },
     guide: {
       docs: {
         setting: 'Setting',

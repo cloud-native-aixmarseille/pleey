@@ -36,10 +36,6 @@ describe('PredictionManagementFacade', () => {
     });
     const repository: PredictionManagementRepository = {
       createPrediction: vi.fn().mockResolvedValue(gameTypeId),
-      createPredictionFromImport: vi.fn().mockResolvedValue({
-        gameTypeId,
-        importedCount: 3,
-      }),
       load: vi.fn().mockResolvedValue({ game: {}, items: [] }),
       updateMetadata: vi.fn().mockResolvedValue(undefined),
       deletePrediction: vi.fn().mockResolvedValue(undefined),
@@ -52,12 +48,6 @@ describe('PredictionManagementFacade', () => {
     const createdGameId = await facade.createGame(projectId, {
       title: 'Prediction',
       description: null,
-    });
-    const importFile = new File(['[]'], 'prediction-import.json', { type: 'application/json' });
-    const createdFromImport = await facade.createGameFromImport(projectId, {
-      title: 'Imported prediction',
-      description: null,
-      file: importFile,
     });
     await facade.updateMetadata(gameTypeId, {
       title: 'Updated',
@@ -74,11 +64,6 @@ describe('PredictionManagementFacade', () => {
       title: 'Prediction',
       description: null,
     });
-    expect(repository.createPredictionFromImport).toHaveBeenCalledWith(projectId, {
-      title: 'Imported prediction',
-      description: null,
-      file: importFile,
-    });
     expect(repository.updateMetadata).toHaveBeenCalledWith(gameTypeId, {
       title: 'Updated',
       description: null,
@@ -88,10 +73,6 @@ describe('PredictionManagementFacade', () => {
     expect(repository.updatePrompt).toHaveBeenCalledWith(promptId, itemInput);
     expect(repository.deletePrompt).toHaveBeenCalledWith(promptId);
     expect(createdGameId).toBe(gameTypeId);
-    expect(createdFromImport).toEqual({
-      gameTypeId,
-      importedCount: 3,
-    });
     expect(createdItem).toBe(savedItem);
     expect(updatedItem).toBe(savedItem);
   });

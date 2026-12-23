@@ -20,7 +20,7 @@ Choose an organization and a project. The game catalog belongs to the selected p
 
 ## Create game
 
-Create a quiz or a prediction game, then open its editor to add content. You need a selected project.
+Select a project, then create a quiz or prediction game. If imports are enabled, you can upload a file and follow its status. Retry with the same file to keep the request. Start a new import to change the draft. The previous request may still complete.
 
 [Show guide](http://pleey.localhost/workspace/dashboard?guide=dashboard-home)
 

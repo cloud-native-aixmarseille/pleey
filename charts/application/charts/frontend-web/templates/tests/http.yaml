@@ -1,0 +1,26 @@
+{{- if .Values.tests.enabled }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "pleey.frontend.name" . }}-test-frontend
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    app.kubernetes.io/name: pleey-test
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    {{- include "pleey.frontend.security" . | nindent 4 }}
+  containers:
+    - name: http
+      image: {{ include "pleey.frontend.image" .Values.image | quote }}
+      command: [wget, -q, --spider, "--timeout=10", "http://{{ include "pleey.frontend.name" . }}-frontend-web:8080/healthz"]
+      securityContext:
+        {{- include "pleey.frontend.containerSecurity" . | nindent 8 }}
+      resources:
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {cpu: 100m, memory: 32Mi}
+{{- end }}

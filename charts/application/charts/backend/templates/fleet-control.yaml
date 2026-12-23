@@ -1,0 +1,72 @@
+{{- if index .Values.roles "fleet-control" "enabled" }}
+{{- $context := dict "root" . "role" "fleet-control" }}
+{{- $name := printf "%s-backend-fleet-control" (include "pleey.backend.name" .) }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "pleey.backend.roleLabels" $context | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch, patch]
+  - apiGroups: [""]
+    resources: [pods/exec]
+    verbs: [get, create]
+  - apiGroups: [""]
+    resources: [services]
+    verbs: [get, create, patch, delete]
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [httproutes]
+    verbs: [get, create, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "pleey.backend.roleLabels" $context | nindent 4 }}
+spec:
+  replicas: 1
+  # Exactly one route publisher. A replacement reconciles actual inventory.
+  strategy: {type: Recreate}
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      {{- include "pleey.backend.roleSelector" $context | nindent 6 }}
+  template:
+    {{- include "pleey.backend.servingPod" (dict "root" . "role" "fleet-control" "settings" (index .Values.roles "fleet-control")) | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "pleey.backend.roleLabels" $context | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "pleey.backend.roleSelector" $context | nindent 4 }}
+  ports:
+    - {name: http, port: 3000, targetPort: http, appProtocol: http}
+{{- end }}

@@ -8,7 +8,7 @@ interface AccountMenuProps {
 }
 
 export function AccountMenu({ appVersion = '', feedbackUrl }: AccountMenuProps) {
-  const { handleNavigateToProfile, handleSignIn, handleSignOut, opened, toggle, user, wrapperRef } =
+  const { close, handleNavigateToProfile, handleSignIn, handleSignOut, opened, toggle, user, wrapperRef } =
     useAccountMenuState();
 
   if (user === null) {
@@ -19,6 +19,7 @@ export function AccountMenu({ appVersion = '', feedbackUrl }: AccountMenuProps) 
     <AccountMenuAuthenticated
       appVersion={appVersion}
       feedbackUrl={feedbackUrl}
+      onNavigate={close}
       onNavigateToProfile={handleNavigateToProfile}
       onSignOut={handleSignOut}
       onToggle={toggle}

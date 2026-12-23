@@ -1,5 +1,5 @@
+import type { PaginatedResult } from '@pleey/domain/pagination';
 import { PartyRole, PartyStatus } from '@pleey/domain/party';
-import type { PaginatedResult } from '@pleey/domain/shared/primitives';
 import { vi } from 'vitest';
 import { PartyIdentifier } from '../../application/game/party/shared/services/identifiers/party-identifier';
 import { PartyPinIdentifier } from '../../application/game/party/shared/services/identifiers/party-pin-identifier';

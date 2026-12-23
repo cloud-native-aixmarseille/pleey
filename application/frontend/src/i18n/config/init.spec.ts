@@ -1,11 +1,35 @@
-import { describe, expect, it } from 'vitest';
-import { LanguagePreferenceResolver, SupportedLanguage } from './init';
+import i18n from 'i18next';
+import { describe, expect, it, vi } from 'vitest';
+import { TranslationResourceComposer } from '../translation-resource-composer';
+import { initializeI18n, LANGUAGE_STORAGE_KEY, LanguagePreferenceResolver, SupportedLanguage } from './init';
 
-const STORAGE_KEY = 'pleey_language';
+// The shared test setup has already initialized the default instance in English.
+vi.mock('i18next', async (importOriginal) => {
+  const { createInstance } = await importOriginal<typeof import('i18next')>();
+  return { default: createInstance() };
+});
+
+describe('initializeI18n', () => {
+  it('sets the document language on startup and follows language changes', async () => {
+    // Arrange
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, SupportedLanguage.FR);
+
+    // Act
+    initializeI18n({
+      languagePreferenceResolver: new LanguagePreferenceResolver(),
+      translationResourceComposer: new TranslationResourceComposer(),
+    });
+
+    // Assert
+    expect(document.documentElement.lang).toBe(SupportedLanguage.FR);
+    await i18n.changeLanguage(SupportedLanguage.EN);
+    expect(document.documentElement.lang).toBe(SupportedLanguage.EN);
+  });
+});
 
 describe('LanguagePreferenceResolver', () => {
   function clearStoredLanguagePreference() {
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LANGUAGE_STORAGE_KEY);
   }
 
   describe('resolve()', () => {
@@ -15,7 +39,7 @@ describe('LanguagePreferenceResolver', () => {
 
       clearStoredLanguagePreference();
       // Act
-      localStorage.setItem(STORAGE_KEY, 'en');
+      localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
 
       // Assert
       try {
@@ -33,7 +57,7 @@ describe('LanguagePreferenceResolver', () => {
 
       clearStoredLanguagePreference();
       // Act
-      localStorage.setItem(STORAGE_KEY, 'fr');
+      localStorage.setItem(LANGUAGE_STORAGE_KEY, 'fr');
 
       // Assert
       try {
@@ -51,7 +75,7 @@ describe('LanguagePreferenceResolver', () => {
 
       clearStoredLanguagePreference();
       // Act
-      localStorage.setItem(STORAGE_KEY, 'de');
+      localStorage.setItem(LANGUAGE_STORAGE_KEY, 'de');
 
       // Assert
       try {

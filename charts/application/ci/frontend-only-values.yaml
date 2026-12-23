@@ -1,0 +1,11 @@
+backend:
+  enabled: false
+postgresql:
+  enabled: false
+valkey:
+  enabled: false
+seaweedfs:
+  enabled: false
+routing:
+  media:
+    enabled: false

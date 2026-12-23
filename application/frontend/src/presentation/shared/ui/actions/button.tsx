@@ -1,6 +1,6 @@
 import type { ButtonProps as MantineButtonProps } from '@mantine/core';
 import { Button as MantineButton } from '@mantine/core';
-import type { ActionPermission } from '@pleey/domain/shared/primitives';
+import type { ActionPermission } from '@pleey/domain/permissions';
 import type { ButtonHTMLAttributes, ComponentPropsWithoutRef, ReactNode } from 'react';
 import { useId } from 'react';
 import { usePresentationTranslation } from '../../i18n/use-presentation-translation';
@@ -10,12 +10,7 @@ import { Tooltip } from '../overlay/tooltip';
 type ButtonIntent = 'primary' | 'secondary' | 'ghost';
 type ButtonIntentCompat = ButtonIntent | 'outline';
 type ButtonAppearance =
-  | 'default'
-  | 'interactive-surface'
-  | 'menu-action'
-  | 'pill-trigger'
-  | 'prompt-surface'
-  | 'underline-tab';
+  'default' | 'interactive-surface' | 'menu-action' | 'pill-trigger' | 'prompt-surface' | 'underline-tab';
 type ButtonAppearanceSurface = 'panel' | 'recessed' | 'transparent';
 type ButtonAppearanceShadow = 'none' | 'subtle';
 type ButtonAppearanceTextTone = 'danger' | 'inherit' | 'primary' | 'secondary' | 'soft';

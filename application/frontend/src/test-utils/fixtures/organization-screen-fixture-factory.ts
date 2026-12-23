@@ -1,6 +1,6 @@
 import { OrganizationRole } from '@pleey/domain/organization';
+import type { PaginatedResult } from '@pleey/domain/pagination';
 import { DEFAULT_PARTY_SETTINGS } from '@pleey/domain/party';
-import type { PaginatedResult } from '@pleey/domain/shared/primitives';
 import { vi } from 'vitest';
 import { UserIdentifier } from '../../application/identity/shared/services/identifiers/user-identifier';
 import { OrganizationIdentifier } from '../../application/workspace/shared/services/identifiers/organization-identifier';

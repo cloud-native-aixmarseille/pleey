@@ -94,6 +94,17 @@ describe('AccountMenu', () => {
       expect(mocks.navigate).toHaveBeenCalledWith('/identity/profile');
     });
 
+    it('navigates to the installation page and closes the menu when the install item is clicked', async () => {
+      // Arrange
+      renderAccountMenu();
+      await userEvent.click(screen.getByRole('button', { name: 'shared.shell.accountMenu' }));
+      // Act
+      await userEvent.click(screen.getByRole('menuitem', { name: 'shared.installation.title' }));
+      // Assert
+      expect(mocks.navigate).toHaveBeenCalledWith('/install');
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
     it('calls signOut when sign out menu item is clicked', async () => {
       // Arrange
       renderAccountMenu();

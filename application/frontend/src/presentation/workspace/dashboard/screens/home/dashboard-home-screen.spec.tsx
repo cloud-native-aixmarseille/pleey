@@ -1,8 +1,8 @@
 import type { GameTypeId } from '@pleey/domain/game';
 import { CreatePartyDisabledReason } from '@pleey/domain/game';
+import type { PaginatedResult } from '@pleey/domain/pagination';
 import type { PartyId, PartyPin } from '@pleey/domain/party';
 import { PartyRole, PartyStatus } from '@pleey/domain/party';
-import type { PaginatedResult } from '@pleey/domain/shared/primitives';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, vi, it as vitestIt } from 'vitest';

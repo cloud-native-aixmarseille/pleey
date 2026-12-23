@@ -1,4 +1,4 @@
-import type { PaginationQuery } from '@pleey/domain/shared/primitives';
+import type { PaginationQuery } from '@pleey/domain/pagination';
 import { inject, injectable } from 'inversify';
 import { type AuthRepository, AuthRepositoryToken } from '../../../domains/identity/ports/auth-repository';
 import type { AccountGateway } from '../ports/account.gateway';

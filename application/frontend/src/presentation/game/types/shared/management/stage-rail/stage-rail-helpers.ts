@@ -1,8 +1,6 @@
 import type { PlayableManagementItem } from '../../../../../../domains/game/types/shared/management/playable-management';
-import {
-  createPlayableItemEditorStateFromItem,
-  type PlayableItemKindConfig,
-} from '../playable-content-management-model';
+import { createPlayableItemEditorStateFromItem } from '../playable-content-management-model';
+import { type PlayableItemKindConfig } from '../playable-content-management-types.js';
 import type { PlayableItemEditorValidator } from '../playable-item-editor-validator';
 
 export function resolveStageTitle(item: PlayableManagementItem, fallback: string): string {

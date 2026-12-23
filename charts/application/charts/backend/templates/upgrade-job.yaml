@@ -1,0 +1,88 @@
+{{- if .Values.roles.upgrade.enabled }}
+{{- $role := .Values.roles.upgrade }}
+{{- $secrets := include "pleey.backend.roleSecrets" (dict "root" . "role" "upgrade" "queues" (list)) | fromYaml }}
+{{- $identity := dict "role" $role "config" .Values.config "version" .Chart.AppVersion | toJson | sha256sum | trunc 12 }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "pleey.backend.name" . }}-upgrade-{{ $identity }}
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    app.kubernetes.io/name: upgrade
+    app.kubernetes.io/part-of: pleey
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+spec:
+  backoffLimit: {{ $role.backoffLimit }}
+  activeDeadlineSeconds: {{ $role.activeDeadlineSeconds }}
+  completions: 1
+  parallelism: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name | quote }}
+        app.kubernetes.io/name: upgrade
+        app.kubernetes.io/part-of: pleey
+      {{- with $role.podAnnotations }}
+      annotations: {{ toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ include "pleey.backend.name" . }}-backend
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "pleey.backend.security" . | nindent 8 }}
+      terminationGracePeriodSeconds: 30
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      nodeSelector: {{ toYaml $role.nodeSelector | nindent 8 }}
+      tolerations: {{ toYaml $role.tolerations | nindent 8 }}
+      affinity: {{ toYaml $role.affinity | nindent 8 }}
+      containers:
+        - name: upgrade
+          image: {{ include "pleey.backend.image" $role.image | quote }}
+          imagePullPolicy: {{ $role.image.pullPolicy }}
+          securityContext:
+            {{- include "pleey.backend.containerSecurity" . | nindent 12 }}
+          env:
+            {{- if .Values.config.caBundleSecret }}
+            - name: NODE_EXTRA_CA_CERTS
+              value: /etc/pleey/ca-bundle.pem
+            {{- end }}
+{{- include "pleey.backend.environment" (dict "root" . "secrets" $secrets) | nindent 12 }}
+          resources: {{ toYaml $role.resources | nindent 12 }}
+          volumeMounts:
+            - {name: credentials, mountPath: /run/secrets/pleey, readOnly: true}
+            - {name: temporary, mountPath: /tmp}
+            {{- with .Values.config.fileStorageVolume }}
+            - name: file-storage
+              mountPath: {{ .mountPath | quote }}
+              readOnly: false
+            {{- end }}
+            {{- if .Values.config.caBundleSecret }}
+            - {name: trusted-ca, mountPath: /etc/pleey, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: credentials
+          projected:
+            defaultMode: 0440
+            sources:
+              {{- range $name, $secret := $secrets }}
+              - secret:
+                  name: {{ $secret.name | quote }}
+                  items: [{key: {{ $secret.key | quote }}, path: {{ $name | quote }}}]
+              {{- end }}
+        {{- with .Values.config.caBundleSecret }}
+        - name: trusted-ca
+          secret:
+            secretName: {{ .name | quote }}
+            items: [{key: {{ .key | quote }}, path: ca-bundle.pem}]
+        {{- end }}
+        {{- with .Values.config.fileStorageVolume }}
+        - name: file-storage
+          persistentVolumeClaim:
+            claimName: {{ .existingClaim | quote }}
+        {{- end }}
+        - name: temporary
+          emptyDir: {sizeLimit: 256Mi}
+{{- end }}

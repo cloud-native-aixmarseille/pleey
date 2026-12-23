@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
+import { useCapabilities } from '../../shared/contexts/capabilities-context';
 
 export function useCaptcha() {
+  const enabled = useCapabilities().captcha;
   const tokenRef = useRef<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
@@ -18,6 +20,7 @@ export function useCaptcha() {
   }
 
   function consumeToken(): string | null {
+    if (!enabled) return 'disabled';
     const currentToken = tokenRef.current;
     clearToken();
     setHasError(false);
@@ -30,5 +33,13 @@ export function useCaptcha() {
     setHasError(true);
   }
 
-  return { isVerified: token !== null, revision, hasError, updateToken, consumeToken, reportError };
+  return {
+    enabled,
+    isVerified: !enabled || token !== null,
+    revision,
+    hasError,
+    updateToken,
+    consumeToken,
+    reportError,
+  };
 }

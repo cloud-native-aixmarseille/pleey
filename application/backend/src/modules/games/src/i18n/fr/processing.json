@@ -1,0 +1,9 @@
+{
+  "errors": {
+    "notFound": "Import introuvable",
+    "conflict": "Cet identifiant correspond à une autre demande",
+    "accessRevoked": "Vous n'avez plus la permission de publier cet import",
+    "invalidInput": "Cet import est invalide ou dépasse les limites de traitement",
+    "failed": "Le traitement a échoué. Vous pouvez envoyer une nouvelle demande"
+  }
+}

@@ -1,0 +1,75 @@
+---
+http:
+  routers:
+    public-https:
+      rule: Host(`{{ env "PLEEY_HOST" }}`)
+      entryPoints:
+        - web
+      middlewares:
+        - public-https
+      service: noop@internal
+    api:
+      rule: Host(`{{ env "PLEEY_HOST" }}`) && (PathPrefix(`/api`) || PathPrefix(`/graphql`))
+      entryPoints:
+        - websecure
+      service: backend
+      tls: {}
+    media:
+      rule: Host(`{{ env "PLEEY_HOST" }}`) && PathPrefix(`/pleey-media/`)
+      entryPoints:
+        - websecure
+      service: media
+      tls: {}
+    frontend:
+      rule: Host(`{{ env "PLEEY_HOST" }}`)
+      entryPoints:
+        - websecure
+      service: frontend
+      tls: {}
+    realtime:
+      rule: Host(`{{ env "PLEEY_HOST" }}`) && PathPrefix(`/realtime`)
+      entryPoints:
+        - websecure
+      service: realtime
+      tls: {}
+      middlewares:
+        - realtime-prefix
+  services:
+    backend:
+      loadBalancer:
+        servers:
+          - url: http://backend-http:3000
+    frontend:
+      loadBalancer:
+        servers:
+          - url: http://frontend-web:8080
+    media:
+      loadBalancer:
+        servers:
+          - url: http://media-delivery:8080
+    realtime:
+      loadBalancer:
+        servers:
+          - url: http://backend-realtime:3001
+  middlewares:
+    public-https:
+      redirectRegex:
+        regex: "^http://[^/]+(/.*)$"
+        replacement: '{{ env "PLEEY_PUBLIC_ORIGIN" | trimSuffix "/" }}${1}'
+        permanent: true
+    realtime-prefix:
+      stripPrefix:
+        prefixes:
+          - /realtime
+tls:
+  stores:
+    default:
+      defaultCertificate:
+        certFile: /run/secrets/tls.crt
+        keyFile: /run/secrets/tls.key
+  options:
+    default:
+      minVersion: VersionTLS12
+  certificates:
+    - certFile: /run/secrets/tls.crt
+      keyFile: /run/secrets/tls.key

@@ -1,0 +1,34 @@
+{{- range $name := list "http" "realtime" "worker" "bundle" }}
+{{- $role := index $.Values.roles $name }}
+{{- if and $role.enabled (not (and (eq $name "realtime") (eq $.Values.config.environment.PLEEY_CAPABILITY_DISTRIBUTED_PARTIES "true"))) }}
+{{- $pools := dict "" (dict) }}
+{{- if eq $name "worker" }}{{- $pools = $role.pools }}{{- end }}
+{{- range $poolName, $pool := $pools }}
+{{- $role := mergeOverwrite (deepCopy $role) $pool }}
+{{- $context := dict "root" $ "role" $name "pool" $poolName "queues" (default (list) $pool.queues) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ if $poolName }}{{ include "pleey.backend.workerName" $context }}{{ else }}{{ include "pleey.backend.name" $ }}-backend-{{ $name }}{{ end }}
+  labels:
+    {{- include "pleey.backend.roleLabels" $context | nindent 4 }}
+spec:
+  {{- if not $pool.autoscaling }}
+  replicas: {{ default 1 $role.replicas }}
+  {{- end }}
+  # One realtime incarnation; HTTP and ordinary consumers can roll independently.
+  {{- if or (eq $name "realtime") (eq $name "bundle") }}
+  strategy: {type: Recreate}
+  {{- else }}
+  strategy: {type: RollingUpdate, rollingUpdate: {maxSurge: 1, maxUnavailable: 0}}
+  {{- end }}
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      {{- include "pleey.backend.roleSelector" $context | nindent 6 }}
+  template:
+    {{- include "pleey.backend.servingPod" (dict "root" $ "role" $name "settings" $role "pool" $poolName "poolSettings" $pool) | nindent 4 }}
+---
+{{- end }}
+{{- end }}
+{{- end }}

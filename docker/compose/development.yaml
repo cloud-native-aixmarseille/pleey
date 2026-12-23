@@ -1,0 +1,274 @@
+# Minimal local development. Optional capability files add their own services; production uses production.yaml.
+name: pleey
+services:
+  postgres:
+    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-pleeyapp}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-pleeyapp_password}
+      - POSTGRES_DB=${POSTGRES_DB:-pleeydb}
+      - POSTGRES_TEST_DB=${POSTGRES_TEST_DB:-pleeydb_test}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - application
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U ${POSTGRES_USER:-pleeyapp} -d ${POSTGRES_DB:-pleeydb}
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  upgrade:
+    build:
+      context: ../..
+      dockerfile: docker/images/Dockerfile
+      target: upgrade
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pleeyapp}:${POSTGRES_PASSWORD:-pleeyapp_password}@postgres:5432/${POSTGRES_DB:-pleeydb}?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - application
+  backend-http:
+    build:
+      context: ../..
+      dockerfile: docker/images/Dockerfile
+      target: dev
+    init: true
+    command:
+      - sh
+      - -ec
+      - pnpm --filter @pleey/image-backend-http... build && pnpm --filter @pleey/image-backend-http start:dev
+    environment:
+      FRONTEND_URL: http://pleey.localhost:${PLEEY_HTTP_PORT:-8080}
+      FRONTEND_REQUIRE_HTTPS: "false"
+      NODE_ENV: development
+      APP_VERSION: ${APP_VERSION:-dev}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pleeyapp}:${POSTGRES_PASSWORD:-pleeyapp_password}@postgres:5432/${POSTGRES_DB:-pleeydb}?schema=public
+      PLEEY_TEST_DATABASE_URL: postgresql://${POSTGRES_USER:-pleeyapp}:${POSTGRES_PASSWORD:-pleeyapp_password}@postgres:5432/${POSTGRES_TEST_DB:-pleeydb_test}?schema=public
+      OTEL_CONSOLE_DIAGNOSTICS_ENABLED: "false"
+      OTEL_CONSOLE_EXPORTERS_ENABLED: "false"
+      OTEL_CONSOLE_LOGS_ENABLED: "true"
+      PLEEY_CAPABILITY_EMAIL: ${PLEEY_CAPABILITY_EMAIL:-false}
+      PLEEY_CAPABILITY_MEDIA: ${PLEEY_CAPABILITY_MEDIA:-false}
+      PLEEY_CAPABILITY_IMPORTS: ${PLEEY_CAPABILITY_IMPORTS:-false}
+      PLEEY_CAPABILITY_CAPTCHA: ${PLEEY_CAPABILITY_CAPTCHA:-false}
+      PLEEY_CAPABILITY_DISTRIBUTED_PARTIES: "false"
+      PORT: "3000"
+      DATABASE_MAX_CONNECTIONS: "10"
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-pleey-local-development-auth-secret-change-in-production}
+      GRAPHQL_GRAPHIQL_ENABLED: "true"
+      GRAPHQL_INTROSPECTION_ENABLED: "true"
+      GRAPHQL_SCHEMA_OUTPUT_PATH: /workspace/application/backend/src/runtimes/http/src/schema.gql
+      I18N_WATCH_ENABLED: "true"
+      PLAYABLE_CONTENT_IMPORT_MAX_FILE_SIZE_BYTES: "5242880"
+      TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-}
+    depends_on:
+      upgrade:
+        condition: service_completed_successfully
+    networks:
+      - application
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3000/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 60s
+    develop:
+      watch:
+        - action: rebuild
+          path: ../../application/backend
+        - action: rebuild
+          path: ../../docker/images
+        - action: rebuild
+          path: ../../application/domain
+        - action: rebuild
+          path: ../../pnpm-lock.yaml
+        - action: rebuild
+          path: ../../pnpm-workspace.yaml
+        - action: rebuild
+          path: ../../package.json
+  frontend-web:
+    build:
+      context: ../..
+      dockerfile: docker/images/Dockerfile
+      target: dev
+    init: true
+    command:
+      - sh
+      - -ec
+      - pnpm --filter @pleey/domain build && pnpm --filter @pleey/frontend-web dev
+    environment:
+      VITE_DEV_PROXY_TARGET: http://backend-http:3000
+      VITE_DEV_REALTIME_PROXY_TARGET: http://backend-realtime:3001
+    depends_on:
+      backend-http:
+        condition: service_healthy
+    networks:
+      - application
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:5173').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    develop:
+      watch:
+        - action: sync
+          path: ../../application/frontend/src
+          target: /workspace/application/frontend/src
+        - action: sync
+          path: ../../application/frontend/public
+          target: /workspace/application/frontend/public
+        - action: rebuild
+          path: ../../application/domain
+        - action: rebuild
+          path: ../../pnpm-lock.yaml
+        - action: rebuild
+          path: ../../application/frontend/package.json
+  gateway:
+    image: traefik:v3.8.0@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
+    command:
+      - --entrypoints.http.address=:8080
+      - --providers.file.filename=/etc/traefik/routes.yaml
+    volumes:
+      - ./traefik/routes.development.yaml:/etc/traefik/routes.yaml:ro
+    ports:
+      - 127.0.0.1:${PLEEY_HTTP_PORT:-8080}:8080
+    networks:
+      - application
+    depends_on:
+      frontend-web:
+        condition: service_healthy
+  backend-realtime:
+    build:
+      context: ../..
+      dockerfile: docker/images/Dockerfile
+      target: dev
+    init: true
+    command:
+      - sh
+      - -ec
+      - pnpm --filter @pleey/image-backend-realtime... build && pnpm --filter @pleey/image-backend-realtime start:dev
+    environment:
+      FRONTEND_URL: http://pleey.localhost:${PLEEY_HTTP_PORT:-8080}
+      FRONTEND_REQUIRE_HTTPS: "false"
+      NODE_ENV: development
+      APP_VERSION: ${APP_VERSION:-dev}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pleeyapp}:${POSTGRES_PASSWORD:-pleeyapp_password}@postgres:5432/${POSTGRES_DB:-pleeydb}?schema=public
+      PLEEY_TEST_DATABASE_URL: postgresql://${POSTGRES_USER:-pleeyapp}:${POSTGRES_PASSWORD:-pleeyapp_password}@postgres:5432/${POSTGRES_TEST_DB:-pleeydb_test}?schema=public
+      OTEL_CONSOLE_DIAGNOSTICS_ENABLED: "false"
+      OTEL_CONSOLE_EXPORTERS_ENABLED: "false"
+      OTEL_CONSOLE_LOGS_ENABLED: "true"
+      PLEEY_CAPABILITY_EMAIL: ${PLEEY_CAPABILITY_EMAIL:-false}
+      PLEEY_CAPABILITY_MEDIA: ${PLEEY_CAPABILITY_MEDIA:-false}
+      PLEEY_CAPABILITY_IMPORTS: ${PLEEY_CAPABILITY_IMPORTS:-false}
+      PLEEY_CAPABILITY_CAPTCHA: ${PLEEY_CAPABILITY_CAPTCHA:-false}
+      PLEEY_CAPABILITY_DISTRIBUTED_PARTIES: "false"
+      PORT: "3000"
+      DATABASE_MAX_CONNECTIONS: "10"
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-pleey-local-development-auth-secret-change-in-production}
+      REALTIME_PORT: "3001"
+    depends_on:
+      upgrade:
+        condition: service_completed_successfully
+    networks:
+      - application
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3000/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 60s
+    develop:
+      watch:
+        - action: rebuild
+          path: ../../application/backend
+        - action: rebuild
+          path: ../../docker/images
+        - action: rebuild
+          path: ../../application/domain
+        - action: rebuild
+          path: ../../pnpm-lock.yaml
+        - action: rebuild
+          path: ../../pnpm-workspace.yaml
+        - action: rebuild
+          path: ../../package.json
+  backend-worker:
+    build:
+      context: ../..
+      dockerfile: docker/images/Dockerfile
+      target: dev
+    init: true
+    command:
+      - sh
+      - -ec
+      - pnpm --filter @pleey/image-backend-worker... build && pnpm --filter @pleey/image-backend-worker start:dev
+    deploy:
+      replicas: ${PLEEY_WORKER_REPLICAS:-1}
+    environment:
+      FRONTEND_URL: http://pleey.localhost:${PLEEY_HTTP_PORT:-8080}
+      FRONTEND_REQUIRE_HTTPS: "false"
+      NODE_ENV: development
+      APP_VERSION: ${APP_VERSION:-dev}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pleeyapp}:${POSTGRES_PASSWORD:-pleeyapp_password}@postgres:5432/${POSTGRES_DB:-pleeydb}?schema=public
+      PLEEY_TEST_DATABASE_URL: postgresql://${POSTGRES_USER:-pleeyapp}:${POSTGRES_PASSWORD:-pleeyapp_password}@postgres:5432/${POSTGRES_TEST_DB:-pleeydb_test}?schema=public
+      OTEL_CONSOLE_DIAGNOSTICS_ENABLED: "false"
+      OTEL_CONSOLE_EXPORTERS_ENABLED: "false"
+      OTEL_CONSOLE_LOGS_ENABLED: "true"
+      PLEEY_CAPABILITY_EMAIL: ${PLEEY_CAPABILITY_EMAIL:-false}
+      PLEEY_CAPABILITY_MEDIA: ${PLEEY_CAPABILITY_MEDIA:-false}
+      PLEEY_CAPABILITY_IMPORTS: ${PLEEY_CAPABILITY_IMPORTS:-false}
+      PLEEY_CAPABILITY_CAPTCHA: ${PLEEY_CAPABILITY_CAPTCHA:-false}
+      PLEEY_CAPABILITY_DISTRIBUTED_PARTIES: "false"
+      PORT: "3000"
+      DATABASE_MAX_CONNECTIONS: "5"
+    depends_on:
+      upgrade:
+        condition: service_completed_successfully
+    networks:
+      - application
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3000/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 60s
+    develop:
+      watch:
+        - action: rebuild
+          path: ../../application/backend
+        - action: rebuild
+          path: ../../docker/images
+        - action: rebuild
+          path: ../../application/domain
+        - action: rebuild
+          path: ../../pnpm-lock.yaml
+        - action: rebuild
+          path: ../../pnpm-workspace.yaml
+        - action: rebuild
+          path: ../../package.json
+networks:
+  application: {}
+volumes:
+  postgres-data: {}

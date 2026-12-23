@@ -1,6 +1,6 @@
 import { createContext, type PropsWithChildren, useContext } from 'react';
 import type { AccountGateway } from '../../../application/identity/ports/account.gateway';
-import { PresentationRuntimeDependencyProviderRequiredError } from '../../../domains/shared/errors/presentation-context-error-code';
+import { PresentationRuntimeDependencyProviderRequiredError } from '../../../domains/shared/errors/presentation-runtime-dependency-provider-required-error.js';
 
 const AccountContext = createContext<AccountGateway | null>(null);
 

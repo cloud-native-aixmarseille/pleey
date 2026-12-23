@@ -1,3 +1,4 @@
+import { PartyHistoryRole } from '@pleey/domain/party';
 import type { UserGameHistoryPage } from '../../domains/identity/ports/auth-repository';
 
 export class UserGameHistoryFixtureFactory {
@@ -13,7 +14,7 @@ export class UserGameHistoryFixtureFactory {
         partyId: `party-${offset + index + 1}`,
         title: `Game ${offset + index + 1}`,
         gameType: 'quiz',
-        role: 'player',
+        role: PartyHistoryRole.PLAYER,
         status: 'ENDED',
         createdAt: '2026-09-01T12:00:00Z',
         points: 42,

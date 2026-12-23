@@ -6,7 +6,7 @@
 
 ## Context
 
-At proposal time, the [choice-submission scoring policy](../../../../application/backend/src/application/game/types/shared/services/choice-submission-party-action-policy.ts) awarded zero points for a wrong answer. For a correct answer on a timed stage with positive points, it awarded `max(1, ceil(stagePoints * remainingTime / totalTime))`, with remaining time capped at the stage duration. For example, a correct answer on a 1000-point stage earns 1000 points with 100% of the time remaining, 500 with 50%, and 10 with 1%. Correctness already determines whether points are earned; speed determines almost the entire amount earned for a correct answer.
+At proposal time, the [choice-submission scoring policy](https://github.com/cloud-native-aixmarseille/pleey/blob/0950051db7647e4b0bbcf9dcf2c937d6e8ddcf77/application/backend/src/application/game/types/shared/services/choice-submission-party-action-policy.ts) awarded zero points for a wrong answer. For a correct answer on a timed stage with positive points, it awarded `max(1, ceil(stagePoints * remainingTime / totalTime))`, with remaining time capped at the stage duration. For example, a correct answer on a 1000-point stage earns 1000 points with 100% of the time remaining, 500 with 50%, and 10 with 1%. Correctness already determines whether points are earned; speed determines almost the entire amount earned for a correct answer.
 
 Our hypothesis is that this large difference encourages players to rush instead of taking time to find a correct answer. The calculation above is observable in the code; this ADR provides no measurements of its effect on player behavior. That hypothesis needs playtesting.
 
@@ -50,7 +50,7 @@ A correct answer receives the base points plus a bounded speed bonus. A wrong an
 
 The current submission contract accepts one `actionId`. Its selected option's `isCorrect` flag determines whether the answer is correct for both quiz and prediction stages.
 
-The [selectable-option rules](../../../../application/backend/src/domain/game/types/shared/services/selectable-option-policy.ts) allow multiple-choice content to have several options marked correct. Players still submit one option: selecting any marked-correct option is a correct answer and receives the same base points. Selecting an unmarked option is a wrong answer. For example, if A and C are marked correct, choosing A or C is correct, while choosing B is wrong. True/false content has exactly one correct option.
+The [selectable-option rules](../../../../application/backend/src/modules/games/src/domain/types/shared/services/selectable-option-policy.ts) allow multiple-choice content to have several options marked correct. Players still submit one option: selecting any marked-correct option is a correct answer and receives the same base points. Selecting an unmarked option is a wrong answer. For example, if A and C are marked correct, choosing A or C is correct, while choosing B is wrong. True/false content has exactly one correct option.
 
 Selecting a set of options in one submission is outside the current contract. This ADR does not introduce that behavior or partial credit for selecting some of a set of correct options.
 

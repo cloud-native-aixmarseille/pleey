@@ -1,0 +1,18 @@
+{
+  "errors": {
+    "gameNotFound": "Game not found",
+    "partyNotFound": "Party not found",
+    "pinAlreadyInUse": "This PIN is already in use.",
+    "partyPasswordRequired": "This private party requires a password.",
+    "partyPasswordInvalid": "The party password is incorrect.",
+    "validationFailed": "Validation failed",
+    "unknownError": "An unexpected error occurred",
+    "playerAlreadyInActiveParty": "You are already participating in another active party.",
+    "activePartyExists": "You already have an active party. Please stop or complete it before starting a new one.",
+    "hostAlreadyHasActivePartyForGame": "You already have an active party for this game.",
+    "gameAlreadyHasActiveParty": "This game already has a live party. Close it before starting another.",
+    "hostPartyControlForbidden": "Only the hosting account can control this party.",
+    "partyCommandNotAvailable": "This host command is not available for the current party state.",
+    "partyStagesNotAvailable": "This party cannot start because no stages are configured for its game."
+  }
+}

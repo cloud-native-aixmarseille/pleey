@@ -34,15 +34,22 @@ function checkResolverUseCases(project) {
     violations.set(key, { file, line, message });
   }
 
+  function declarationPath(declaration) {
+    return toProjectRelative(project, declaration.getSourceFile().fileName).replace(
+      /^(?:\.\.\/)+modules\/[^/]+\/src\//,
+      "src/",
+    );
+  }
+
   function isUseCaseDeclaration(declaration) {
-    const file = toProjectRelative(project, declaration.getSourceFile().fileName);
+    const file = declarationPath(declaration);
     return file.startsWith("src/application/") && file.includes("/use-cases/");
   }
 
   function forbiddenOrigin(declaration) {
-    const file = toProjectRelative(project, declaration.getSourceFile().fileName);
+    const file = declarationPath(declaration);
     if (file.includes("node_modules/")) return /\/(?:@prisma|prisma)\//.test(file);
-    if (file.startsWith("src/infrastructure/") || file.startsWith("src/app/")) return true;
+    if (file.startsWith("src/infrastructure/") || file.startsWith("src/composition/")) return true;
     if (file.startsWith("src/domain/") && /\/(?:ports|services)\//.test(file)) return true;
     if (!file.startsWith("src/application/")) return false;
     if (isUseCaseDeclaration(declaration) || /\/dto\//.test(file)) return false;
@@ -117,7 +124,7 @@ function checkResolverUseCases(project) {
 }
 
 function runProject() {
-  const project = resolveAppProject("backend");
+  const project = resolveAppProject("backend-http");
   const violations = checkResolverUseCases(project);
   if (violations.length === 0) {
     console.log("Backend GraphQL resolver use-case checks passed.");

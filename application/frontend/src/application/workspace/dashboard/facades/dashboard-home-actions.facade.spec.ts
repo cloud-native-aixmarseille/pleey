@@ -1,5 +1,6 @@
 import { GameType } from '@pleey/domain/game';
 import { describe, expect, it, vi } from 'vitest';
+import { ImportSubmissionFixtureFactory } from '../../../../test-utils/fixtures/import-submission-fixture-factory';
 import { GameTypeIdentifierMockFactory } from '../../../../test-utils/mocks/game-type-identifier-mock-factory';
 import { ProjectIdentifierMockFactory } from '../../../../test-utils/mocks/project-identifier-mock-factory';
 import type { GameTypeRegistry } from '../../../game/types/shared/services/game-type-registry';
@@ -15,12 +16,15 @@ describe('DashboardHomeActionsFacade', () => {
     const gameTypeRegistry = {
       resolveManagementRoute: vi.fn().mockReturnValue('/quizzes/12'),
       createGame: vi.fn(),
-      createGameFromImport: vi.fn(),
       getImportExampleProvider: vi.fn(),
       resolveManagementRouteByType: vi.fn(),
     } as unknown as GameTypeRegistry;
     // Act
-    const facade = new DashboardHomeActionsFacade(gameTypeRegistry, acceptedTypesResolver);
+    const facade = new DashboardHomeActionsFacade(
+      gameTypeRegistry,
+      acceptedTypesResolver,
+      new ImportSubmissionFixtureFactory().create().recovery,
+    );
 
     // Assert
     expect(facade.resolveManageGameRoute({ type: 'quiz', gameTypeId: 12 } as never)).toBe('/quizzes/12');
@@ -37,10 +41,10 @@ describe('DashboardHomeActionsFacade', () => {
         resolveManagementRoute: vi.fn(),
         resolveManagementRouteByType: vi.fn(),
         createGame: vi.fn(),
-        createGameFromImport: vi.fn(),
         getImportExampleProvider: vi.fn(),
       } as never,
       acceptedTypesResolver,
+      new ImportSubmissionFixtureFactory().create().recovery,
     );
 
     // Assert
@@ -54,10 +58,10 @@ describe('DashboardHomeActionsFacade', () => {
         resolveManagementRoute: vi.fn(),
         resolveManagementRouteByType: vi.fn(),
         createGame: vi.fn(),
-        createGameFromImport: vi.fn(),
         getImportExampleProvider: vi.fn(),
       } as never,
       acceptedTypesResolver,
+      new ImportSubmissionFixtureFactory().create().recovery,
     );
 
     // Assert
@@ -70,11 +74,14 @@ describe('DashboardHomeActionsFacade', () => {
     const gameTypeRegistry = {
       resolveManagementRoute: vi.fn(),
       createGame: vi.fn().mockResolvedValue(gameTypeId),
-      createGameFromImport: vi.fn(),
       getImportExampleProvider: vi.fn(),
       resolveManagementRouteByType: vi.fn().mockReturnValue(`/quizzes/${gameTypeId}`),
     } as unknown as GameTypeRegistry;
-    const facade = new DashboardHomeActionsFacade(gameTypeRegistry, acceptedTypesResolver);
+    const facade = new DashboardHomeActionsFacade(
+      gameTypeRegistry,
+      acceptedTypesResolver,
+      new ImportSubmissionFixtureFactory().create().recovery,
+    );
     const projectId = projectIdentifier.parse(4);
 
     // Act
@@ -94,40 +101,6 @@ describe('DashboardHomeActionsFacade', () => {
     expect(result).toBe(`/quizzes/${gameTypeId}`);
   });
 
-  it('creates a game from import and returns the imported count with the management route', async () => {
-    // Arrange
-    const gameTypeId = gameTypeIdentifier.parse(18);
-    const gameTypeRegistry = {
-      resolveManagementRoute: vi.fn(),
-      createGame: vi.fn(),
-      createGameFromImport: vi.fn().mockResolvedValue({ gameTypeId, importedCount: 6 }),
-      getImportExampleProvider: vi.fn(),
-      resolveManagementRouteByType: vi.fn().mockReturnValue(`/quizzes/${gameTypeId}`),
-    } as unknown as GameTypeRegistry;
-    const facade = new DashboardHomeActionsFacade(gameTypeRegistry, acceptedTypesResolver);
-    const projectId = projectIdentifier.parse(4);
-    const importFile = new File(['[]'], 'questions.json', { type: 'application/json' });
-
-    // Act
-    const result = await facade.createGameFromImport({
-      type: GameType.Quiz,
-      projectId,
-      title: 'Sprint quiz',
-      description: null,
-      file: importFile,
-    });
-
-    // Assert
-    expect(gameTypeRegistry.createGameFromImport).toHaveBeenCalledWith(GameType.Quiz, projectId, {
-      title: 'Sprint quiz',
-      description: null,
-      file: importFile,
-    });
-    expect(gameTypeRegistry.createGame).not.toHaveBeenCalled();
-    expect(gameTypeRegistry.resolveManagementRouteByType).toHaveBeenCalledWith(GameType.Quiz, gameTypeId);
-    expect(result).toEqual({ importedCount: 6, route: `/quizzes/${gameTypeId}` });
-  });
-
   it('returns the import example provider from the game type registry', () => {
     // Arrange
     const exampleProvider = {
@@ -140,10 +113,10 @@ describe('DashboardHomeActionsFacade', () => {
         resolveManagementRoute: vi.fn(),
         resolveManagementRouteByType: vi.fn(),
         createGame: vi.fn(),
-        createGameFromImport: vi.fn(),
         getImportExampleProvider: vi.fn().mockReturnValue(exampleProvider),
       } as never,
       acceptedTypesResolver,
+      new ImportSubmissionFixtureFactory().create().recovery,
     );
 
     // Assert

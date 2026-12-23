@@ -31,10 +31,6 @@ describe('QuizManagementFacade', () => {
     });
     const repository: QuizManagementRepository = {
       createQuiz: vi.fn().mockResolvedValue(gameTypeId),
-      createQuizFromImport: vi.fn().mockResolvedValue({
-        gameTypeId,
-        importedCount: 2,
-      }),
       load: vi.fn().mockResolvedValue({ game: {}, items: [] }),
       updateMetadata: vi.fn().mockResolvedValue(undefined),
       deleteQuiz: vi.fn().mockResolvedValue(undefined),
@@ -47,12 +43,6 @@ describe('QuizManagementFacade', () => {
     const createdGameId = await facade.createGame(projectId, {
       title: 'Quiz',
       description: null,
-    });
-    const importFile = new File(['[]'], 'quiz-import.json', { type: 'application/json' });
-    const createdFromImport = await facade.createGameFromImport(projectId, {
-      title: 'Imported quiz',
-      description: null,
-      file: importFile,
     });
     await facade.updateMetadata(gameTypeId, {
       title: 'Updated',
@@ -69,11 +59,6 @@ describe('QuizManagementFacade', () => {
       title: 'Quiz',
       description: null,
     });
-    expect(repository.createQuizFromImport).toHaveBeenCalledWith(projectId, {
-      title: 'Imported quiz',
-      description: null,
-      file: importFile,
-    });
     expect(repository.updateMetadata).toHaveBeenCalledWith(gameTypeId, {
       title: 'Updated',
       description: null,
@@ -83,10 +68,6 @@ describe('QuizManagementFacade', () => {
     expect(repository.updateQuestion).toHaveBeenCalledWith(questionId, itemInput);
     expect(repository.deleteQuestion).toHaveBeenCalledWith(questionId);
     expect(createdGameId).toBe(gameTypeId);
-    expect(createdFromImport).toEqual({
-      gameTypeId,
-      importedCount: 2,
-    });
     expect(createdItem).toBe(savedItem);
     expect(updatedItem).toBe(savedItem);
   });

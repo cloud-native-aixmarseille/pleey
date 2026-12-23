@@ -1,7 +1,7 @@
+import type { PaginatedResult } from '@pleey/domain/pagination';
 import type { PartySettings } from '@pleey/domain/party';
+import { decodeActionPermission } from '@pleey/domain/permissions';
 import { ProjectPermissionReason } from '@pleey/domain/project';
-import type { PaginatedResult } from '@pleey/domain/shared/primitives';
-import { decodeActionPermission } from '@pleey/domain/shared/primitives';
 import { inject, injectable } from 'inversify';
 import { OrganizationIdentifier } from '../../application/workspace/shared/services/identifiers/organization-identifier';
 import { ProjectIdentifier } from '../../application/workspace/shared/services/identifiers/project-identifier';

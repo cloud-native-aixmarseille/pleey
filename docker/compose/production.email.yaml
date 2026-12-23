@@ -1,0 +1,26 @@
+# Enable email using the configured external SMTP service. Only the worker gets SMTP credentials.
+services:
+  backend-http:
+    environment:
+      PLEEY_CAPABILITY_EMAIL: "true"
+  backend-realtime:
+    environment:
+      PLEEY_CAPABILITY_EMAIL: "true"
+  backend-worker:
+    environment:
+      PLEEY_CAPABILITY_EMAIL: "true"
+      SMTP_HOST: ${PLEEY_SMTP_HOST:?Set the SMTP host}
+      SMTP_PORT: ${PLEEY_SMTP_PORT:-587}
+      SMTP_SECURE: ${PLEEY_SMTP_SECURE:-false}
+      SMTP_REQUIRE_TLS: "true"
+      SMTP_USER_FILE: /run/secrets/smtp-user
+      SMTP_PASSWORD_FILE: /run/secrets/smtp-password
+      SMTP_FROM: ${PLEEY_SMTP_FROM:?Set the sender address}
+    secrets:
+      - smtp-user
+      - smtp-password
+secrets:
+  smtp-user:
+    file: ${PLEEY_SECRETS_DIRECTORY}/smtp-user
+  smtp-password:
+    file: ${PLEEY_SECRETS_DIRECTORY}/smtp-password

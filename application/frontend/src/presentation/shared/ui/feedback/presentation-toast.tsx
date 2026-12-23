@@ -1,5 +1,5 @@
 import { createContext, type PropsWithChildren, useContext, useEffect, useMemo, useState } from 'react';
-import { PresentationToastProviderRequiredError } from '../../../../domains/shared/errors/presentation-context-error-code';
+import { PresentationToastProviderRequiredError } from '../../../../domains/shared/errors/presentation-toast-provider-required-error.js';
 import { StatusBanner } from './status-banner';
 import { ToastItemShell, ToastViewportShell } from './toast-primitives';
 

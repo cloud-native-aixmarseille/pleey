@@ -1,0 +1,168 @@
+---
+rule_files: [/rules/pleey-demand.rules.yaml]
+evaluation_interval: 5s
+tests:
+  - name: database counts use the newest whole observation for each queue across replicas
+    interval: 5s
+    input_series:
+      - series: 'pleey_worker_expected_queues{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="one"}'
+        values: "2x8"
+      - series: 'pleey_worker_captured_at_seconds{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="one",queue="work"}'
+        values: "0 5 10 15 20 25 30 35 40"
+      - series: 'pleey_worker_ready_jobs{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="one",queue="work"}'
+        values: "3 0 0 0 0 0 0 0 0"
+      - series: 'pleey_worker_active_jobs{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="one",queue="work"}'
+        values: "1 1 0 0 0 0 0 0 0"
+      - series: 'pleey_worker_captured_at_seconds{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="one",queue="cleanup"}'
+        values: "_ 5 10 90 10 10 10 10 10"
+      - series: 'pleey_worker_ready_jobs{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="one",queue="cleanup"}'
+        values: "0 2 0 0 0 _ 0 0 0"
+      - series: 'pleey_worker_active_jobs{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="one",queue="cleanup"}'
+        values: "0 1 0 0 0 0 0 0 0"
+      - series: 'pleey_worker_expected_queues{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="two"}'
+        values: "2x8"
+      - series: 'pleey_worker_captured_at_seconds{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="two",queue="work"}'
+        values: "0x8"
+      - series: 'pleey_worker_ready_jobs{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="two",queue="work"}'
+        values: "3x8"
+      - series: 'pleey_worker_active_jobs{namespace="pleey",worker_pool="jobs",worker_bindings="a",pod="two",queue="work"}'
+        values: "1x8"
+    promql_expr_test:
+      - { expr: pleey:worker_demand, eval_time: 0s, exp_samples: [] }
+      - expr: pleey:worker_demand
+        eval_time: 5s
+        exp_samples:
+          - labels: 'pleey:worker_demand{namespace="pleey",worker_pool="jobs",worker_bindings="a"}'
+            value: 4
+      - expr: pleey:worker_demand
+        eval_time: 10s
+        exp_samples:
+          - labels: 'pleey:worker_demand{namespace="pleey",worker_pool="jobs",worker_bindings="a"}'
+            value: 0
+      - { expr: pleey:worker_demand, eval_time: 15s, exp_samples: [] }
+      - { expr: pleey:worker_demand, eval_time: 25s, exp_samples: [] }
+      - { expr: pleey:worker_demand, eval_time: 40s, exp_samples: [] }
+  - name: exporter outage expires even a recently captured idle queue
+    interval: 5s
+    input_series:
+      - series: 'pleey_worker_expected_queues{namespace="pleey",worker_pool="mail",worker_bindings="b",pod="one"}'
+        values: "1"
+      - series: 'pleey_worker_captured_at_seconds{namespace="pleey",worker_pool="mail",worker_bindings="b",pod="one",queue="send"}'
+        values: "0"
+      - series: 'pleey_worker_ready_jobs{namespace="pleey",worker_pool="mail",worker_bindings="b",pod="one",queue="send"}'
+        values: "0"
+      - series: 'pleey_worker_active_jobs{namespace="pleey",worker_pool="mail",worker_bindings="b",pod="one",queue="send"}'
+        values: "0"
+    promql_expr_test:
+      - expr: pleey:worker_demand
+        eval_time: 5s
+        exp_samples:
+          - labels: 'pleey:worker_demand{namespace="pleey",worker_pool="mail",worker_bindings="b"}'
+            value: 0
+      - { expr: pleey:worker_demand, eval_time: 15s, exp_samples: [] }
+  - name: realtime demand expires despite repeated scrapes of retained gauges
+    interval: 5s
+    input_series:
+      - series: 'kube_pod_labels{namespace="pleey",pod="rt1",label_app_kubernetes_io_name="backend-realtime"}'
+        values: "1x5"
+      - series: 'kube_pod_status_phase{namespace="pleey",pod="rt1",phase="Running"}'
+        values: "1x5"
+      - series: 'pleey_realtime_observed_at_seconds{namespace="pleey",pod="rt1"}'
+        values: "0x5"
+      - series: 'pleey_realtime_room_occupancy{namespace="pleey",pod="rt1"}'
+        values: "0.5x5"
+      - series: 'pleey_realtime_connection_occupancy{namespace="pleey",pod="rt1"}'
+        values: "0.8x5"
+    promql_expr_test:
+      - expr: pleey:realtime_room_occupancy
+        eval_time: 5s
+        exp_samples:
+          [
+            {
+              labels: 'pleey:realtime_room_occupancy{namespace="pleey",pod="rt1"}',
+              value: 0.5,
+            },
+          ]
+      - expr: pleey:realtime_connection_occupancy
+        eval_time: 5s
+        exp_samples:
+          [
+            {
+              labels: 'pleey:realtime_connection_occupancy{namespace="pleey",pod="rt1"}',
+              value: 0.8,
+            },
+          ]
+      - expr: pleey:realtime_room_occupancy
+        eval_time: 20s
+        exp_samples: []
+  - name: an unobserved live realtime process blocks demand-based reduction
+    interval: 5s
+    input_series:
+      - series: 'kube_pod_labels{namespace="pleey",pod="rt1",label_app_kubernetes_io_name="backend-realtime"}'
+        values: "1x2"
+      - series: 'kube_pod_labels{namespace="pleey",pod="rt2",label_app_kubernetes_io_name="backend-realtime"}'
+        values: "1x2"
+      - series: 'kube_pod_status_phase{namespace="pleey",pod="rt1",phase="Running"}'
+        values: "1x2"
+      - series: 'kube_pod_status_phase{namespace="pleey",pod="rt2",phase="Pending"}'
+        values: "1x2"
+      - series: 'pleey_realtime_observed_at_seconds{namespace="pleey",pod="rt1"}'
+        values: "0+5x2"
+      - series: 'pleey_realtime_room_occupancy{namespace="pleey",pod="rt1"}'
+        values: "0x2"
+    promql_expr_test:
+      - expr: pleey:realtime_room_occupancy
+        eval_time: 5s
+        exp_samples: []
+  - name: native version backlog is deduplicated and busy slots survive an empty queue
+    interval: 5s
+    input_series:
+      - series: 'kube_pod_labels{namespace="pleey",pod="a1",label_app_kubernetes_io_name="backend-coordination",label_temporal_io_build_id="a",label_temporal_io_deployment_name="coordination"}'
+        values: "1x4"
+      - series: 'kube_pod_labels{namespace="pleey",pod="a2",label_app_kubernetes_io_name="backend-coordination",label_temporal_io_build_id="a",label_temporal_io_deployment_name="coordination"}'
+        values: "1x4"
+      - series: 'kube_pod_labels{namespace="pleey",pod="b1",label_app_kubernetes_io_name="backend-coordination",label_temporal_io_build_id="b",label_temporal_io_deployment_name="coordination"}'
+        values: "1x4"
+      - series: 'kube_pod_status_phase{namespace="pleey",pod="a1",phase="Running"}'
+        values: "1x4"
+      - series: 'kube_pod_status_phase{namespace="pleey",pod="a2",phase="Running"}'
+        values: "1x4"
+      - series: 'kube_pod_status_phase{namespace="pleey",pod="b1",phase="Running"}'
+        values: "1x4"
+      - series: 'pleey_coordination_observed_at_seconds{namespace="pleey",pod="a1",temporal_namespace="games",temporal_worker_deployment_name="pleey_coordination",temporal_worker_build_id="a",task_type="activity"}'
+        values: "0+5x4"
+      - series: 'pleey_coordination_observed_at_seconds{namespace="pleey",pod="a2",temporal_namespace="games",temporal_worker_deployment_name="pleey_coordination",temporal_worker_build_id="a",task_type="activity"}'
+        values: "0 5 stale"
+      - series: 'pleey_coordination_observed_at_seconds{namespace="pleey",pod="b1",temporal_namespace="games",temporal_worker_deployment_name="pleey_coordination",temporal_worker_build_id="b",task_type="activity"}'
+        values: "0+5x4"
+      - series: 'pleey_coordination_pending_tasks{namespace="pleey",pod="a1",temporal_namespace="games",temporal_worker_deployment_name="pleey_coordination",temporal_worker_build_id="a",task_type="activity"}'
+        values: "4x4"
+      - series: 'pleey_coordination_pending_tasks{namespace="pleey",pod="a2",temporal_namespace="games",temporal_worker_deployment_name="pleey_coordination",temporal_worker_build_id="a",task_type="activity"}'
+        values: "4x4"
+      - series: 'pleey_coordination_pending_tasks{namespace="pleey",pod="b1",temporal_namespace="games",temporal_worker_deployment_name="pleey_coordination",temporal_worker_build_id="b",task_type="activity"}'
+        values: "0x4"
+      - series: 'pleey_coordination_occupied_slots{namespace="pleey",pod="a1",temporal_namespace="games",temporal_worker_deployment_name="pleey_coordination",temporal_worker_build_id="a",task_type="activity"}'
+        values: "1x4"
+      - series: 'pleey_coordination_occupied_slots{namespace="pleey",pod="a2",temporal_namespace="games",temporal_worker_deployment_name="pleey_coordination",temporal_worker_build_id="a",task_type="activity"}'
+        values: "1x4"
+      - series: 'pleey_coordination_occupied_slots{namespace="pleey",pod="b1",temporal_namespace="games",temporal_worker_deployment_name="pleey_coordination",temporal_worker_build_id="b",task_type="activity"}'
+        values: "2x4"
+      - series: 'pleey_coordination_slot_capacity{namespace="pleey",pod="a1",temporal_namespace="games",temporal_worker_deployment_name="pleey_coordination",temporal_worker_build_id="a",task_type="activity"}'
+        values: "2x4"
+      - series: 'pleey_coordination_slot_capacity{namespace="pleey",pod="a2",temporal_namespace="games",temporal_worker_deployment_name="pleey_coordination",temporal_worker_build_id="a",task_type="activity"}'
+        values: "2x4"
+      - series: 'pleey_coordination_slot_capacity{namespace="pleey",pod="b1",temporal_namespace="games",temporal_worker_deployment_name="pleey_coordination",temporal_worker_build_id="b",task_type="activity"}'
+        values: "4x4"
+    promql_expr_test:
+      - expr: pleey:coordination_demand
+        eval_time: 5s
+        exp_samples:
+          - labels: 'pleey:coordination_demand{namespace="pleey",temporal_namespace="games",temporal_worker_deployment_name="pleey_coordination",temporal_worker_build_id="a",task_type="activity"}'
+            value: 3
+          - labels: 'pleey:coordination_demand{namespace="pleey",temporal_namespace="games",temporal_worker_deployment_name="pleey_coordination",temporal_worker_build_id="b",task_type="activity"}'
+            value: 0.5
+      - expr: pleey:coordination_demand
+        eval_time: 15s
+        exp_samples:
+          - labels: 'pleey:coordination_demand{namespace="pleey",temporal_namespace="games",temporal_worker_deployment_name="pleey_coordination",temporal_worker_build_id="b",task_type="activity"}'
+            value: 0.5

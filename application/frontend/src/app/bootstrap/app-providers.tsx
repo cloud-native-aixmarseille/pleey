@@ -1,4 +1,4 @@
-import { type PropsWithChildren, StrictMode, Suspense } from 'react';
+import { type PropsWithChildren, StrictMode } from 'react';
 import type { AppProviderFactory } from './app-provider-factory';
 import { composeAppProviders } from './app-provider-factory';
 
@@ -7,9 +7,5 @@ interface AppProvidersProps extends PropsWithChildren {
 }
 
 export function AppProviders({ children, providerFactories }: AppProvidersProps) {
-  return (
-    <StrictMode>
-      <Suspense fallback={null}>{composeAppProviders(children, providerFactories)}</Suspense>
-    </StrictMode>
-  );
+  return <StrictMode>{composeAppProviders(children, providerFactories)}</StrictMode>;
 }

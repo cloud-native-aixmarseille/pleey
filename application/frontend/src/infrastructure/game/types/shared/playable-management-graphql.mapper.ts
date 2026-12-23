@@ -36,7 +36,6 @@ export class PlayableManagementGraphqlMapper {
       position: input.position,
       timeLimit: input.timeLimit,
       points: input.points,
-      mediaFile: input.mediaFile ?? undefined,
       clearMedia: input.clearMedia,
       options: input.options.map((option) => ({
         id: option.id ?? undefined,
@@ -71,7 +70,7 @@ export class PlayableManagementGraphqlMapper {
     readonly position: number;
     readonly text: string;
     readonly kind?: TKind;
-    readonly timeLimit: number;
+    readonly timeLimit: number | null;
     readonly points: number;
     readonly media?: GraphqlPlayableMedia | null;
     readonly options: readonly GraphqlPlayableOption[];

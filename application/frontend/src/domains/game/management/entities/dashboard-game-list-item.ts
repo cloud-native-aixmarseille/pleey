@@ -5,7 +5,7 @@ import type {
   GameTypeId,
   LaunchReadinessDisabledReason,
 } from '@pleey/domain/game';
-import type { Permissions } from '@pleey/domain/shared/primitives';
+import type { Permissions } from '@pleey/domain/permissions';
 
 export interface DashboardGameSummary {
   readonly translationKey: string;

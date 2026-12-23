@@ -1,3 +1,4 @@
+import { IdentityTransferState } from '@pleey/domain/identity';
 import { useState } from 'react';
 import { usePresentationForm } from '../../../shared/forms/use-presentation-form';
 import { useAuth } from '../../contexts/auth-context';
@@ -5,11 +6,11 @@ import { useAuthFormSubmit } from '../../hooks/use-auth-form-submit';
 import { useCaptcha } from '../../hooks/use-captcha';
 
 export function useRegisterScreenState() {
-  const { register } = useAuth();
+  const { register, identityBusy, hasRestoredSession, linking } = useAuth();
   const { errorMessage, clearError, handleError } = useAuthFormSubmit();
-  const [isRegistered, setIsRegistered] = useState(false);
 
   const captcha = useCaptcha();
+  const [linkGuest, setLinkGuest] = useState<boolean | undefined>(undefined);
   const form = usePresentationForm({
     defaultValues: {
       username: '',
@@ -22,8 +23,7 @@ export function useRegisterScreenState() {
       clearError();
 
       try {
-        await register({ ...value, captchaToken });
-        setIsRegistered(true);
+        await register({ ...value, captchaToken, linkGuest });
         form.reset();
       } catch (error) {
         handleError(error);
@@ -34,7 +34,9 @@ export function useRegisterScreenState() {
   return {
     captcha,
     errorMessage,
+    linkGuest,
+    setLinkGuest,
     form,
-    isRegistered,
+    canSubmit: hasRestoredSession && !identityBusy && linking?.state !== IdentityTransferState.COMPLETED,
   };
 }

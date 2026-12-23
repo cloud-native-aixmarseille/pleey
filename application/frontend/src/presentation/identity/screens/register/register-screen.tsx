@@ -9,97 +9,94 @@ import { SupportingText } from '../../../shared/ui/layout/typography';
 import { InlineTextLink } from '../../../shared/ui/navigation/links';
 import { AuthFormCard } from '../shared/components/auth-form-card';
 import { AuthLayout } from '../shared/components/auth-layout';
+import { GuestLinkChoice } from '../shared/components/guest-link-choice';
+import { IdentityLinkingStatus } from '../shared/components/identity-linking-status';
 import { SecurityCheck } from '../shared/components/security-check';
 import { useRegisterScreenState } from './use-register-screen-state';
 
 export function RegisterScreen() {
   const { t } = usePresentationTranslation();
-  const { captcha, errorMessage, form, isRegistered } = useRegisterScreenState();
+  const { captcha, errorMessage, linkGuest, setLinkGuest, form, canSubmit } = useRegisterScreenState();
 
   return (
     <AuthLayout>
       <AuthFormCard
         eyebrow={t('auth.register.eyebrow')}
-        title={isRegistered ? t('auth.register.success.title') : t('auth.register.title')}
-        subtitle={isRegistered ? undefined : t('auth.register.subtitle')}
+        title={t('auth.register.title')}
+        subtitle={t('auth.register.subtitle')}
       >
-        {isRegistered ? (
-          <ContentStack>
-            <StatusBanner tone="success">{t('auth.register.success.message')}</StatusBanner>
-            <InlineTextLink to="/identity/sign-in">{t('auth.register.success.cta')}</InlineTextLink>
-          </ContentStack>
-        ) : (
-          <form.AppForm>
-            <PresentationForm form={form}>
-              <FormSection description={t('auth.register.formDescription')} legend={t('auth.register.formLegend')}>
-                <ContentStack gap="sm">
-                  <form.AppField
-                    name="username"
-                    validators={{
-                      onBlur: ({ value }) =>
-                        value.trim().length === 0 ? t('auth.form.validation.usernameRequired') : undefined,
-                    }}
-                  >
-                    {() => (
-                      <TextFormField
-                        autoComplete="username"
-                        label={t('auth.form.usernameLabel')}
-                        placeholder={t('auth.form.usernamePlaceholder')}
-                      />
-                    )}
-                  </form.AppField>
-                  <form.AppField
-                    name="email"
-                    validators={{
-                      onBlur: ({ value }) =>
-                        value.trim().length === 0 ? t('auth.form.validation.emailRequired') : undefined,
-                    }}
-                  >
-                    {() => (
-                      <TextFormField
-                        autoComplete="email"
-                        label={t('auth.form.emailLabel')}
-                        placeholder={t('auth.form.emailPlaceholder')}
-                        type="email"
-                      />
-                    )}
-                  </form.AppField>
-                  <form.AppField
-                    name="password"
-                    validators={{
-                      onBlur: ({ value }) =>
-                        value.trim().length === 0 ? t('auth.form.validation.passwordRequired') : undefined,
-                    }}
-                  >
-                    {() => (
-                      <TextFormField
-                        autoComplete="new-password"
-                        label={t('auth.form.passwordLabel')}
-                        placeholder={t('auth.form.passwordPlaceholder')}
-                        type="password"
-                      />
-                    )}
-                  </form.AppField>
-                </ContentStack>
-              </FormSection>
+        <form.AppForm>
+          <PresentationForm form={form}>
+            <FormSection description={t('auth.register.formDescription')} legend={t('auth.register.formLegend')}>
+              <ContentStack gap="sm">
+                <form.AppField
+                  name="username"
+                  validators={{
+                    onBlur: ({ value }) =>
+                      value.trim().length === 0 ? t('auth.form.validation.usernameRequired') : undefined,
+                  }}
+                >
+                  {() => (
+                    <TextFormField
+                      autoComplete="username"
+                      label={t('auth.form.usernameLabel')}
+                      placeholder={t('auth.form.usernamePlaceholder')}
+                    />
+                  )}
+                </form.AppField>
+                <form.AppField
+                  name="email"
+                  validators={{
+                    onBlur: ({ value }) =>
+                      value.trim().length === 0 ? t('auth.form.validation.emailRequired') : undefined,
+                  }}
+                >
+                  {() => (
+                    <TextFormField
+                      autoComplete="email"
+                      label={t('auth.form.emailLabel')}
+                      placeholder={t('auth.form.emailPlaceholder')}
+                      type="email"
+                    />
+                  )}
+                </form.AppField>
+                <form.AppField
+                  name="password"
+                  validators={{
+                    onBlur: ({ value }) =>
+                      value.trim().length === 0 ? t('auth.form.validation.passwordRequired') : undefined,
+                  }}
+                >
+                  {() => (
+                    <TextFormField
+                      autoComplete="new-password"
+                      label={t('auth.form.passwordLabel')}
+                      placeholder={t('auth.form.passwordPlaceholder')}
+                      type="password"
+                    />
+                  )}
+                </form.AppField>
+              </ContentStack>
+            </FormSection>
 
-              <StatusBanner tone="error">{errorMessage}</StatusBanner>
+            <GuestLinkChoice value={linkGuest} onChange={setLinkGuest} />
+            <IdentityLinkingStatus />
+            <StatusBanner tone="error">{errorMessage}</StatusBanner>
 
-              <SecurityCheck action="signup" captcha={captcha} />
+            <SecurityCheck action="signup" captcha={captcha} />
 
-              <SubmitButton
-                disabled={!captcha.isVerified}
-                label={t('auth.register.submitCta')}
-                submittingLabel={t('auth.register.submittingCta')}
-              />
+            <SubmitButton
+              disabled={!canSubmit || !captcha.isVerified}
+              label={t('auth.register.submitCta')}
+              submittingLabel={t('auth.register.submittingCta')}
+            />
 
-              <SupportingText>
-                {t('auth.register.signInPrompt')}{' '}
-                <InlineTextLink to="/identity/sign-in">{t('auth.register.signInLink')}</InlineTextLink>
-              </SupportingText>
-            </PresentationForm>
-          </form.AppForm>
-        )}
+            <SupportingText>
+              {t('auth.register.signInPrompt')}{' '}
+              <InlineTextLink to="/identity/sign-in">{t('auth.register.signInLink')}</InlineTextLink>
+            </SupportingText>
+          </PresentationForm>
+        </form.AppForm>
       </AuthFormCard>
     </AuthLayout>
   );

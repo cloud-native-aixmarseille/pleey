@@ -1,5 +1,5 @@
 import type { PartySettings } from '@pleey/domain/party';
-import type { ActionPermission } from '@pleey/domain/shared/primitives';
+import type { ActionPermission } from '@pleey/domain/permissions';
 import type { ThemeId } from '@pleey/domain/theme';
 import type { FormEvent } from 'react';
 import type { OrganizationId } from '../../../../../../domains/organization/entities/organization';

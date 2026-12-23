@@ -14,6 +14,8 @@ export function SecurityCheck({ action, captcha }: SecurityCheckProps) {
   const { t, currentLanguage } = usePresentationTranslation();
   const { Widget } = useCaptchaWidget();
 
+  if (!captcha.enabled) return null;
+
   return (
     <ContentStack gap="xs">
       <Widget

@@ -1,506 +1,1640 @@
 {
-  "$schema": "https://json-schema.org/draft-07/schema#",
   "type": "object",
-  "required": ["passwordRecovery", "smtp", "captcha", "config", "auth", "service", "media"],
+  "additionalProperties": false,
   "properties": {
-    "passwordRecovery": {
+    "enabled": {
+      "type": "boolean"
+    },
+    "nameOverride": {
+      "type": "string",
+      "maxLength": 253,
+      "pattern": "^([a-z0-9]([a-z0-9-]*[a-z0-9])?)?$"
+    },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "global": {
+      "type": "object"
+    },
+    "config": {
       "type": "object",
-      "required": ["frontendUrl", "requireHttps", "tokenLifetimeMinutes", "smtp"],
+      "additionalProperties": false,
       "properties": {
-        "frontendUrl": {
-          "type": "string",
-          "description": "Required trusted frontend origin; HTTPS is controlled by requireHttps.",
-          "pattern": "^https?://[^/?#@\\s]+/?$"
-        },
-        "tokenLifetimeMinutes": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "smtp": {
+        "environment": {
           "type": "object",
-          "required": ["host", "port", "secure", "requireTls", "from", "existingSecret"],
+          "additionalProperties": false,
           "properties": {
-            "host": {
+            "NODE_ENV": {
               "type": "string"
             },
-            "port": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 65535
+            "MEDIA_ACCESS_TTL_SECONDS": {
+              "type": "string"
             },
-            "secure": {
-              "type": "boolean"
+            "MEDIA_PROCESSING_TIMEOUT_MS": {
+              "type": "string"
             },
-            "from": {
+            "MEDIA_PROCESSING_CONCURRENCY": {
+              "type": "string"
+            },
+            "MEDIA_PROCESSING_MEMORY_LIMIT_MB": {
+              "type": "string"
+            },
+            "FRONTEND_URL": {
+              "type": "string"
+            },
+            "FRONTEND_REQUIRE_HTTPS": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "SMTP_HOST": {
+              "type": "string"
+            },
+            "SMTP_PORT": {
+              "type": "string"
+            },
+            "SMTP_FROM": {
+              "type": "string"
+            },
+            "SMTP_SECURE": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "SMTP_REQUIRE_TLS": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "PASSWORD_RESET_TOKEN_LIFETIME_MINUTES": {
+              "type": "string"
+            },
+            "TRUSTED_PROXY_CIDRS": {
+              "type": "string"
+            },
+            "PORT": {
+              "const": "3000"
+            },
+            "PLAYABLE_CONTENT_IMPORT_MAX_FILE_SIZE_BYTES": {
+              "type": "string"
+            },
+            "GRAPHQL_GRAPHIQL_ENABLED": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "GRAPHQL_INTROSPECTION_ENABLED": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "OTEL_CONSOLE_DIAGNOSTICS_ENABLED": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "OTEL_CONSOLE_EXPORTERS_ENABLED": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "OTEL_CONSOLE_LOGS_ENABLED": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "FEEDBACK_URL": {
+              "type": "string"
+            },
+            "OTEL_EXPORTER_OTLP_ENDPOINT": {
+              "type": "string"
+            },
+            "API_BASE_URL": {
+              "type": "string"
+            },
+            "I18N_WATCH_ENABLED": {
               "type": "string",
-              "pattern": "\\S"
+              "enum": [
+                "false"
+              ]
             },
-            "existingSecret": {
+            "REALTIME_PORT": {
+              "const": "3001"
+            },
+            "PLEEY_CAPABILITY_EMAIL": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "PLEEY_CAPABILITY_MEDIA": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "PLEEY_CAPABILITY_IMPORTS": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "PLEEY_CAPABILITY_CAPTCHA": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "PLEEY_CAPABILITY_DISTRIBUTED_PARTIES": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "REALTIME_LEASE_DURATION_MS": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "REALTIME_LOCK_TIMEOUT_MS": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "REALTIME_MAXIMUM_PENDING_COMMANDS": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "REALTIME_PATCH_INTERVAL_MS": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "REALTIME_RECONNECTION_SECONDS": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "REALTIME_MAX_CONNECTIONS_PER_PARTY": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "REALTIME_MAX_MESSAGES_PER_SECOND": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "MAIL_CONCURRENCY": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "FILE_STORAGE_S3_ENDPOINT": {
+              "type": "string"
+            },
+            "FILE_STORAGE_S3_PUBLIC_ENDPOINT": {
+              "type": "string"
+            },
+            "FILE_STORAGE_S3_REGION": {
+              "type": "string"
+            },
+            "FILE_STORAGE_S3_BUCKET": {
+              "type": "string"
+            },
+            "FILE_STORAGE_FILESYSTEM_ROOT": {
+              "type": "string"
+            },
+            "FILE_STORAGE_PROVIDER": {
+              "enum": [
+                "s3",
+                "filesystem"
+              ]
+            },
+            "FILE_STORAGE_REQUIRE_HTTPS": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "FILE_STORAGE_S3_VIRTUAL_HOST_STYLE": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "FILE_STORAGE_TIMEOUT_MS": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "IMPORT_MAX_ITEMS": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "IMPORT_CONCURRENCY": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "TEMPORAL_ADDRESS": {
+              "type": "string",
+              "minLength": 1
+            },
+            "TEMPORAL_NAMESPACE": {
+              "type": "string",
+              "minLength": 1
+            },
+            "FLEET_ROUTE_PROBE_ORIGIN": {
+              "type": "string",
+              "minLength": 1
+            },
+            "TEMPORAL_TLS": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "COORDINATION_RELAY_CONCURRENCY": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "FLEET_RECONCILE_INTERVAL_MS": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "REALTIME_DRAIN_TIMEOUT_MS": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "REALTIME_TRANSFER_RESERVATION_MS": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "REALTIME_HANDOVER_REATTACHMENT_MS": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "REALTIME_MAXIMUM_PARTIES": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "REALTIME_MAXIMUM_CONNECTIONS": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "REALTIME_PREPARATION_CONCURRENCY": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT": {
+              "type": "string",
+              "pattern": "^https?://"
+            }
+          },
+          "required": [
+            "NODE_ENV",
+            "MEDIA_ACCESS_TTL_SECONDS",
+            "MEDIA_PROCESSING_TIMEOUT_MS",
+            "MEDIA_PROCESSING_CONCURRENCY",
+            "MEDIA_PROCESSING_MEMORY_LIMIT_MB",
+            "FRONTEND_URL",
+            "FRONTEND_REQUIRE_HTTPS",
+            "SMTP_HOST",
+            "SMTP_PORT",
+            "SMTP_FROM",
+            "SMTP_SECURE",
+            "SMTP_REQUIRE_TLS",
+            "PASSWORD_RESET_TOKEN_LIFETIME_MINUTES",
+            "TRUSTED_PROXY_CIDRS",
+            "PORT",
+            "PLAYABLE_CONTENT_IMPORT_MAX_FILE_SIZE_BYTES",
+            "GRAPHQL_GRAPHIQL_ENABLED",
+            "GRAPHQL_INTROSPECTION_ENABLED",
+            "OTEL_CONSOLE_DIAGNOSTICS_ENABLED",
+            "OTEL_CONSOLE_EXPORTERS_ENABLED",
+            "OTEL_CONSOLE_LOGS_ENABLED"
+          ]
+        },
+        "secrets": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "DATABASE_URL": {
               "type": "object",
-              "required": ["name", "userKey", "passwordKey"],
+              "additionalProperties": false,
               "properties": {
                 "name": {
-                  "type": "string"
-                },
-                "userKey": {
                   "type": "string",
-                  "minLength": 1
+                  "minLength": 1,
+                  "maxLength": 253
                 },
-                "passwordKey": {
+                "key": {
                   "type": "string",
                   "minLength": 1
                 }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            },
+            "CAP_SECRET": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            },
+            "VALKEY_URL": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            },
+            "SMTP_USER": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            },
+            "SMTP_PASSWORD": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            },
+            "OTEL_EXPORTER_OTLP_HEADERS": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            },
+            "BETTER_AUTH_SECRET": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            },
+            "FILE_STORAGE_S3_ACCESS_KEY_ID": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            },
+            "FILE_STORAGE_S3_SECRET_ACCESS_KEY": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            },
+            "FLEET_CONTROL_TOKEN": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            },
+            "TEMPORAL_API_KEY": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            }
+          },
+          "required": [
+            "DATABASE_URL"
+          ]
+        },
+        "secretRevision": {
+          "type": "string"
+        },
+        "caBundleSecret": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            }
+          ]
+        },
+        "fileStorageVolume": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "existingClaim": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "mountPath": {
+                  "type": "string",
+                  "pattern": "^/[^.]",
+                  "minLength": 2
+                }
+              },
+              "required": [
+                "existingClaim",
+                "mountPath"
+              ]
+            }
+          ]
+        },
+        "fleetGateway": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 63,
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+            },
+            "namespace": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 63,
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+            },
+            "sectionName": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 63,
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+            }
+          },
+          "required": [
+            "name",
+            "namespace",
+            "sectionName"
+          ]
+        },
+        "databaseConnectionBudget": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxConnections": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 262143
+            },
+            "reservedConnections": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 262142
+            },
+            "coordinationVersions": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "maxConnections",
+            "reservedConnections"
+          ]
+        }
+      },
+      "required": [
+        "environment",
+        "secrets",
+        "secretRevision"
+      ]
+    },
+    "roles": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "http": {
+          "$ref": "#/$defs/servingRole"
+        },
+        "upgrade": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "image": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tag": {
+                  "type": "string"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^(sha256:[a-f0-9]{64})?$"
+                },
+                "pullPolicy": {
+                  "enum": [
+                    "IfNotPresent",
+                    "Always",
+                    "Never"
+                  ]
+                }
+              },
+              "required": [
+                "repository",
+                "tag",
+                "digest",
+                "pullPolicy"
+              ],
+              "anyOf": [
+                {
+                  "properties": {
+                    "tag": {
+                      "minLength": 1
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "digest": {
+                      "minLength": 1
+                    }
+                  }
+                }
+              ]
+            },
+            "resources": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requests": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "limits": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "requests",
+                "limits"
+              ]
+            },
+            "podAnnotations": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
               }
             },
-            "requireTls": {
-              "type": "boolean"
+            "nodeSelector": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "tolerations": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "affinity": {
+              "type": "object"
+            },
+            "backoffLimit": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "activeDeadlineSeconds": {
+              "type": "integer",
+              "minimum": 150,
+              "maximum": 86400
             }
-          }
+          },
+          "required": [
+            "enabled",
+            "image",
+            "resources",
+            "podAnnotations",
+            "nodeSelector",
+            "tolerations",
+            "affinity",
+            "backoffLimit",
+            "activeDeadlineSeconds"
+          ]
         },
-        "requireHttps": {
+        "worker": {
+          "$ref": "#/$defs/workerRole"
+        },
+        "realtime": {
+          "$ref": "#/$defs/realtimeRole"
+        },
+        "bundle": {
+          "$ref": "#/$defs/singleRealtimeRole"
+        },
+        "admin": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "image": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tag": {
+                  "type": "string"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^(sha256:[a-f0-9]{64})?$"
+                },
+                "pullPolicy": {
+                  "enum": [
+                    "IfNotPresent",
+                    "Always",
+                    "Never"
+                  ]
+                }
+              },
+              "required": [
+                "repository",
+                "tag",
+                "digest",
+                "pullPolicy"
+              ],
+              "anyOf": [
+                {
+                  "properties": {
+                    "tag": {
+                      "minLength": 1
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "digest": {
+                      "minLength": 1
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "required": [
+            "image"
+          ]
+        },
+        "coordination": {
+          "$ref": "#/$defs/coordinationRole"
+        },
+        "fleet-control": {
+          "$ref": "#/$defs/singleRealtimeRole"
+        }
+      },
+      "required": [
+        "http",
+        "realtime",
+        "worker",
+        "bundle",
+        "upgrade",
+        "admin",
+        "coordination",
+        "fleet-control"
+      ]
+    },
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
           "type": "boolean"
         }
       },
-      "if": {
-        "properties": {
-          "requireHttps": {
-            "const": true
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "frontendUrl": {
-            "pattern": "^https://"
-          }
-        }
-      }
-    },
-    "smtp": {
+      "required": [
+        "enabled"
+      ]
+    }
+  },
+  "required": [
+    "enabled",
+    "nameOverride",
+    "imagePullSecrets",
+    "config",
+    "roles",
+    "tests"
+  ],
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "$defs": {
+    "servingRole": {
       "type": "object",
-      "required": ["enabled", "tls", "certs", "service", "config", "pod"],
+      "additionalProperties": false,
       "properties": {
         "enabled": {
           "type": "boolean"
         },
-        "tls": {
+        "image": {
           "type": "object",
-          "required": ["existingSecret", "validityDays"],
+          "additionalProperties": false,
           "properties": {
-            "existingSecret": {
-              "type": "string"
-            },
-            "validityDays": {
-              "type": "integer",
-              "minimum": 1
-            }
-          }
-        },
-        "certs": {
-          "type": "object",
-          "required": ["create", "existingSecret"],
-          "properties": {
-            "create": {
-              "const": false
-            },
-            "existingSecret": {
-              "const": "{{ default (printf \"%s-tls\" (include \"mail.fullname\" .)) .Values.tls.existingSecret }}"
-            }
-          }
-        },
-        "service": {
-          "type": "object",
-          "required": ["type", "port"],
-          "properties": {
-            "type": {
-              "const": "ClusterIP"
-            },
-            "port": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 65535
-            }
-          }
-        },
-        "config": {
-          "type": "object",
-          "required": ["general", "postfix"],
-          "properties": {
-            "general": {
-              "type": "object",
-              "properties": {
-                "ALLOWED_SENDER_DOMAINS": {
-                  "type": "string"
-                }
-              }
-            },
-            "postfix": {
-              "type": "object",
-              "required": ["smtpd_tls_security_level"],
-              "properties": {
-                "smtpd_tls_security_level": {
-                  "const": "encrypt"
-                }
-              }
-            }
-          }
-        },
-        "pod": {
-          "type": "object",
-          "required": ["labels"],
-          "properties": {
-            "labels": {
-              "type": "object",
-              "required": ["app.kubernetes.io/component"],
-              "properties": {
-                "app.kubernetes.io/component": {
-                  "const": "smtp"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "captcha": {
-      "type": "object",
-      "required": ["existingSecret"],
-      "properties": {
-        "existingSecret": {
-          "type": "object",
-          "required": ["name", "key"],
-          "properties": {
-            "name": {
-              "type": "string"
-            },
-            "key": {
+            "repository": {
               "type": "string",
               "minLength": 1
-            }
-          },
-          "if": {
-            "properties": {
-              "name": {
-                "const": ""
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "key": {
-                "const": "CAP_SECRET"
-              }
-            }
-          }
-        }
-      }
-    },
-    "config": {
-      "type": "object",
-      "required": ["nodeEnv", "corsOrigin", "appVersion", "apiBaseUrl", "trustedProxyCidrs", "otelExporterOtlpEndpoint", "otelExporterOtlpHeaders", "otelConsoleDiagnosticsEnabled", "otelConsoleExportersEnabled", "otelConsoleLogsEnabled", "graphiqlEnabled", "graphqlIntrospectionEnabled", "graphqlSchemaOutputPath", "i18nWatchEnabled", "partySessionRecoveryWindowMs", "playableContentImportMaxFileSizeBytes"],
-      "properties": {
-        "nodeEnv": {
-          "type": "string",
-          "pattern": "\\S"
-        },
-        "corsOrigin": {
-          "type": "string",
-          "pattern": "\\S"
-        },
-        "appVersion": {
-          "type": "string"
-        },
-        "apiBaseUrl": {
-          "type": "string"
-        },
-        "trustedProxyCidrs": {
-          "type": "string"
-        },
-        "otelExporterOtlpEndpoint": {
-          "type": "string"
-        },
-        "otelExporterOtlpHeaders": {
-          "type": "string"
-        },
-        "otelConsoleDiagnosticsEnabled": {
-          "type": "boolean"
-        },
-        "otelConsoleExportersEnabled": {
-          "type": "boolean"
-        },
-        "otelConsoleLogsEnabled": {
-          "type": "boolean"
-        },
-        "graphiqlEnabled": {
-          "type": "boolean"
-        },
-        "graphqlIntrospectionEnabled": {
-          "type": "boolean"
-        },
-        "graphqlSchemaOutputPath": {
-          "type": "string"
-        },
-        "i18nWatchEnabled": {
-          "type": "boolean"
-        },
-        "partySessionRecoveryWindowMs": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "playableContentImportMaxFileSizeBytes": {
-          "type": "integer",
-          "minimum": 1
-        }
-      }
-    },
-    "auth": {
-      "type": "object",
-      "required": ["jwtSecret", "accessTokenLifetimeSeconds", "refreshTokenLifetimeSeconds", "existingSecret"],
-      "properties": {
-        "jwtSecret": {
-          "type": "string"
-        },
-        "accessTokenLifetimeSeconds": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "refreshTokenLifetimeSeconds": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "existingSecret": {
-          "type": "object",
-          "required": ["name", "jwtSecretKey"],
-          "properties": {
-            "name": {
+            },
+            "tag": {
               "type": "string"
             },
-            "jwtSecretKey": {
+            "digest": {
               "type": "string",
-              "minLength": 1
+              "pattern": "^(sha256:[a-f0-9]{64})?$"
+            },
+            "pullPolicy": {
+              "enum": [
+                "IfNotPresent",
+                "Always",
+                "Never"
+              ]
             }
-          }
-        }
-      }
-    },
-    "service": {
-      "type": "object",
-      "required": ["targetPort"],
-      "properties": {
-        "targetPort": {
+          },
+          "required": [
+            "repository",
+            "tag",
+            "digest",
+            "pullPolicy"
+          ],
+          "anyOf": [
+            {
+              "properties": {
+                "tag": {
+                  "minLength": 1
+                }
+              }
+            },
+            {
+              "properties": {
+                "digest": {
+                  "minLength": 1
+                }
+              }
+            }
+          ]
+        },
+        "replicas": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 65535
-        }
-      }
-    },
-    "media": {
-      "type": "object",
-      "required": ["endpoint", "region", "bucket", "publicBaseUrl", "accessTtlSeconds", "requireHttps", "forcePathStyle", "accessKeyId", "secretAccessKey", "existingSecret", "processing"],
-      "properties": {
-        "endpoint": {
-          "type": "string",
-          "pattern": "^https?://[^/?#@\\s]+(?:/[^?#\\s]*)?$"
+          "maximum": 100
         },
-        "region": {
-          "type": "string",
-          "minLength": 1
+        "resources": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "requests": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "requests",
+            "limits"
+          ]
         },
-        "bucket": {
-          "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$"
+        "podAnnotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
         },
-        "accessTtlSeconds": {
+        "nodeSelector": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "tolerations": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "affinity": {
+          "type": "object"
+        },
+        "topologySpreadConstraints": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "terminationGracePeriodSeconds": {
           "type": "integer",
-          "minimum": 60,
-          "maximum": 900
+          "minimum": 15,
+          "maximum": 300
         },
-        "publicBaseUrl": {
-          "type": "string",
-          "pattern": "^https?://[^/?#@\\s]+(?:/[^?#\\s]*)?$"
-        },
-        "requireHttps": {
-          "type": "boolean"
-        },
-        "forcePathStyle": {
-          "type": "boolean"
-        },
-        "accessKeyId": {
-          "type": "string"
-        },
-        "secretAccessKey": {
-          "type": "string"
-        },
-        "existingSecret": {
-          "type": "object",
-          "required": ["name", "accessKeyIdKey", "secretAccessKeyKey"],
-          "properties": {
-            "name": {
-              "type": "string"
-            },
-            "accessKeyIdKey": {
-              "type": "string",
-              "minLength": 1
-            },
-            "secretAccessKeyKey": {
-              "type": "string",
-              "minLength": 1
-            }
-          }
-        },
-        "processing": {
-          "type": "object",
-          "required": ["timeoutMs", "concurrency", "memoryLimitMb"],
-          "properties": {
-            "timeoutMs": {
-              "type": "integer",
-              "minimum": 1000,
-              "maximum": 300000
-            },
-            "concurrency": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 8
-            },
-            "memoryLimitMb": {
-              "type": "integer",
-              "minimum": 256,
-              "maximum": 4096
-            }
-          }
+        "databaseMaxConnections": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
         }
       },
+      "required": [
+        "enabled",
+        "image",
+        "replicas",
+        "resources",
+        "podAnnotations",
+        "nodeSelector",
+        "tolerations",
+        "affinity",
+        "topologySpreadConstraints",
+        "terminationGracePeriodSeconds",
+        "databaseMaxConnections"
+      ]
+    },
+    "singleRealtimeRole": {
       "allOf": [
         {
-          "if": {
-            "properties": {
-              "requireHttps": {
-                "const": true
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "endpoint": {
-                "pattern": "^https://"
-              },
-              "publicBaseUrl": {
-                "pattern": "^https://"
-              }
-            }
-          }
+          "$ref": "#/$defs/servingRole"
         },
         {
-          "if": {
-            "properties": {
-              "existingSecret": {
-                "properties": {
-                  "name": {
-                    "const": ""
-                  }
-                }
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "accessKeyId": {
-                "type": "string",
-                "minLength": 1
-              },
-              "secretAccessKey": {
-                "type": "string",
-                "minLength": 1
-              }
+          "properties": {
+            "replicas": {
+              "const": 1
             }
           }
         }
       ]
     },
-    "waitForDatabase": {
+    "workerRole": {
       "type": "object",
-      "required": [
-        "enabled",
-        "timeoutSeconds",
-        "resources"
-      ],
+      "additionalProperties": false,
       "properties": {
         "enabled": {
           "type": "boolean"
         },
-        "timeoutSeconds": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 3600
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tag": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^(sha256:[a-f0-9]{64})?$"
+            },
+            "pullPolicy": {
+              "enum": [
+                "IfNotPresent",
+                "Always",
+                "Never"
+              ]
+            }
+          },
+          "required": [
+            "repository",
+            "tag",
+            "digest",
+            "pullPolicy"
+          ],
+          "anyOf": [
+            {
+              "properties": {
+                "tag": {
+                  "minLength": 1
+                }
+              }
+            },
+            {
+              "properties": {
+                "digest": {
+                  "minLength": 1
+                }
+              }
+            }
+          ]
         },
         "resources": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "requests": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "requests",
+            "limits"
+          ]
+        },
+        "podAnnotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "nodeSelector": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "tolerations": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "affinity": {
+          "type": "object"
+        },
+        "topologySpreadConstraints": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "terminationGracePeriodSeconds": {
+          "type": "integer",
+          "minimum": 15,
+          "maximum": 300
+        },
+        "databaseMaxConnections": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "pools": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]{0,15}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "resources": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "requests": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "limits": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "requests",
+                  "limits"
+                ]
+              },
+              "podAnnotations": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "nodeSelector": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "tolerations": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "affinity": {
+                "type": "object"
+              },
+              "topologySpreadConstraints": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "terminationGracePeriodSeconds": {
+                "type": "integer",
+                "minimum": 15,
+                "maximum": 300
+              },
+              "databaseMaxConnections": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "replicas": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "queues": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "maintenance",
+                    "email",
+                    "imports",
+                    "media",
+                    "coordination"
+                  ]
+                }
+              },
+              "concurrency": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "email": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 16
+                  },
+                  "imports": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8
+                  },
+                  "media": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8
+                  },
+                  "coordination": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 16
+                  }
+                }
+              },
+              "autoscaling": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "minReplicas": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "maxReplicas": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "targetJobsPerReplica": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  },
+                  "targetCPUUtilizationPercentage": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "scaleDownStabilizationSeconds": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3600
+                  }
+                },
+                "required": [
+                  "minReplicas",
+                  "maxReplicas",
+                  "targetJobsPerReplica",
+                  "scaleDownStabilizationSeconds"
+                ]
+              }
+            },
+            "required": [
+              "queues"
+            ],
+            "not": {
+              "required": [
+                "replicas",
+                "autoscaling"
+              ]
+            }
+          }
+        }
+      },
+      "required": [
+        "enabled",
+        "image",
+        "resources",
+        "podAnnotations",
+        "nodeSelector",
+        "tolerations",
+        "affinity",
+        "topologySpreadConstraints",
+        "terminationGracePeriodSeconds",
+        "databaseMaxConnections",
+        "pools"
+      ]
+    },
+    "autoscaling": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "minReplicas": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "maxReplicas": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "metrics": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object"
+          }
+        },
+        "behavior": {
           "type": "object"
         }
       },
-      "additionalProperties": false
-    }
-  },
-  "allOf": [
-    {
-      "if": {
-        "properties": {
-          "smtp": {
-            "properties": {
-              "enabled": {
-                "const": true
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "smtp": {
-            "properties": {
-              "config": {
-                "properties": {
-                  "general": {
-                    "required": ["ALLOWED_SENDER_DOMAINS"],
-                    "properties": {
-                      "ALLOWED_SENDER_DOMAINS": {
-                        "pattern": "\\S"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
+      "required": [
+        "enabled",
+        "minReplicas",
+        "maxReplicas",
+        "metrics",
+        "behavior"
+      ]
     },
-    {
-      "if": {
-        "properties": {
-          "smtp": {
-            "properties": {
-              "enabled": {
-                "const": false
-              }
+    "realtimeRole": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tag": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^(sha256:[a-f0-9]{64})?$"
+            },
+            "pullPolicy": {
+              "enum": [
+                "IfNotPresent",
+                "Always",
+                "Never"
+              ]
             }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "passwordRecovery": {
-            "properties": {
-              "smtp": {
-                "properties": {
-                  "host": {
-                    "pattern": "\\S"
-                  }
+          },
+          "required": [
+            "repository",
+            "tag",
+            "digest",
+            "pullPolicy"
+          ],
+          "anyOf": [
+            {
+              "properties": {
+                "tag": {
+                  "minLength": 1
+                }
+              }
+            },
+            {
+              "properties": {
+                "digest": {
+                  "minLength": 1
                 }
               }
             }
+          ]
+        },
+        "replicas": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "resources": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "requests": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "requests",
+            "limits"
+          ]
+        },
+        "podAnnotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
           }
+        },
+        "nodeSelector": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "tolerations": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "affinity": {
+          "type": "object"
+        },
+        "topologySpreadConstraints": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "terminationGracePeriodSeconds": {
+          "type": "integer",
+          "minimum": 15,
+          "maximum": 300
+        },
+        "databaseMaxConnections": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "autoscaling": {
+          "$ref": "#/$defs/autoscaling"
         }
-      }
+      },
+      "required": [
+        "enabled",
+        "image",
+        "replicas",
+        "resources",
+        "podAnnotations",
+        "nodeSelector",
+        "tolerations",
+        "affinity",
+        "topologySpreadConstraints",
+        "terminationGracePeriodSeconds",
+        "databaseMaxConnections",
+        "autoscaling"
+      ]
+    },
+    "coordinationRole": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tag": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^(sha256:[a-f0-9]{64})?$"
+            },
+            "pullPolicy": {
+              "enum": [
+                "IfNotPresent",
+                "Always",
+                "Never"
+              ]
+            }
+          },
+          "required": [
+            "repository",
+            "tag",
+            "digest",
+            "pullPolicy"
+          ],
+          "anyOf": [
+            {
+              "properties": {
+                "tag": {
+                  "minLength": 1
+                }
+              }
+            },
+            {
+              "properties": {
+                "digest": {
+                  "minLength": 1
+                }
+              }
+            }
+          ]
+        },
+        "replicas": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "resources": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "requests": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "requests",
+            "limits"
+          ]
+        },
+        "podAnnotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "nodeSelector": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "tolerations": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "affinity": {
+          "type": "object"
+        },
+        "topologySpreadConstraints": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "terminationGracePeriodSeconds": {
+          "type": "integer",
+          "minimum": 15,
+          "maximum": 300
+        },
+        "databaseMaxConnections": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "autoscaling": {
+          "$ref": "#/$defs/autoscaling"
+        }
+      },
+      "required": [
+        "enabled",
+        "image",
+        "replicas",
+        "resources",
+        "podAnnotations",
+        "nodeSelector",
+        "tolerations",
+        "affinity",
+        "topologySpreadConstraints",
+        "terminationGracePeriodSeconds",
+        "databaseMaxConnections",
+        "autoscaling"
+      ]
     }
-  ]
+  }
 }

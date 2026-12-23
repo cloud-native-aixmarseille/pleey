@@ -1,0 +1,13 @@
+---
+# Use after production.distributed.yaml for externally provisioned native Temporal databases.
+# The restricted role must own both databases. Application credentials are never used here.
+services:
+  temporal-databases:
+    deploy: { replicas: 0 }
+  temporal-schema:
+    depends_on: !reset {}
+    environment:
+      SQL_HOST: ${PLEEY_TEMPORAL_POSTGRES_HOST:?Set the dedicated PostgreSQL host}
+  temporal:
+    environment:
+      POSTGRES_SEEDS: ${PLEEY_TEMPORAL_POSTGRES_HOST:?Set the dedicated PostgreSQL host}

@@ -1,4 +1,4 @@
-import type { ThemeAsset as SharedThemeAsset, ThemeDocument, ThemeId } from '@pleey/domain/theme';
+import type { ThemeDocument, ThemeId } from '@pleey/domain/theme';
 import type { OrganizationId } from '../../organization/entities/organization';
 export interface ManagedTheme {
   readonly id: ThemeId;
@@ -8,5 +8,3 @@ export interface ManagedTheme {
   readonly createdAt: string;
   readonly updatedAt: string;
 }
-
-export type ThemeAsset = SharedThemeAsset<string>;

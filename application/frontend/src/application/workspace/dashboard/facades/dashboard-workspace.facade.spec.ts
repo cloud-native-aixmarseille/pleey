@@ -182,6 +182,7 @@ describe('DashboardWorkspaceFacade', () => {
       organizationId: organizationIdentifier.parse(3),
     });
     expect(workspaceSelection.setOrganizationId).toHaveBeenCalledWith(organizationIdentifier.parse(3));
+    expect(workspaceSelection.setProjectId).toHaveBeenCalledWith(null);
   });
 
   it('restores the persisted project for the selected organization', async () => {

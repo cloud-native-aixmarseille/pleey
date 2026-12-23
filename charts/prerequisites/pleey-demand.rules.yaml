@@ -1,0 +1,98 @@
+# Load into the installation's existing Prometheus. No recording rule schedules application work.
+# kube-state-metrics must expose the role and native Temporal Pod labels used below.
+groups:
+  - name: pleey-demand
+    interval: 5s
+    rules:
+      # All consumers see database-wide counts. Match the raw OTLP batch before
+      # choosing the most recent source snapshot for each queue.
+      - record: pleey:worker_fresh
+        expr: >-
+          (pleey_worker_captured_at_seconds > time() - 30)
+          and (pleey_worker_captured_at_seconds <= time() + 1)
+          and (timestamp(pleey_worker_captured_at_seconds) > time() - 15)
+          and (timestamp(pleey_worker_captured_at_seconds) == timestamp(pleey_worker_ready_jobs))
+          and (timestamp(pleey_worker_captured_at_seconds) == timestamp(pleey_worker_active_jobs))
+          and (timestamp(pleey_worker_captured_at_seconds) == ignoring(queue) group_left timestamp(pleey_worker_expected_queues))
+      - record: pleey:worker_queue_demand
+        expr: >-
+          max by (namespace, worker_pool, worker_bindings, queue) (
+            (pleey_worker_ready_jobs + pleey_worker_active_jobs)
+            and (
+              pleey:worker_fresh
+              == on(namespace, worker_pool, worker_bindings, queue) group_left
+              max by (namespace, worker_pool, worker_bindings, queue) (pleey:worker_fresh)
+            )
+          )
+      - record: pleey:worker_demand
+        expr: >-
+          sum by (namespace, worker_pool, worker_bindings) (pleey:worker_queue_demand)
+          and (
+            count by (namespace, worker_pool, worker_bindings) (pleey:worker_queue_demand)
+            == max by (namespace, worker_pool, worker_bindings) (
+              pleey_worker_expected_queues and ignoring(queue) pleey:worker_fresh
+            )
+          )
+      - record: pleey:realtime_expected
+        expr: >-
+          max by (namespace, pod) (
+            kube_pod_labels{label_app_kubernetes_io_name="backend-realtime"}
+            and on(namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running|Unknown"} == 1)
+            and on(namespace, pod) (time() - timestamp(kube_pod_status_phase{phase=~"Pending|Running|Unknown"}) < 30)
+          )
+      - record: pleey:realtime_fresh
+        expr: >-
+          max by (namespace, pod) (
+            (pleey_realtime_observed_at_seconds > time() - 15)
+            and (pleey_realtime_observed_at_seconds <= time() + 1)
+          )
+      - record: pleey:realtime_complete
+        expr: >-
+          count by (namespace) (pleey:realtime_expected and on(namespace, pod) pleey:realtime_fresh)
+          == count by (namespace) (pleey:realtime_expected)
+      - record: pleey:realtime_room_occupancy
+        expr: >-
+          max by (namespace, pod) (pleey_realtime_room_occupancy)
+          and on(namespace, pod) pleey:realtime_fresh
+          and on(namespace) pleey:realtime_complete
+      - record: pleey:realtime_connection_occupancy
+        expr: >-
+          max by (namespace, pod) (pleey_realtime_connection_occupancy)
+          and on(namespace, pod) pleey:realtime_fresh
+          and on(namespace) pleey:realtime_complete
+      - record: pleey:coordination_expected
+        expr: >-
+          label_join(label_replace(
+            max by (namespace, pod, label_temporal_io_build_id, label_temporal_io_deployment_name) (
+              kube_pod_labels{label_app_kubernetes_io_name="backend-coordination",label_temporal_io_build_id!="",label_temporal_io_deployment_name!=""}
+              and on(namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running|Unknown"} == 1)
+              and on(namespace, pod) (time() - timestamp(kube_pod_status_phase{phase=~"Pending|Running|Unknown"}) < 30)
+            ), "temporal_worker_build_id", "$1", "label_temporal_io_build_id", "(.+)"
+          ), "temporal_worker_deployment_name", "_", "namespace", "label_temporal_io_deployment_name")
+      - record: pleey:coordination_fresh
+        expr: >-
+          max by (namespace, pod, temporal_worker_deployment_name, temporal_worker_build_id, task_type) (
+            (pleey_coordination_observed_at_seconds > time() - 15)
+            and (pleey_coordination_observed_at_seconds <= time() + 1)
+          )
+          and on(namespace, pod) pleey:coordination_expected
+      - record: pleey:coordination_complete
+        expr: >-
+          count by (namespace, temporal_worker_deployment_name, temporal_worker_build_id, task_type) (pleey:coordination_fresh)
+          == ignoring(task_type) group_left
+          count by (namespace, temporal_worker_deployment_name, temporal_worker_build_id) (pleey:coordination_expected)
+      - record: pleey:coordination_demand
+        expr: >-
+          (
+            sum by (namespace, temporal_namespace, temporal_worker_deployment_name, temporal_worker_build_id, task_type) (
+              max by (namespace, pod, temporal_namespace, temporal_worker_deployment_name, temporal_worker_build_id, task_type) (pleey_coordination_occupied_slots)
+              and on(namespace, pod, task_type) pleey:coordination_fresh
+            )
+            + max by (namespace, temporal_namespace, temporal_worker_deployment_name, temporal_worker_build_id, task_type) (
+              pleey_coordination_pending_tasks and on(namespace, pod, task_type) pleey:coordination_fresh
+            )
+          )
+          / min by (namespace, temporal_namespace, temporal_worker_deployment_name, temporal_worker_build_id, task_type) (
+            (pleey_coordination_slot_capacity > 0) and on(namespace, pod, task_type) pleey:coordination_fresh
+          )
+          and on(namespace, temporal_worker_deployment_name, temporal_worker_build_id, task_type) pleey:coordination_complete

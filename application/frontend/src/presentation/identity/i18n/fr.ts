@@ -1,5 +1,46 @@
 export const authFr = {
   auth: {
+    linking: {
+      choiceLabel: 'Que faire de votre participation invitée ?',
+      choose: 'Choisissez une option',
+      linkGuest: 'La rattacher à mon compte',
+      discardGuest: "Déconnecter l'invité sans rattachement",
+      choiceHelp:
+        "Le rattachement conserve l'accès à votre participation. La déconnexion sans rattachement vous fait perdre cet accès invité ; l'historique reste conservé.",
+      check: 'Vérifier le rattachement',
+      cancel: "Annuler et garder l'accès invité",
+      signIn: 'Se reconnecter pour terminer',
+      continue: 'Confirmer et continuer',
+      otherParty:
+        'Votre compte joue déjà dans la partie {{partyId}}. Le rattachement exige de quitter cette participation. Une sortie effectuée ne peut pas être annulée en annulant le rattachement.',
+      sameParty:
+        "Votre compte participe déjà à la partie {{partyId}}. Gardez cette participation ; l'historique invité reste séparé et ses points ne sont pas ajoutés.",
+      confirmLeave: "J'accepte de quitter la partie {{partyId}}.",
+      confirmKeep: "J'accepte de garder la participation de mon compte dans la partie {{partyId}}.",
+      states: {
+        UNKNOWN:
+          'Le résultat du rattachement est incertain. Vérifiez son avancement ou renvoyez les mêmes identifiants. Votre session invitée reste active.',
+        PREPARED: 'Le rattachement attend la vérification du compte. Renvoyez vos identifiants pour continuer.',
+        VERIFIED: 'Votre compte est vérifié. Le rattachement est en cours ; vérifiez à nouveau dans un instant.',
+        APPLYING: 'Le rattachement est en cours ; vérifiez à nouveau dans un instant.',
+        NEEDS_DECISION: 'Le rattachement attend votre décision.',
+        COMPLETED: 'Votre participation est rattachée. Reconnectez-vous avec les identifiants du compte pour terminer.',
+        CANCELLED: 'Rattachement annulé. Vous restez un invité.',
+        CANCELLED_PARTIAL:
+          'Rattachement annulé. Les actions effectuées ci-dessous sont conservées ; votre session invitée reste active.',
+        EXPIRED: 'Cette demande a expiré. Choisissez si vous souhaitez recommencer.',
+        EXPIRED_PARTIAL: 'Cette demande a expiré après certaines actions. Ces actions sont conservées.',
+        RESTORE_INVALIDATED: 'La restauration a invalidé cette demande. Vérifiez votre session avant de recommencer.',
+        RESTORE_INVALIDATED_PARTIAL:
+          'La restauration a invalidé cette demande après certaines actions. Ces actions sont conservées.',
+      },
+      effects: {
+        TRANSFERRED: 'La participation à la partie {{partyId}} a été rattachée au compte.',
+        KEPT_ACCOUNT:
+          'La participation du compte à la partie {{partyId}} a été conservée. Les historiques et les scores restent séparés.',
+        LEFT_OTHER_PARTY: 'Le compte a quitté la partie {{partyId}}. Annuler ne permet pas de la rejoindre à nouveau.',
+      },
+    },
     captcha: {
       providerLabel: 'Vérification de sécurité par Cap',
       initial: 'Vérifier',
@@ -67,13 +108,10 @@ export const authFr = {
       submittingCta: 'Cr\u00e9ation du compte\u2026',
       signInPrompt: 'Vous avez d\u00e9j\u00e0 un compte\u00a0?',
       signInLink: 'Se connecter',
-      success: {
-        title: 'Compte cr\u00e9\u00e9\u00a0!',
-        message: 'Votre compte est pr\u00eat. Connectez-vous pour cr\u00e9er et animer vos jeux.',
-        cta: 'Se connecter maintenant',
-      },
     },
     forgotPassword: {
+      manualRecovery:
+        "L'envoi d'emails est désactivé sur cette installation. Demandez à un administrateur de vérifier votre identité et de fournir un lien de récupération.",
       eyebrow: 'R\u00e9initialiser',
       title: 'Mot de passe oubli\u00e9\u00a0?',
       subtitle: 'Entrez votre email et nous vous enverrons les instructions pour le r\u00e9initialiser.',
@@ -225,12 +263,19 @@ export const authFr = {
       signOutDescription: 'Consultez cette connexion ou déconnectez cet appareil.',
     },
     errors: {
+      sessionUnavailable: 'Impossible de vérifier votre session. Vérifiez votre connexion puis réessayez.',
+      webLocksRequired:
+        'Le jeu en invité nécessite HTTPS et un navigateur compatible avec Web Locks. Mettez votre navigateur à jour ou ouvrez Pleey dans un navigateur compatible.',
+      sessionChanged: 'Votre session a changé. Vérifiez le compte actif puis réessayez.',
+      signOutRequired: 'Déconnectez le compte actif avant de vous connecter à un autre compte.',
+      rateLimited: 'Trop de tentatives. Patientez avant de réessayer.',
+      invalidResetToken: 'Ce lien de récupération est invalide ou expiré. Demandez-en un nouveau.',
+      linkPending: "Le rattachement du compte n'est pas terminé. Consultez son avancement ci-dessous.",
+      linkChoiceRequired: 'Choisissez quoi faire de votre participation invitée avant de continuer.',
       invalidResponse: 'Une erreur est survenue. Veuillez r\u00e9essayer.',
       invalidCredentials: 'Email ou mot de passe incorrect.',
       registrationFailed: 'Impossible de cr\u00e9er le compte pour le moment. Veuillez r\u00e9essayer.',
       unauthorized: 'Votre session a expir\u00e9. Veuillez vous reconnecter.',
-      invalidRefreshToken: "Votre session n'a pas pu \u00eatre renouvel\u00e9e. Veuillez vous reconnecter.",
-      refreshTokenExpired: 'Votre session a expir\u00e9. Veuillez vous reconnecter.',
       generic: 'Une erreur est survenue. Veuillez r\u00e9essayer.',
     },
   },

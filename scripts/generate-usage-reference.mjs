@@ -23,7 +23,7 @@ const table = (headers, rows) => {
 const sourceFile = (file) => ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
 
 function gameSettings(root) {
-  const modelPath = "application/shared/game/index.ts";
+  const modelPath = "application/domain/src/game/index.ts";
   const sharedGame = sourceFile(path.join(root, modelPath));
   const defaultsDeclaration = sharedGame.statements
     .flatMap((statement) => (ts.isVariableStatement(statement) ? [...statement.declarationList.declarations] : []))
@@ -42,7 +42,7 @@ function gameSettings(root) {
   );
   const rows = [];
   for (const kind of ["quiz", "prediction"]) {
-    const inputPath = `application/backend/src/presentation/game/types/${kind}/graphql/types/${kind}-inputs.ts`;
+    const inputPath = `application/backend/src/runtimes/http/src/presentation/game/types/${kind}/graphql/types/${kind}-inputs.ts`;
     const source = sourceFile(path.join(root, inputPath));
     const input = source.statements.find(
       (node) =>
@@ -69,7 +69,11 @@ function permissionsFor(declaration, source) {
   if (ts.isInterfaceDeclaration(declaration))
     return declaration.members.map((member) => {
       const permission = member.type;
-      if (!permission || !ts.isTypeReferenceNode(permission) || permission.typeName.getText(source) !== "ActionPermission")
+      if (
+        !permission ||
+        !ts.isTypeReferenceNode(permission) ||
+        permission.typeName.getText(source) !== "ActionPermission"
+      )
         throw new Error(`Cannot extract permission reason: ${declaration.name.text}`);
       return [member.name.getText(source), permission.typeArguments[0].getText(source)];
     });
@@ -89,20 +93,22 @@ function permissionsFor(declaration, source) {
 export function generateUsageReference(root = repositoryRoot, check = false) {
   const { guides, resources } = readUsageModel(root);
   const output = new Map();
-  const domainPath = "application/backend/src/domain";
-  const domain = path.join(root, domainPath);
-  const partyPath = "application/shared/party/index.ts";
+  const moduleRoot = path.join(root, "application/backend/src/modules");
+  const domainFiles = fs
+    .readdirSync(moduleRoot)
+    .flatMap((name) => filesUnder(path.join(moduleRoot, name, "src/domain")));
+  const partyPath = "application/domain/src/party/index.ts";
   const party = loadDataModule(path.join(root, partyPath));
-  const gameTypePath = "application/shared/game/index.ts";
+  const gameTypePath = "application/domain/src/game/index.ts";
   const gameTypes = Object.entries(loadDataModule(path.join(root, gameTypePath)).GameType);
-  const sharedErrorsPath = "application/shared/errors/index.ts";
+  const sharedErrorsPath = "application/domain/src/errors/index.ts";
   const sharedErrors = loadDataModule(path.join(root, sharedErrorsPath));
-  const sharedPartyPath = "application/shared/party/index.ts";
+  const sharedPartyPath = "application/domain/src/party/index.ts";
   const sharedParty = loadDataModule(path.join(root, sharedPartyPath));
   const editor = gameSettings(root);
   const enums = [];
   const permissions = [];
-  for (const file of filesUnder(domain).filter((file) => file.endsWith(".ts") && !file.endsWith(".spec.ts"))) {
+  for (const file of domainFiles.filter((file) => file.endsWith(".ts") && !file.endsWith(".spec.ts"))) {
     const source = sourceFile(file);
     const relative = path.relative(root, file);
     for (const declaration of source.statements) {
@@ -207,7 +213,7 @@ export function updateGeneratedUsage(usageRoot, output, check) {
     const destination = path.join(usageRoot, file);
     if (check) {
       if (!fs.existsSync(destination) || fs.readFileSync(destination, "utf8") !== contents)
-        throw new Error(`Stale generated documentation: ${file}. Run npm run docs:generate in application/frontend.`);
+        throw new Error(`Stale generated documentation: ${file}. Run pnpm --filter @pleey/frontend-web docs:generate.`);
     } else {
       fs.mkdirSync(path.dirname(destination), { recursive: true });
       fs.writeFileSync(destination, contents);

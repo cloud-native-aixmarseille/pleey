@@ -1,6 +1,6 @@
 import { createContext, type PropsWithChildren, useContext } from 'react';
 import type { TranslationPort } from '../../../application/shared/ports/translation.port';
-import { PresentationTranslationProviderRequiredError } from '../../../domains/shared/errors/presentation-context-error-code';
+import { PresentationTranslationProviderRequiredError } from '../../../domains/shared/errors/presentation-translation-provider-required-error.js';
 
 const TranslationContext = createContext<TranslationPort | null>(null);
 

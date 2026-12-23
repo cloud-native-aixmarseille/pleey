@@ -8,6 +8,7 @@ import type { DashboardGameSortField } from '../../../../../../domains/game/mana
 import type { GameTypeDescriptor } from '../../../../../../domains/game/types/shared/game-type-catalog';
 import type { Organization } from '../../../../../../domains/organization/entities/organization';
 import type { Project } from '../../../../../../domains/project/entities/project';
+import { useCapabilities } from '../../../../../shared/contexts/capabilities-context';
 import { usePresentationTranslation } from '../../../../../shared/i18n/use-presentation-translation';
 import { Button } from '../../../../../shared/ui/actions/button';
 import { StatusBanner } from '../../../../../shared/ui/feedback/status-banner';
@@ -15,6 +16,7 @@ import { AppIcon } from '../../../../../shared/ui/icons/app-icon';
 import { WrapRow } from '../../../../../shared/ui/layout/containers';
 import { SectionCard } from '../../../../../shared/ui/layout/section-card';
 import type { GameListFiltersState } from '../../../hooks/use-game-list-filters';
+import type { ImportProgress } from '../use-dashboard-import';
 import { DashboardCreateGameDialog } from './dashboard-create-game-dialog';
 import { DashboardCreatePartyDialog } from './dashboard-create-party-dialog';
 import type { DashboardGameFormValues } from './dashboard-game-form-values';
@@ -53,6 +55,7 @@ interface DashboardGamesSectionProps {
   readonly importGameForm: DashboardGameFormValues;
   readonly importGameFile: File | null;
   readonly importGameErrorMessage: string | null;
+  readonly importProgress: ImportProgress | null;
   readonly importExampleProvider: PlayableContentImportExampleProvider | null;
   readonly importAcceptedFileTypes: string;
   readonly isCreateGameDialogOpen: boolean;
@@ -104,6 +107,7 @@ export function DashboardGamesSection({
   importGameForm,
   importGameFile,
   importGameErrorMessage,
+  importProgress,
   importExampleProvider,
   importAcceptedFileTypes,
   isCreateGameDialogOpen,
@@ -135,6 +139,7 @@ export function DashboardGamesSection({
   onCreateParty,
   onManageGame,
 }: DashboardGamesSectionProps) {
+  const { imports } = useCapabilities();
   const { t } = usePresentationTranslation();
   const [createPartyGame, setCreatePartyGame] = useState<DashboardGameListItem | null>(null);
 
@@ -154,15 +159,17 @@ export function DashboardGamesSection({
     <SectionCard
       actions={
         <WrapRow gap="sm">
-          <Button
-            disabled={!hasSelectedProject || isImportingGame}
-            intent="ghost"
-            leftSection={<AppIcon name="arrow-up" size={14} />}
-            onClick={onOpenImportGameDialog}
-            size="sm"
-          >
-            {t('dashboard.games.actions.importGame')}
-          </Button>
+          {(imports || importProgress) && (
+            <Button
+              disabled={!hasSelectedProject || isImportingGame}
+              intent="ghost"
+              leftSection={<AppIcon name="arrow-up" size={14} />}
+              onClick={onOpenImportGameDialog}
+              size="sm"
+            >
+              {t('dashboard.games.actions.importGame')}
+            </Button>
+          )}
           <Button
             data-tour="create-game"
             disabled={!hasSelectedProject || isCreatingGame}
@@ -211,20 +218,23 @@ export function DashboardGamesSection({
         onSubmit={() => void onCreateGame()}
       />
 
-      <DashboardImportGameDialog
-        errorMessage={importGameErrorMessage}
-        exampleProvider={importExampleProvider}
-        acceptedFileTypes={importAcceptedFileTypes}
-        file={importGameFile}
-        form={importGameForm}
-        gameTypes={gameTypes}
-        isImporting={isImportingGame}
-        isOpen={isImportGameDialogOpen}
-        onClose={onCloseImportGameDialog}
-        onFileChange={onImportGameFileChange}
-        onFormChange={onImportGameFormChange}
-        onSubmit={onImportGame}
-      />
+      {(imports || importProgress) && (
+        <DashboardImportGameDialog
+          errorMessage={importGameErrorMessage}
+          progress={importProgress}
+          exampleProvider={importExampleProvider}
+          acceptedFileTypes={importAcceptedFileTypes}
+          file={importGameFile}
+          form={importGameForm}
+          gameTypes={gameTypes}
+          isImporting={isImportingGame}
+          isOpen={isImportGameDialogOpen}
+          onClose={onCloseImportGameDialog}
+          onFileChange={onImportGameFileChange}
+          onFormChange={onImportGameFormChange}
+          onSubmit={onImportGame}
+        />
+      )}
 
       <DashboardCreatePartyDialog
         organizationId={selectedOrganization?.id}

@@ -3,6 +3,7 @@
 - Status: Accepted
 - Proposed date: 2026-04-11
 - Accepted date: 2026-04-11
+- Partial replacement: [ADR 0030](./0030-retain-graphql-for-management.md) retains GraphQL for management. [ADR 0028](./0028-unify-authentication-with-better-auth.md) assigns authentication to Better Auth. [ADR 0031](./0031-use-colyseus-for-authoritative-gameplay.md) supersedes the Socket.IO transport for gameplay.
 
 ## Context
 

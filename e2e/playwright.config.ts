@@ -7,32 +7,12 @@ import { defineConfig, devices } from "@playwright/test";
  * - Smoke tests: Quick health checks (@smoke tag)
  * - Nominal use cases: Critical happy paths
  */
-const defaultBaseUrl = process.env.BASE_URL ?? "http://frontend:5173";
-const forbiddenHostPattern = /(localhost|127\.0\.0\.1|0\.0\.0\.0)/i;
-
-if (forbiddenHostPattern.test(defaultBaseUrl)) {
-  throw new Error(
-    [
-      `Invalid BASE_URL "${defaultBaseUrl}" for E2E tests.`,
-      "E2E tests must run inside docker-compose and target internal service hosts (e.g. http://frontend:5173).",
-      "Use `make test-e2e` or `./scripts/test-runner.sh e2e` to run the suite.",
-    ].join(" "),
-  );
-}
-
-const apiBaseUrl = process.env.API_BASE_URL ?? "http://backend:3001/api";
-if (forbiddenHostPattern.test(apiBaseUrl)) {
-  throw new Error(
-    [
-      `Invalid API_BASE_URL "${apiBaseUrl}" for E2E tests.`,
-      "Backend requests must go through the docker network hostname (http://backend:3001/api).",
-      "Run Playwright via docker compose to satisfy this requirement.",
-    ].join(" "),
-  );
-}
+const defaultBaseUrl = process.env.BASE_URL;
 
 export default defineConfig({
   testDir: "./tests",
+  globalSetup: "./test-utils/validate-test-environment.ts",
+  outputDir: "test-results/playwright",
   // User guides require the dedicated seeded stack and repository mounts.
   testIgnore: "**/usage/**",
 
@@ -47,7 +27,7 @@ export default defineConfig({
 
   // Reporter to use
   reporter: [
-    ["html", { outputFolder: "playwright-report", open: "never" }],
+    ["html", { outputFolder: "playwright-report/html", open: "never" }],
     ["list"],
     ["junit", { outputFile: "test-results/junit.xml" }],
   ],
@@ -56,6 +36,7 @@ export default defineConfig({
   use: {
     // Base URL to use in actions like `await page.goto('/')`
     baseURL: defaultBaseUrl,
+    ignoreHTTPSErrors: process.env.E2E_IGNORE_HTTPS_ERRORS === "true",
 
     // Collect trace when retrying the failed test
     trace: "on-first-retry",

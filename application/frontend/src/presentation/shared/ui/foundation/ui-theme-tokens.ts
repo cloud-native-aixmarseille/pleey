@@ -6,9 +6,9 @@ export function createUiThemeTokens(seed: UiThemeSeed, colorScheme: UiColorSchem
 
   return {
     assets: {
-      logoUrl: seed.assets?.logoAssetId ? `/api/theme-assets/${seed.assets.logoAssetId}` : null,
+      logoUrl: seed.assets?.logoAssetId ? `/api/media/${seed.assets.logoAssetId}?scope=theme` : null,
       backgroundImage: seed.assets?.backgroundAssetId
-        ? `url("/api/theme-assets/${seed.assets.backgroundAssetId}")`
+        ? `url("/api/media/${seed.assets.backgroundAssetId}?scope=theme")`
         : 'none',
     },
     leaderboard: {

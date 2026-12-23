@@ -1,0 +1,1 @@
+ALTER TABLE "mail_deliveries" ADD CONSTRAINT "mail_deliveries_verification_id_unique" UNIQUE("verification_id");

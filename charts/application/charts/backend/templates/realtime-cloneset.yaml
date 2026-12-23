@@ -1,0 +1,29 @@
+{{- if and .Values.roles.realtime.enabled (eq .Values.config.environment.PLEEY_CAPABILITY_DISTRIBUTED_PARTIES "true") }}
+{{- $context := dict "root" . "role" "realtime" }}
+apiVersion: apps.kruise.io/v1alpha1
+kind: CloneSet
+metadata:
+  name: {{ include "pleey.backend.name" . }}-backend-realtime
+  labels:
+    {{- include "pleey.backend.roleLabels" $context | nindent 4 }}
+spec:
+  {{- if not .Values.roles.realtime.autoscaling.enabled }}
+  replicas: {{ .Values.roles.realtime.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      {{- include "pleey.backend.roleSelector" $context | nindent 6 }}
+  updateStrategy:
+    type: ReCreate
+    maxUnavailable: 0
+    maxSurge: 1
+  lifecycle:
+    preDelete:
+      # Existing sockets and exact-worker routes remain usable while preparation runs.
+      markPodNotReady: false
+      labelsHandler:
+        pleey.io/drain-required: "true"
+  template:
+    {{- include "pleey.backend.servingPod" (dict "root" . "role" "realtime" "settings" .Values.roles.realtime) | nindent 4 }}
+{{- end }}

@@ -1,6 +1,6 @@
 import { createContext, createElement, type ReactNode, useContext } from 'react';
 import type { MediaAccessPort } from '../../../domains/media/ports/media-access.port';
-import { PresentationRuntimeDependencyProviderRequiredError } from '../../../domains/shared/errors/presentation-context-error-code';
+import { PresentationRuntimeDependencyProviderRequiredError } from '../../../domains/shared/errors/presentation-runtime-dependency-provider-required-error.js';
 
 const MediaAccessContext = createContext<MediaAccessPort | null>(null);
 

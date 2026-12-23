@@ -1,0 +1,89 @@
+{
+  "name": "@pleey/backend-parties",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Pleey backend parties",
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "files": [
+    "dist/**",
+    "!dist/**/*.spec.*",
+    "!dist/test-utils/**",
+    "!dist/exports/testing.*",
+    "src/i18n/**"
+  ],
+  "exports": {
+    "./application": {
+      "pleey-source": "./src/exports/application.ts",
+      "types": "./dist/exports/application.d.ts",
+      "default": "./dist/exports/application.js"
+    },
+    "./domain": {
+      "pleey-source": "./src/exports/domain.ts",
+      "types": "./dist/exports/domain.d.ts",
+      "default": "./dist/exports/domain.js"
+    },
+    "./infrastructure": {
+      "pleey-source": "./src/exports/infrastructure.ts",
+      "types": "./dist/exports/infrastructure.d.ts",
+      "default": "./dist/exports/infrastructure.js"
+    },
+    "./testing": {
+      "pleey-source": "./src/exports/testing.ts"
+    },
+    "./i18n/fr/game.json": "./src/i18n/fr/game.json",
+    "./i18n/en/game.json": "./src/i18n/en/game.json",
+    "./deployment": {
+      "pleey-source": "./src/exports/deployment.ts",
+      "types": "./dist/exports/deployment.d.ts",
+      "default": "./dist/exports/deployment.js"
+    },
+    "./persistence": {
+      "pleey-source": "./src/exports/persistence.ts",
+      "types": "./dist/exports/persistence.d.ts",
+      "default": "./dist/exports/persistence.js"
+    },
+    "./lifecycle": {
+      "pleey-source": "./src/exports/lifecycle.ts",
+      "types": "./dist/exports/lifecycle.d.ts",
+      "default": "./dist/exports/lifecycle.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=junit.xml --coverage.enabled --coverage.reporter=lcov --coverage.reporter=text",
+    "test:watch": "vitest --watch",
+    "lint:guards": "node ../../../../../scripts/lint-backend-package.mjs backend-parties",
+    "lint:ci": "pnpm lint:guards && pnpm typecheck && biome ci --config-path biome.json --error-on-warnings .",
+    "lint:fix": "biome check --config-path biome.json --write --error-on-warnings .",
+    "format": "biome format --config-path biome.json --write ."
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.7.2",
+    "@nestjs/locks": "1.0.0",
+    "@pleey/backend-database": "workspace:*",
+    "@pleey/backend-games": "workspace:*",
+    "@pleey/backend-identity": "workspace:*",
+    "@pleey/backend-primitives": "workspace:*",
+    "@pleey/backend-themes": "workspace:*",
+    "@pleey/backend-workspaces": "workspace:*",
+    "@pleey/domain": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "p-queue": "^10.0.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "uuid": "^14.0.3",
+    "@pleey/backend-jobs": "workspace:*",
+    "@pleey/backend-media": "workspace:*"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,3 +1,4 @@
+import { PartyHistoryRole } from '@pleey/domain/party';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { UserGameHistoryPage } from '../../../../domains/identity/ports/auth-repository';
@@ -121,7 +122,7 @@ describe('ProfileGameHistorySection', () => {
             partyId: 'old-party',
             title: 'Previous account game',
             gameType: 'quiz',
-            role: 'player',
+            role: PartyHistoryRole.PLAYER,
             status: 'ENDED',
             createdAt: '2026-09-01T12:00:00Z',
             points: 42,
@@ -169,7 +170,7 @@ describe('ProfileGameHistorySection', () => {
             partyId: 'party-one',
             title: 'Friday quiz',
             gameType: 'quiz',
-            role: 'player',
+            role: PartyHistoryRole.PLAYER,
             status: 'ENDED',
             createdAt: '2026-09-01T12:00:00Z',
             points: 0,

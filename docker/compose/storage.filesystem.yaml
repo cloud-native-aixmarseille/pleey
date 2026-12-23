@@ -1,0 +1,33 @@
+# Use instead of a storage.yaml S3 overlay. Every reader/writer must see this same durable directory.
+services:
+  backend-http:
+    environment:
+      FILE_STORAGE_PROVIDER: filesystem
+      FILE_STORAGE_FILESYSTEM_ROOT: /data/files
+    volumes:
+      - type: bind
+        source: ${PLEEY_FILES_DIRECTORY:?Set the persistent file directory}
+        target: /data/files
+        bind:
+          create_host_path: false
+  backend-worker:
+    environment:
+      FILE_STORAGE_PROVIDER: filesystem
+      FILE_STORAGE_FILESYSTEM_ROOT: /data/files
+    volumes:
+      - type: bind
+        source: ${PLEEY_FILES_DIRECTORY:?Set the persistent file directory}
+        target: /data/files
+        bind:
+          create_host_path: false
+
+  upgrade:
+    environment:
+      FILE_STORAGE_PROVIDER: filesystem
+      FILE_STORAGE_FILESYSTEM_ROOT: /data/files
+    volumes:
+      - type: bind
+        source: ${PLEEY_FILES_DIRECTORY:?Set the persistent file directory}
+        target: /data/files
+        bind:
+          create_host_path: false

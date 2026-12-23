@@ -1,2 +1,5 @@
-# Prisma migration SQL is generated; don't enforce SQLFluff style rules here.
-application/backend/prisma/migrations/**
+# Migration bytes are immutable, including their recorded checksums. Drizzle's
+# generated SQL keeps its native format; database tests execute the full catalog.
+application/upgrade/drizzle/
+application/upgrade/previous-migrations/
+application/backend/src/platform/database/src/test-utils/current-schema.sql

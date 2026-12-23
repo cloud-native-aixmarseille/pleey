@@ -6,12 +6,10 @@ import {
 } from '../../../../shared/routing/router';
 import { ThemeBrandSurface } from '../../../../theme/components/theme-brand-surface';
 import { PartyScreenContent } from './components/party-screen-content';
+import type { PartyLobbyScreenProps } from './party-lobby-screen-props';
 import { PartyLobbyRouteKind, resolvePartyScreenSectionFromPathname } from './party-lobby-screen-route-utils';
-import {
-  type PartyLobbyScreenProps,
-  resolveDefaultPartyAbsoluteUrl,
-  usePartyLobbyScreenState,
-} from './use-party-lobby-screen-state';
+import { resolveDefaultPartyAbsoluteUrl } from './party-lobby-screen-route-utils.js';
+import { usePartyLobbyScreenState } from './use-party-lobby-screen-state';
 import { usePartyTheme } from './use-party-theme';
 
 export function PartyLobbyScreen(props: PartyLobbyScreenProps) {

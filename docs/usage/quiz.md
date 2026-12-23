@@ -30,7 +30,7 @@ Add questions and arrange their order in the list. Select a question to edit it.
 
 ## Add question
 
-Write the question, add answers and mark the correct ones. Choose the duration and points, then save. True/false questions have one correct answer.
+Write the question, add answers and mark the correct ones. Choose untimed play or at least 5 seconds, set non-negative points, then save. To add media, reopen the saved question and upload the file. Processing continues in the background. True/false questions have one correct answer.
 
 [Show guide](http://pleey.localhost/quizzes/:quizId?guide=quiz-authoring)
 

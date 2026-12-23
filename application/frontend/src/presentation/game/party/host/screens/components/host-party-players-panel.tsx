@@ -1,4 +1,3 @@
-import { PartyPlayerKind } from '@pleey/domain/party';
 import { useState } from 'react';
 import type { PartyObservationPlayer } from '../../../../../../domains/game/party/shared/entities/party-observation-player';
 import { usePresentationTranslation } from '../../../../../shared/i18n/use-presentation-translation';
@@ -20,9 +19,7 @@ interface PendingKickPlayer {
 }
 
 function toPlayerKey(player: PartyObservationPlayer): string {
-  return player.identity.kind === PartyPlayerKind.USER
-    ? `user:${player.identity.userId}`
-    : `guest:${player.identity.guestId}`;
+  return player.participantId;
 }
 
 export function HostPartyPlayersPanel({ onKickPlayer, pendingKickedPlayerKey, players }: HostPartyPlayersPanelProps) {

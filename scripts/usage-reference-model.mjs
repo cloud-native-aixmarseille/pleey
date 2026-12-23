@@ -31,16 +31,12 @@ export function loadDataModule(filename) {
   const exports = {};
   const require = (specifier) => {
     if (specifier.startsWith("@pleey/domain/")) {
-      const packageRoot = [
-        path.resolve(repositoryRoot, "application/shared"),
-        "/usr/src/shared",
-      ].find((candidate) => fs.existsSync(candidate));
+      const packageRoot = [path.resolve(repositoryRoot, "application/domain"), "/usr/src/shared"].find((candidate) =>
+        fs.existsSync(candidate),
+      );
       if (!packageRoot) throw new Error(`Unable to locate shared data for: ${filename}`);
       const entryPoint = specifier.slice("@pleey/domain/".length);
-      const sharedSource =
-        entryPoint === "shared/primitives"
-          ? path.join(packageRoot, "shared/primitives/index.ts")
-          : path.join(packageRoot, entryPoint, "index.ts");
+      const sharedSource = path.join(packageRoot, "src", entryPoint, "index.ts");
       return loadDataModule(sharedSource);
     }
     if (!specifier.startsWith(".")) throw new Error(`Data modules cannot import packages: ${filename}`);

@@ -28,19 +28,12 @@ export class PersistedWorkspaceSelectionAdapter implements WorkspaceSelectionPor
   }
 
   setOrganizationId(organizationId: OrganizationId | null): void {
-    const previousOrganizationId = this.storage.getItem(StorageKey.WORKSPACE_ORGANIZATION_ID);
-
     if (organizationId === null) {
       this.storage.removeItem(StorageKey.WORKSPACE_ORGANIZATION_ID);
-      this.storage.removeItem(StorageKey.WORKSPACE_PROJECT_ID);
       return;
     }
 
     this.storage.setItem(StorageKey.WORKSPACE_ORGANIZATION_ID, String(organizationId));
-
-    if (previousOrganizationId !== String(organizationId)) {
-      this.storage.removeItem(StorageKey.WORKSPACE_PROJECT_ID);
-    }
   }
 
   setProjectId(projectId: ProjectId | null): void {

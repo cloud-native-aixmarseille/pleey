@@ -13,5 +13,3 @@ export const IDENTIFIER_PARSER_ERROR_DEFINITIONS: Readonly<
     messageKey: 'shared.errors.identifier.invalidValue',
   },
 };
-
-export { InvalidIdentifierValueError } from './invalid-identifier-value-error';

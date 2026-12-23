@@ -31,20 +31,21 @@ export const UserRepositoryProvider = Symbol('UserRepository');
 export abstract class GameCatalogPort { abstract listGames(...): Promise<...>; }
 ```
 
-Bind in `app/modules/`:
+Bind in `runtimes/http/src/composition/modules/`:
 
 ```typescript
-{ provide: UserRepositoryProvider, useExisting: PrismaUserRepository }
+{ provide: UserRepositoryProvider, useExisting: DrizzleUserRepository }
 ```
 
 ## Writing Resolvers
 
-GraphQL code-first. Auth via guard:
+GraphQL code-first. Native authentication runs globally; management operations
+add the registered-account guard:
 
 ```typescript
 @Resolver()
 export class GameManagementResolver {
-  @UseGuards(GqlJwtAuthGuard)
+  @UseGuards(RegisteredAccountGuard)
   @Query(() => GameListType)
   async listGames(@Context() ctx): Promise<...> { ... }
 }
@@ -52,7 +53,7 @@ export class GameManagementResolver {
 
 Each GraphQL query, mutation, and subscription must delegate application behavior to a use-case `execute()` method. Resolvers must not inject or call repositories, infrastructure adapters, or business services directly. Use cases own authorization, orchestration, and port access; shared business services are dependencies of use cases.
 
-Resolvers may parse identifiers, extract authentication context, adapt upload streams, and present results with transport helpers. Field resolvers may project already-loaded values directly; fetching additional data requires a use case. The `_lint:resolvers` guard checks these boundaries, including import aliases and reexports. See [ADR 0002](../../architecture/adr/0002-use-clean-architecture-with-strict-boundaries.md).
+Resolvers may parse identifiers, extract authentication context, adapt upload streams, and present results with transport helpers. Field resolvers may project already-loaded values directly; fetching additional data requires a use case. The HTTP package's `lint:guards` checks these boundaries, including import aliases and reexports. See [ADR 0002](../../architecture/adr/0002-use-clean-architecture-with-strict-boundaries.md).
 
 Controllers and gateways also stay thin; keep their orchestration in application use cases.
 
@@ -85,13 +86,14 @@ Use-cases and runtime services throw domain errors, and `I18nHttpExceptionFilter
 
 - Prefer dedicated domain error classes such as `new PredictionNotFoundError({ predictionId })`.
 - Use `createDomainError(definition, context)` only when a dedicated class would add no value.
-- Always include a non-empty context payload with the best local identifiers or validation facts available.
+- Always include a non-empty context payload with safe local identifiers or validation facts.
+- Infrastructure failures with uncertain effects use `OperationalError` from backend primitives. They must not be reported as confirmed business rejection. Preserve the cause internally without exposing SQL, credentials or private payloads.
 - Domain error classes and error modules must live under `src/domain/**`, not under application, infrastructure, or presentation folders.
 - Do not throw bare `Error` from backend runtime layers under `src/application/`, `src/domain/`, `src/infrastructure/`, or `src/presentation/`.
 
 ## Runtime Config
 
-Read `process.env` only in `src/app/config/`. Runtime code receives config via DI tokens such as `APP_SERVER_CONFIG` and `GAME_SOCKET_CORS_OPTIONS`.
+Read `process.env` only in `application/backend/src/platform/configuration/src/`. Runtime code receives config via DI tokens such as `APP_SERVER_CONFIG` and `GAME_SOCKET_CORS_OPTIONS`.
 
 ## Scoped event themes
 

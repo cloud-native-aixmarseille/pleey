@@ -1,5 +1,46 @@
 export const authEn = {
   auth: {
+    linking: {
+      choiceLabel: 'What should happen to your guest participation?',
+      choose: 'Choose an option',
+      linkGuest: 'Link it to my account',
+      discardGuest: 'Sign out of the guest without linking',
+      choiceHelp:
+        'Linking preserves ownership of your guest participation. Signing out without linking loses this guest access; party history is kept.',
+      check: 'Check linking progress',
+      cancel: 'Cancel linking and keep guest access',
+      signIn: 'Sign in again to finish',
+      continue: 'Confirm and continue',
+      otherParty:
+        'Your account is already playing in party {{partyId}}. Linking here requires leaving that participation. A completed departure cannot be undone by canceling linking.',
+      sameParty:
+        'Your account already has a participation in party {{partyId}}. Keep that participation; your guest history stays separate and its points are not added.',
+      confirmLeave: 'I agree to leave party {{partyId}}.',
+      confirmKeep: 'I agree to keep my account participation in party {{partyId}}.',
+      states: {
+        UNKNOWN:
+          'The linking result is uncertain. Check progress or submit the same credentials again. Your guest session stays active.',
+        PREPARED: 'Linking is waiting for account verification. Submit your credentials again to continue.',
+        VERIFIED: 'Your account is verified. Linking is in progress; check again shortly.',
+        APPLYING: 'Linking is in progress; check again shortly.',
+        NEEDS_DECISION: 'Linking needs your decision.',
+        COMPLETED: 'Your participation has been linked. Sign in again with your account credentials to finish.',
+        CANCELLED: 'Linking was canceled. You are still a guest.',
+        CANCELLED_PARTIAL:
+          'Linking was canceled. Completed actions below remain in effect; your guest session remains active.',
+        EXPIRED: 'This linking request expired. Choose whether to start again.',
+        EXPIRED_PARTIAL: 'This linking request expired after some actions completed. Those actions remain in effect.',
+        RESTORE_INVALIDATED: 'Recovery invalidated this linking request. Verify your session before starting again.',
+        RESTORE_INVALIDATED_PARTIAL:
+          'Recovery invalidated this request after some actions completed. Those actions remain in effect.',
+      },
+      effects: {
+        TRANSFERRED: 'Participation in party {{partyId}} was linked to the account.',
+        KEPT_ACCOUNT:
+          'The existing account participation in party {{partyId}} was kept. Histories and scores remain separate.',
+        LEFT_OTHER_PARTY: 'The account left party {{partyId}}. Canceling does not rejoin it.',
+      },
+    },
     captcha: {
       providerLabel: 'Security check by Cap',
       initial: 'Security check',
@@ -66,13 +107,10 @@ export const authEn = {
       submittingCta: 'Creating account...',
       signInPrompt: 'Already have an account?',
       signInLink: 'Sign in',
-      success: {
-        title: 'Account created!',
-        message: 'Your account is ready. Sign in to start creating and hosting games.',
-        cta: 'Sign in now',
-      },
     },
     forgotPassword: {
+      manualRecovery:
+        'Email delivery is disabled on this installation. Ask an administrator to verify your identity and issue a recovery link.',
       eyebrow: 'Reset password',
       title: 'Forgot your password?',
       subtitle: 'Enter your email and we will send you instructions to reset it.',
@@ -221,12 +259,19 @@ export const authEn = {
       signOutDescription: 'Review this sign-in or sign out of this device.',
     },
     errors: {
+      sessionUnavailable: 'Your session could not be verified. Check your connection and try again.',
+      webLocksRequired:
+        'Guest play needs HTTPS and a browser with Web Locks support. Update your browser or open Pleey in a supported browser.',
+      sessionChanged: 'Your session changed. Check the current account and try again.',
+      signOutRequired: 'Sign out of the current account before signing in to another one.',
+      rateLimited: 'Too many attempts. Please wait before trying again.',
+      invalidResetToken: 'This recovery link is invalid or expired. Request a new one.',
+      linkPending: 'Account linking is not finished. Follow its progress below.',
+      linkChoiceRequired: 'Choose what to do with your guest participation before continuing.',
       invalidResponse: 'Something went wrong. Please try again.',
       invalidCredentials: 'Invalid email or password.',
       registrationFailed: 'Unable to create the account right now. Please try again.',
       unauthorized: 'Your session has expired. Please sign in again.',
-      invalidRefreshToken: 'Your session could not be renewed. Please sign in again.',
-      refreshTokenExpired: 'Your session has expired. Please sign in again.',
       generic: 'Something went wrong. Please try again.',
     },
   },

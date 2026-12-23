@@ -38,6 +38,7 @@ export class ReactRouterRoutingAdapter {
     const usePathname = (): string => useLocation().pathname;
 
     return {
+      reload: () => window.location.reload(),
       createLink,
       Navigate: ReactRouterNavigate,
       Outlet: ReactRouterOutlet,

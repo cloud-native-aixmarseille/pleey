@@ -1,4 +1,4 @@
-import type { PartySettings } from '@pleey/domain/party';
+import { type PartySettings, PartySettingsPolicy } from '@pleey/domain/party';
 import { usePresentationTranslation } from '../../i18n/use-presentation-translation';
 import { Checkbox } from './checkbox';
 import { FieldShell } from './field-shell';
@@ -31,7 +31,7 @@ export function PartySettingsFields({ disabled, idPrefix, settings, onChange }: 
           disabled={disabled}
           onChange={(event) => onChange({ ...settings, questionReadingTimeSeconds: Number(event.currentTarget.value) })}
         >
-          {Array.from({ length: 31 }, (_, seconds) => (
+          {PartySettingsPolicy.readingTimes.map((seconds) => (
             <option key={seconds} value={seconds}>
               {seconds}
             </option>

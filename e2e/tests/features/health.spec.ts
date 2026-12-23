@@ -1,7 +1,7 @@
-import { test, expect, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
-const LIVENESS_ENDPOINT = process.env.LIVENESS_ENDPOINT ?? "http://backend:3001/healthz";
-const READINESS_ENDPOINT = process.env.READINESS_ENDPOINT ?? "http://backend:3001/ready";
+const LIVENESS_ENDPOINT = process.env.LIVENESS_ENDPOINT ?? "http://backend-http:3000/healthz";
+const READINESS_ENDPOINT = process.env.READINESS_ENDPOINT ?? "http://backend-http:3000/ready";
 
 async function waitForHomePageReady(page: Page) {
   await expect(page.getByRole("main")).toBeVisible();
@@ -22,7 +22,10 @@ async function waitForHomePageReady(page: Page) {
 test.describe("Smoke Tests", () => {
   test("should load the frontend application @smoke", async ({ page }) => {
     // Navigate to the home page
-    await page.goto("/");
+    const response = await page.goto("/");
+    expect(response?.headers()["cache-control"]).toContain("no-store");
+    expect(response?.headers()["x-content-type-options"]).toBe("nosniff");
+    expect(response?.headers()["content-security-policy"]).toContain("manifest-src 'self'");
 
     // Verify the page loads
     await expect(page).toHaveTitle(/Pleey|Quiz/i);
@@ -39,6 +42,35 @@ test.describe("Smoke Tests", () => {
     expect(response.status()).toBe(200);
   });
 
+  test("serves a public, stable app identity and both icon purposes over the gateway @smoke", async ({
+    page,
+    request,
+  }) => {
+    await page.goto("/install");
+    const link = page.locator('link[rel="manifest"]');
+    await expect(link).toHaveAttribute("href", "/favicon/site.webmanifest");
+    const response = await request.get("/favicon/site.webmanifest", { maxRedirects: 0 });
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toContain("application/manifest+json");
+    expect(response.headers()["cache-control"]).toContain("no-cache");
+    const manifest = await response.json();
+    expect(manifest).toMatchObject({ id: "/", start_url: "/", scope: "/", name: "Pleey", display: "standalone" });
+    for (const purpose of ["any", "maskable"]) {
+      for (const size of [192, 512]) {
+        const icon = manifest.icons.find(
+          (entry: { purpose: string; sizes: string }) => entry.purpose === purpose && entry.sizes === `${size}x${size}`,
+        );
+        expect(icon.src).toMatch(/^\/favicon\/[\w-]+\.png$/);
+        const file = await request.get(icon.src, { maxRedirects: 0 });
+        expect(file.headers()["content-type"]).toContain("image/png");
+        const png = await file.body();
+        expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([size, size]);
+      }
+    }
+    expect((await request.get("/favicon/missing.png")).status()).toBe(404);
+    expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
+  });
+
   test("should have backend readiness probe responding @smoke", async ({ request }) => {
     // Check readiness probe
     const response = await request.get(READINESS_ENDPOINT);
@@ -47,9 +79,51 @@ test.describe("Smoke Tests", () => {
     expect(response.status()).toBe(200);
   });
 
-  test("should render the primary home actions @smoke", async ({ page }) => {
+  test("should render home actions and installation settings @smoke", async ({ page, request }) => {
+    const response = await request.get("/api/runtime-config");
+    expect(response.ok()).toBe(true);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    const configuration = await response.json();
+    expect(Object.keys(configuration).sort()).toEqual(["appVersion", "capabilities", "contractVersion", "feedbackUrl"]);
+    expect(configuration.contractVersion).toBe(1);
+    const session = await request.get("/api/auth/get-session");
+    expect(session.headers()["cache-control"]).toContain("no-store");
     await page.goto("/");
 
+    await waitForHomePageReady(page);
+    await page.getByRole("button", { name: "Open preferences menu", exact: true }).click();
+    await expect(page.getByText(`Version ${configuration.appVersion}`, { exact: true })).toBeVisible();
+    if (configuration.feedbackUrl) {
+      await expect(page.locator(`a[href="${configuration.feedbackUrl}"]`)).toBeVisible();
+    }
+    await page.getByRole("menuitem", { name: "Install Pleey" }).press("Enter");
+    await expect(page.getByRole("heading", { name: "Install Pleey", level: 1 })).toBeFocused();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await page.getByRole("link", { name: "Back to the home page" }).click();
+    await waitForHomePageReady(page);
+  });
+
+  test("distinguishes bootstrap recovery from a required client update", async ({ page }) => {
+    let responseKind = "unavailable";
+    await page.route("**/api/runtime-config", async (route) => {
+      if (responseKind === "unavailable") await route.fulfill({ status: 503, body: "Unavailable" });
+      else if (responseKind === "malformed") await route.fulfill({ json: { contractVersion: 1 } });
+      else if (responseKind === "incompatible") await route.fulfill({ json: { contractVersion: 999 } });
+      else await route.continue();
+    });
+    await page.goto("/");
+    const unavailable = page.getByRole("alert");
+    await expect(unavailable).toHaveText("Pleey could not load. Check your connection and try again.");
+    responseKind = "malformed";
+    const invalidResponse = page.waitForResponse("**/api/runtime-config");
+    await page.getByRole("button", { name: "Try again", exact: true }).click();
+    await invalidResponse;
+    await expect(unavailable).toHaveText("Pleey could not load. Check your connection and try again.");
+    responseKind = "incompatible";
+    await page.getByRole("button", { name: "Try again", exact: true }).click();
+    await expect(unavailable).toHaveText("This version of Pleey needs an update. Reload when it is safe to continue.");
+    responseKind = "valid";
+    await page.getByRole("button", { name: "Reload Pleey", exact: true }).click();
     await waitForHomePageReady(page);
   });
 

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { usePresentationForm } from '../../../shared/forms/use-presentation-form';
 import { usePresentationNavigate } from '../../../shared/routing/router';
 import { useAuth } from '../../contexts/auth-context';
@@ -23,10 +24,11 @@ function resolvePostSignInRoute(): string {
 }
 
 export function useSignInScreenState() {
-  const { hasRestoredSession, signIn, signOut, user } = useAuth();
+  const { hasRestoredSession, identityBusy, signIn, signOut, user } = useAuth();
   const navigate = usePresentationNavigate();
   const { errorMessage, clearError, handleError } = useAuthFormSubmit();
 
+  const [linkGuest, setLinkGuest] = useState<boolean | undefined>(undefined);
   const form = usePresentationForm({
     defaultValues: {
       email: '',
@@ -36,7 +38,7 @@ export function useSignInScreenState() {
       clearError();
 
       try {
-        await signIn(value);
+        await signIn({ ...value, linkGuest });
         navigate(resolvePostSignInRoute());
       } catch (error) {
         handleError(error);
@@ -46,10 +48,19 @@ export function useSignInScreenState() {
 
   return {
     errorMessage,
+    linkGuest,
+    setLinkGuest,
     form,
     handleNavigateDashboard: () => navigate('/workspace/dashboard'),
-    handleSignOut: async () => signOut(),
+    handleSignOut: async () => {
+      try {
+        await signOut();
+      } catch (error) {
+        handleError(error);
+      }
+    },
     hasRestoredSession,
+    identityBusy,
     user,
   };
 }

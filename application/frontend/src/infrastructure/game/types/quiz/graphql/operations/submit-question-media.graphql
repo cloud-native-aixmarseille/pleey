@@ -1,0 +1,5 @@
+mutation SubmitQuestionMedia($input: SubmitQuestionMediaInput!) {
+  submitQuestionMedia(input: $input) {
+    ...MediaSubmissionFields
+  }
+}

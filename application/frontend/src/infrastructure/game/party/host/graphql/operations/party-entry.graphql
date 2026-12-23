@@ -1,0 +1,7 @@
+query PartyEntry($input: FindPartyEntryInput!) {
+  partyEntry(input: $input) {
+    partyId
+    pin
+    passwordRequired
+  }
+}

@@ -1,0 +1,87 @@
+{{- if .Values.seaweedfs.enabled }}
+{{- $bucket := .Values.backend.config.environment.FILE_STORAGE_S3_BUCKET }}
+{{- if not (regexMatch "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$" $bucket) }}{{- fail "invalid bundled storage bucket name" }}{{- end }}
+{{- $name := include "seaweedfs.fullname" .Subcharts.seaweedfs }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "pleey.name" . }}-storage-init-{{ toJson (list $bucket .Values.seaweedfs.master.imageOverride) | sha256sum | trunc 8 }}
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    app.kubernetes.io/name: storage-initialize
+    app.kubernetes.io/part-of: pleey
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name | quote }}
+        app.kubernetes.io/name: storage-initialize
+        app.kubernetes.io/part-of: pleey
+    spec:
+      serviceAccountName: {{ include "pleey.backend.name" .Subcharts.backend }}-backend
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        {{- include "pleey.backend.security" . | nindent 8 }}
+      containers:
+        - name: initialize
+          image: {{ .Values.seaweedfs.master.imageOverride | quote }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- include "pleey.backend.containerSecurity" . | nindent 12 }}
+          env:
+            - {name: WEED_CLUSTER_DEFAULT, value: sw}
+            - {name: WEED_CLUSTER_SW_MASTER, value: "{{ $name }}-master:9333"}
+            - {name: WEED_CLUSTER_SW_FILER, value: "{{ $name }}-filer:8888"}
+            - {name: PLEEY_BUCKET, value: {{ $bucket | quote }}}
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              attempt=0
+              until printf 's3.bucket.list\n' | weed shell > /tmp/buckets; do
+                attempt=$((attempt + 1))
+                [ "$attempt" -lt 24 ] || exit 1
+                sleep 5
+              done
+              if ! awk -v bucket="$PLEEY_BUCKET" '$1 == bucket { found = 1 } END { exit !found }' /tmp/buckets; then
+                printf 's3.bucket.create --name %s\n' "$PLEEY_BUCKET" | weed shell
+              fi
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+            limits: {cpu: "1", memory: 128Mi}
+          volumeMounts:
+            - {name: temporary, mountPath: /tmp}
+      volumes:
+        - name: temporary
+          emptyDir: {sizeLimit: 32Mi}
+{{- if .Values.networkPolicy.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pleey.name" . }}-storage-initialize
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name | quote }}
+      app.kubernetes.io/name: storage-initialize
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Release.Name | quote }}
+              app.kubernetes.io/name: seaweedfs
+      ports: [{protocol: TCP, port: 9333}, {protocol: TCP, port: 19333}, {protocol: TCP, port: 8888}, {protocol: TCP, port: 18888}]
+{{- end }}
+{{- end }}

@@ -1,4 +1,4 @@
-import type { PaginationQuery } from '@pleey/domain/shared/primitives';
+import type { PaginationQuery } from '@pleey/domain/pagination';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { useAuth } from '../contexts/auth-context';
 

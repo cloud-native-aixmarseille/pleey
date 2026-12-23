@@ -1,5 +1,3 @@
-import type { GuestId } from '@pleey/domain/identity';
-import { PartyPlayerKind } from '@pleey/domain/party';
 import { useState } from 'react';
 import type { PartyObservationPlayer } from '../../../domains/game/party/shared/entities/party-observation-player';
 import { PartyLobbyPlayersPanel } from '../../game/party/shared/screens/components/party-lobby-players-panel';
@@ -25,10 +23,9 @@ export function ThemePreviewScenes({
   const [submitted, setSubmitted] = useState(false);
   // Inert sample identities only; these players never reach a game command or transport.
   const players: PartyObservationPlayer[] = [2450, 2180, 1920].map((score, index) => ({
-    identity: {
-      kind: PartyPlayerKind.GUEST,
-      guestId: `01900000-0000-7000-8000-00000000000${index + 1}` as GuestId,
-    },
+    participantId: `preview-player-${index}`,
+    previousTotalScore: 0,
+    previousCorrectStages: 0,
     username: t(`theme.studio.preview.players.${index}`),
     avatarUri: null,
     correctStages: 8 - index,

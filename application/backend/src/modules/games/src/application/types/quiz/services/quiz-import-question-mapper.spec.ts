@@ -1,0 +1,68 @@
+import { describe, expect, it, vi } from 'vitest';
+import { QuizQuestionType } from '../../../../domain/types/quiz/entities/quiz-question.js';
+import { QuizErrorCode } from '../../../../domain/types/quiz/enums/quiz-error-code.enum.js';
+import { SelectableOptionPolicy } from '../../../../domain/types/shared/services/selectable-option-policy.js';
+import { createPlayableContentImportSourceMock } from '../../../../test-utils/mock-factories/playable-content-import-source.mock-factory.js';
+import {
+  PlayableContentImportParser,
+  PlayableContentImportParserErrorCode,
+} from '../../shared/services/playable-content-import/playable-content-import-parser.js';
+import { QuizImportQuestionMapper } from './quiz-import-question-mapper.js';
+
+describe('QuizImportQuestionMapper', () => {
+  it('maps parsed quiz import items to question mutation data', async () => {
+    // Arrange
+    const parser = {
+      parse: vi.fn().mockResolvedValue([
+        {
+          kind: 'truefalse',
+          options: [
+            { isCorrect: true, position: 0, text: 'true' },
+            { isCorrect: false, position: 1, text: 'false' },
+          ],
+          points: 1000,
+          text: 'Is the sky blue?',
+          timeLimit: 20,
+        },
+      ]),
+    } as unknown as PlayableContentImportParser;
+    const mapper = new QuizImportQuestionMapper(parser, new SelectableOptionPolicy());
+
+    // Act
+    const questions = await mapper.map(createPlayableContentImportSourceMock('quiz-import.json'));
+
+    // Assert
+    expect(questions).toEqual([
+      {
+        answers: [
+          { id: null, isCorrect: true, position: 0, text: 'true' },
+          { id: null, isCorrect: false, position: 1, text: 'false' },
+        ],
+        points: 1000,
+        questionText: 'Is the sky blue?',
+        timeLimit: 20,
+        type: QuizQuestionType.TrueFalse,
+      },
+    ]);
+  });
+
+  it('maps parser failures to quiz import error codes', async () => {
+    // Arrange
+    const parser = {
+      parse: vi.fn().mockImplementation(async () => {
+        throw new Error(PlayableContentImportParserErrorCode.INVALID_FILE);
+      }),
+    } as unknown as PlayableContentImportParser;
+    const mapper = new QuizImportQuestionMapper(parser, new SelectableOptionPolicy());
+
+    // Act + Assert
+    await expect(mapper.map(createPlayableContentImportSourceMock('quiz-import.json'))).rejects.toMatchObject({
+      code: QuizErrorCode.QUIZ_IMPORT_INVALID_FILE,
+      context: {
+        fileName: 'quiz-import.json',
+        parserErrorCode: PlayableContentImportParserErrorCode.INVALID_FILE,
+      },
+      message: QuizErrorCode.QUIZ_IMPORT_INVALID_FILE,
+    });
+  });
+});

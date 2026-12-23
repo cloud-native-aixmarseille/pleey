@@ -1,6 +1,24 @@
 export const gamePartyEn = {
   game: {
     party: {
+      connection: {
+        returnParty: 'Return to party',
+        identityUnavailable: 'Your session cannot be checked right now. Your existing identity has been kept.',
+        retry: 'Try again',
+        reconnecting: 'Reconnecting to your party. Answers are temporarily disabled.',
+        failed: 'The party connection is unavailable.',
+        identityEnded: 'Your session has ended. Return home to join with a new session.',
+        returnHome: 'Return home',
+        uncertain: 'Your command may have been accepted. Check its result before sending another one.',
+        checkCommand: 'Check result',
+        readOnly: 'Another tab or device controls your participation. You can watch here.',
+        takeControl: 'Control from this device',
+        interrupted: 'This round was interrupted. Its points do not count. The host can continue the party.',
+        mediaUnavailable: 'The question media is temporarily unavailable.',
+        passwordResetRequired: 'Set a new party password before admitting new players. Existing players keep access.',
+        newPassword: 'New party password',
+        setPassword: 'Save party password',
+      },
       settings: {
         questionReadingTimeLabel: 'Question reading time (seconds)',
         questionReadingTimeDescription:
@@ -82,6 +100,8 @@ export const gamePartyEn = {
         partyCommandNotAvailable: 'This host command is not available right now.',
         partyNotFound: 'This party is no longer available.',
         partyStagesNotAvailable: 'This party has no stages to start yet.',
+        partyPasswordRequired: 'This private party requires a password.',
+        partyPasswordInvalid: 'The party password is incorrect.',
         validationFailed: 'The party request is invalid.',
       },
     },

@@ -2,11 +2,17 @@
 
 ## Overview
 
-Pleey is a real-time interactive game platform (quiz, prediction) with a host/player model. The stack is a monorepo with two applications (`application/backend`, `application/frontend`), shared tooling (`scripts/`), end-to-end tests (`e2e/`), and Helm charts (`charts/`).
+Pleey is a real-time interactive game platform (quiz, prediction) with a host/player model. Its pnpm workspace contains sibling backend packages under `application/backend/src/`, the web frontend at `application/frontend/`, the shared domain library at `application/domain/`, end-to-end tests at `e2e/`, and CI tooling. The backend grouping directory is not a package. See the [backend package map](./backend.md) for source and runtime ownership.
 
 All architecture, technology, and design choices must start with an ADR. See [ADR Index](./adr/index.md) before proposing or implementing any structural change.
 
-Both apps follow **Clean Architecture** with strict dependency rules enforced at lint time via Biome `noRestrictedImports` and shared GritQL plugins.
+Release transitions follow the validated
+[standalone upgrade boundary](./adr/0044-isolate-release-migrations-from-serving-code.md):
+`@pleey/upgrade` at `application/upgrade/` owns historical conversions,
+while the product uses current representations. Architecture lint and image
+checks keep upgrade code out of serving packages and artifacts.
+
+Both apps follow **Clean Architecture**. Biome rules and shared GritQL plugins enforce source conventions; dependency-cruiser enforces the resolved package/layer graph, including public exports and cycles. `pnpm lint:ci` runs these checks together.
 
 ### Dependency Rule
 
@@ -46,14 +52,16 @@ Inner layers never import outer layers. The `app/` layer is the composition root
 
 Domain and application layers define **ports** (interfaces + DI tokens). Infrastructure provides **adapters** (concrete implementations). Binding happens in the composition root.
 
-- **Backend**: Ports use `Symbol` tokens or `abstract class` as NestJS provider tokens. Bound in `app/modules/` via `{ provide: TOKEN, useExisting: Adapter }`.
+- **Backend**: Ports use `Symbol` tokens or `abstract class` as NestJS provider tokens. Bound in `runtimes/http/src/composition/modules/` via `{ provide: TOKEN, useExisting: Adapter }`.
 - **Frontend**: Application ports use Inversify `Symbol` service identifiers defined in `application/*/ports/`. Bound in `app/composition/container-modules/`.
 
 ### Error Handling Strategy
 
-Domain/application layers throw plain `Error(errorCode)` using enum error codes. Transport-level filters/mappers translate these to HTTP status codes and localized messages. No framework exceptions leak into domain or application.
+Domain/application layers use domain error classes or `createDomainError` with enum codes, following [domain error handling](../development/backend/application-patterns.md#error-handling). Transport-level filters/mappers translate these to HTTP status codes and localized messages. No framework exceptions leak into domain or application.
 
 ### Boundary Enforcement
+
+Enforce [business rule ownership](../development/index.md#business-rule-ownership): core policies decide product behavior; adapters gather facts and apply decisions under their native transaction locks. Review decision ownership as well as import direction.
 
 Biome `noRestrictedImports` overrides, app-local GritQL plugins under `application/backend/biome/plugins/` and `application/frontend/biome/plugins/`, plus targeted custom scripts:
 
@@ -65,41 +73,52 @@ Architecture Decision Records are mandatory for architecture, technology, and de
 
 - ADR workflow and registry: [ADR Index](./adr/index.md)
 - ADR authoring template: [ADR Template](./adr/template.md)
+- Owner-validated modernization (ADRs 0028-0039): [Decisions and implementation phases](../plans/0027-0036-architecture-modernization/index.md)
 
 ### Tech Stack Summary
 
-| Concern       | Backend                                      | Frontend                                     |
-| ------------- | -------------------------------------------- | -------------------------------------------- |
-| Language      | TypeScript 5.7                               | TypeScript 5.7                               |
-| Framework     | NestJS 12                                    | React 19                                     |
-| Build         | nest-cli                                     | Vite 7                                       |
-| API           | GraphQL (Apollo Server 5, code-first)        | Apollo Client 4                              |
-| Realtime      | Socket.IO (via `@nestjs/platform-socket.io`) | socket.io-client                             |
-| DI            | NestJS built-in                              | Inversify                                    |
-| ORM / DB      | Prisma 7 + PostgreSQL                        | —                                            |
-| Auth          | Passport JWT                                 | Context-based session                        |
-| i18n          | nestjs-i18n                                  | react-i18next                                |
-| UI            | —                                            | Mantine 8 (behind port abstraction)          |
-| Forms         | —                                            | TanStack Form (behind port abstraction)      |
-| Routing       | —                                            | react-router-dom 7 (behind port abstraction) |
-| Observability | OpenTelemetry + OTLP                         | —                                            |
-| Cache         | Redis                                        | —                                            |
-| Tests         | Vitest                                       | Vitest + Testing Library                     |
-| Lint          | Biome                                        | Biome                                        |
+Exact supported versions belong to the [database manifest](../../../application/backend/src/platform/database/package.json), [HTTP manifest](../../../application/backend/src/runtimes/http/package.json), [frontend manifest](../../../application/frontend/package.json) and frozen workspace lockfile.
 
-### Data Model (Prisma)
+| Concern              | Backend                                 | Frontend                                |
+| -------------------- | --------------------------------------- | --------------------------------------- |
+| Language             | TypeScript                              | TypeScript                              |
+| Framework            | NestJS with NodeAdapter                 | React                                   |
+| Build                | TypeScript                              | Vite                                    |
+| Management API       | GraphQL (Apollo, code-first)            | Apollo Client                           |
+| Realtime             | Colyseus rooms, schema and StateView    | Colyseus SDK and native React hooks     |
+| DI                   | NestJS built-in                         | Inversify                               |
+| Persistence          | Drizzle and PostgreSQL                  | -                                       |
+| Identity             | Better Auth                             | Native Better Auth client               |
+| Durable jobs         | pg-boss                                 | -                                       |
+| Client workflows     | -                                       | XState                                  |
+| i18n                 | nestjs-i18n                             | react-i18next                           |
+| UI                   | -                                       | Mantine behind presentation ports       |
+| Forms                | -                                       | TanStack Form behind presentation ports |
+| Routing              | -                                       | React Router behind presentation ports  |
+| Observability        | OpenTelemetry with optional OTLP export | -                                       |
+| CAPTCHA coordination | Optional Valkey                         | Optional Cap widget                     |
+| Tests                | Vitest                                  | Vitest and Testing Library              |
+| Lint                 | Biome and dependency-cruiser            | Biome and dependency-cruiser            |
 
-Core entities:
+### Data model
+
+The [Drizzle schema](../../../application/backend/src/platform/database/src/schema.ts)
+is the persistence source of truth. Native authentication tables belong to
+Better Auth; durable job tables belong to pg-boss.
 
 ```text
-User ─┬─ avatar → Media
-      ├─ OrganizationMember → Organization
-      └─ hosts → Party
-
-Organization → Project → Game ─┬─ Quiz → Question → QuestionAnswer
-                                ├─ Prediction → PredictionPrompt → PredictionOption
-                                └─ Party ─┬─ Guest
-                                          └─ Score (User or Guest)
+User -> OrganizationMember -> Organization -> Project -> Game
+User -> hosted Party                                    |-> Quiz -> Question -> Answer
+                                                        |-> Prediction -> Prompt -> Option
+                                                        |-> Party
+                                                            |-> immutable played content
+                                                            |-> PartyParticipant -> optional User
+                                                            |-> RoundExecution -> Score
+                                                            |-> PartyCommandReceipt
+                                                            |-> PartyOwnership
 ```
 
-All tables: `snake_case` mapping, soft-delete via `deletedAt`, `createdAt`/`updatedAt` timestamps.
+A guest is a native anonymous identity. `PartyParticipant` remains stable after
+that identity is retired or linked to an account, preserving scores and played
+history. Database constraints and explicit transactions protect these relations;
+soft deletion applies only where the corresponding business model defines it.

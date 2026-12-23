@@ -1,0 +1,5 @@
+mutation SubmitThemeAsset($input: SubmitThemeAssetInput!) {
+  submitThemeAsset(input: $input) {
+    ...MediaSubmissionFields
+  }
+}

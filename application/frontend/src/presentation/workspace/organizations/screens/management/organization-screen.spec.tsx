@@ -1,6 +1,6 @@
 import { OrganizationPermissionReason, OrganizationRole } from '@pleey/domain/organization';
+import type { PaginatedResult } from '@pleey/domain/pagination';
 import { ProjectPermissionReason } from '@pleey/domain/project';
-import type { PaginatedResult } from '@pleey/domain/shared/primitives';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';

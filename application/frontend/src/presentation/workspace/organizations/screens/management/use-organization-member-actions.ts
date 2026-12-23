@@ -1,5 +1,5 @@
 import { OrganizationRole } from '@pleey/domain/organization';
-import type { PaginatedResult } from '@pleey/domain/shared/primitives';
+import type { PaginatedResult } from '@pleey/domain/pagination';
 import { type RefObject, useEffect, useState } from 'react';
 import type { OrganizationMember } from '../../../../../domains/organization/entities/organization-member';
 import type {

@@ -2,7 +2,6 @@ import { ContainerModule } from 'inversify';
 import { HostPartyRuntimeControlsResolver } from '../../../../application/game/party/host/services/host-party-runtime-controls-resolver';
 import { CreatePartyUseCase } from '../../../../application/game/party/host/use-cases/create-party-use-case';
 import { ListPartiesUseCase } from '../../../../application/game/party/host/use-cases/list-parties-use-case';
-import { PartyLobbyFacade } from '../../../../application/game/party/shared/facades/party-lobby.facade';
 import { PartyActionIdentifier } from '../../../../application/game/party/shared/services/identifiers/party-action-identifier';
 import { PartyIdentifier } from '../../../../application/game/party/shared/services/identifiers/party-identifier';
 import { PartyPinIdentifier } from '../../../../application/game/party/shared/services/identifiers/party-pin-identifier';
@@ -10,10 +9,6 @@ import { StageIdentifier } from '../../../../application/game/party/shared/servi
 import { PartyRouteService } from '../../../../application/game/party/shared/services/party-route.service';
 import { GameTypeParser } from '../../../../application/game/types/shared/services/game-type-parser';
 import { ROUTE_FACTORY, type RouteFactory } from '../../../../application/shared/ports/routing.port';
-import {
-  type PartyHostControlPort,
-  PartyHostControlPortToken,
-} from '../../../../domains/game/party/host/ports/party-host-control.port';
 import {
   type PartyHostRuntimeControlsPort,
   PartyHostRuntimeControlsPortToken,
@@ -26,31 +21,17 @@ import {
   type GuestUsernameGeneratorPort,
   GuestUsernameGeneratorPortToken,
 } from '../../../../domains/game/party/player/ports/guest-username-generator.port';
-import {
-  type PartyGuestSessionPort,
-  PartyGuestSessionPortToken,
-} from '../../../../domains/game/party/player/ports/party-guest-session.port';
-import {
-  type PartyPlayerPort,
-  PartyPlayerPortToken,
-} from '../../../../domains/game/party/player/ports/party-player.port';
-import {
-  type PartyObservationPort,
-  PartyObservationPortToken,
-} from '../../../../domains/game/party/shared/ports/party-observation.port';
+import { PartyCommandReconciliationPolicy } from '../../../../domains/game/party/services/party-command-reconciliation-policy';
+import { PartyConnectionPolicy } from '../../../../domains/game/party/services/party-connection-policy';
 import {
   type PrivatePartyPasswordGeneratorPort,
   PrivatePartyPasswordGeneratorPortToken,
 } from '../../../../domains/game/party/shared/ports/private-party-password-generator.port';
 import { CryptoPrivatePartyPasswordGeneratorAdapter } from '../../../../infrastructure/game/party/crypto-private-party-password-generator.adapter';
 import { GraphqlPartyManagementAdapter } from '../../../../infrastructure/game/party/host/graphql-party-management.adapter';
-import { SocketIoPartyHostControlAdapter } from '../../../../infrastructure/game/party/host/socket-io-party-host-control.adapter';
-import { PersistedPartyGuestSessionAdapter } from '../../../../infrastructure/game/party/player/persisted-party-guest-session.adapter';
-import { SocketIoPartyPlayerAdapter } from '../../../../infrastructure/game/party/player/socket-io-party-player.adapter';
+import { ColyseusPartyClient } from '../../../../infrastructure/game/party/native/colyseus-party-client';
+import { ColyseusPartyProjection } from '../../../../infrastructure/game/party/native/colyseus-party-projection';
 import { UniqueUsernameGuestUsernameGeneratorAdapter } from '../../../../infrastructure/game/party/player/unique-username-guest-username-generator.adapter';
-import { SocketIoPartyObservationAdapter } from '../../../../infrastructure/game/party/shared/socket-io-party-observation.adapter';
-import { SocketIoPartyPayloadMapper } from '../../../../infrastructure/game/party/shared/socket-io-party-payload-mapper';
-import { SocketIoPartyRealtimeTransport } from '../../../../infrastructure/game/party/shared/socket-io-party-realtime-transport';
 import { PlayerRuntimeNoticeMessageResolver } from '../../../../presentation/game/party/player/screens/components/player-runtime-notice-message-resolver';
 import { GuestPartyEntryDraftFactory } from '../../../../presentation/game/party/player/screens/guest-party-entry-draft-factory';
 import { PartyRoutesFactory } from '../../../../presentation/game/party/shared/routes/party-routes-factory';
@@ -63,6 +44,14 @@ import { PredictionPartyGameTypeRuntimeView } from './services/prediction-party-
 import { QuizPartyGameTypeRuntimeView } from './services/quiz-party-game-type-runtime-view';
 
 export const partyContainerModule = new ContainerModule(({ bind }) => {
+  bind(PartyCommandReconciliationPolicy)
+    .toDynamicValue(() => new PartyCommandReconciliationPolicy())
+    .inSingletonScope();
+  bind(PartyConnectionPolicy)
+    .toDynamicValue(() => new PartyConnectionPolicy())
+    .inSingletonScope();
+  bind(ColyseusPartyClient).toSelf().inSingletonScope();
+  bind(ColyseusPartyProjection).toSelf().inSingletonScope();
   bind(AppPartyProviderFactory).toSelf().inSingletonScope();
   bind(AppPartyGameTypeRuntimeRegistry).toSelf().inSingletonScope();
   bind(PartyIdentifier)
@@ -83,29 +72,20 @@ export const partyContainerModule = new ContainerModule(({ bind }) => {
   bind(GraphqlPartyManagementAdapter).toSelf().inSingletonScope();
   bind(PartyRouteService).toSelf().inSingletonScope();
   bind(PartyRoutesFactory).toSelf().inSingletonScope();
-  bind(PersistedPartyGuestSessionAdapter).toSelf().inSingletonScope();
-  bind(SocketIoPartyHostControlAdapter).toSelf().inSingletonScope();
-  bind(SocketIoPartyObservationAdapter).toSelf().inSingletonScope();
-  bind(SocketIoPartyPayloadMapper).toSelf().inSingletonScope();
-  bind(SocketIoPartyPlayerAdapter).toSelf().inSingletonScope();
   bind(UniqueUsernameGuestUsernameGeneratorAdapter).toSelf().inSingletonScope();
   bind(CryptoPrivatePartyPasswordGeneratorAdapter).toSelf().inSingletonScope();
-  bind(SocketIoPartyRealtimeTransport).toSelf().inSingletonScope();
   bind(GuestPartyEntryDraftFactory).toSelf().inSingletonScope();
   bind(PlayerRuntimeNoticeMessageResolver).toSelf().inSingletonScope();
   bind(PredictionPartyGameTypeRuntimeView).toSelf().inSingletonScope();
   bind(QuizPartyGameTypeRuntimeView).toSelf().inSingletonScope();
   bind(HostPartyRuntimeControlsResolver).toSelf().inSingletonScope();
-  bind(PartyLobbyFacade).toSelf().inSingletonScope();
   bind(PartyLobbyRuntimeRedirectResolver).toSelf().inSingletonScope();
   bind(ListPartiesUseCase).toSelf().inSingletonScope();
   bind(CreatePartyUseCase).toSelf().inSingletonScope();
   bind(PartyGameTypeRuntimeViewContributorToken).toService(PredictionPartyGameTypeRuntimeView);
   bind(PartyGameTypeRuntimeViewContributorToken).toService(QuizPartyGameTypeRuntimeView);
 
-  bind<PartyHostControlPort>(PartyHostControlPortToken).toService(SocketIoPartyHostControlAdapter);
   bind<PartyHostRuntimeControlsPort>(PartyHostRuntimeControlsPortToken).toService(HostPartyRuntimeControlsResolver);
-  bind<PartyGuestSessionPort>(PartyGuestSessionPortToken).toService(PersistedPartyGuestSessionAdapter);
   bind<GuestUsernameGeneratorPort>(GuestUsernameGeneratorPortToken).toService(
     UniqueUsernameGuestUsernameGeneratorAdapter,
   );
@@ -113,8 +93,6 @@ export const partyContainerModule = new ContainerModule(({ bind }) => {
     CryptoPrivatePartyPasswordGeneratorAdapter,
   );
   bind<PartyManagementPort>(PartyManagementPortToken).toService(GraphqlPartyManagementAdapter);
-  bind<PartyPlayerPort>(PartyPlayerPortToken).toService(SocketIoPartyPlayerAdapter);
-  bind<PartyObservationPort>(PartyObservationPortToken).toService(SocketIoPartyObservationAdapter);
   bind(AppProviderFactoryToken).toService(AppPartyProviderFactory);
   bind<RouteFactory>(ROUTE_FACTORY).toService(PartyRoutesFactory);
 });

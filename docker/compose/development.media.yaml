@@ -1,0 +1,16 @@
+# Include the storage overlay (or configure an external provider) with this capability.
+services:
+  backend-http:
+    environment:
+      PLEEY_CAPABILITY_MEDIA: "true"
+  backend-realtime:
+    environment:
+      PLEEY_CAPABILITY_MEDIA: "true"
+  backend-worker:
+    environment:
+      PLEEY_CAPABILITY_MEDIA: "true"
+      MEDIA_PROCESSING_TIMEOUT_MS: "120000"
+      MEDIA_PROCESSING_CONCURRENCY: "1"
+      MEDIA_PROCESSING_MEMORY_LIMIT_MB: "1024"
+    mem_limit: 2g
+    cpus: 2

@@ -30,7 +30,7 @@ Ajoutez des pronostics et organisez leur ordre. Sélectionnez un pronostic pour 
 
 ## Ajouter un pronostic
 
-Rédigez le pronostic et ses options, puis enregistrez. Pendant la partie, l'hôte indique le résultat avant de le révéler.
+Rédigez le pronostic et ses options. Choisissez une durée sans limite ou au moins 5 secondes, des points positifs ou nuls, puis enregistrez. Pendant la partie, l'hôte indique le résultat avant de le révéler.
 
 [Voir le guide](http://pleey.localhost/predictions/:predictionId?guide=prediction-authoring)
 

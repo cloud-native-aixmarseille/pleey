@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { resolveGraphqlUrl } from "../helpers/auth";
+import { publicOrigin, resolveAuthenticationUrl } from "../helpers/auth";
 import { completeSecurityCheck } from "../helpers/captcha";
 
 test("audits and revokes another device from profile security", async ({ page, browser, request }, testInfo) => {
@@ -12,14 +12,20 @@ test("audits and revokes another device from profile security", async ({ page, b
   };
   await page.goto("/identity/register");
   const captchaToken = await completeSecurityCheck(page);
-  const registration = await request.post(resolveGraphqlUrl(), {
-    data: {
-      query: "mutation($input: RegisterInput!) { register(input: $input) { id } }",
-      variables: { input: { ...input, captchaToken } },
-    },
+  const registration = await request.post(resolveAuthenticationUrl("sign-up/email"), {
+    headers: { origin: publicOrigin(), "x-pleey-captcha": captchaToken },
+    data: { name: input.username, email: input.email, password: input.password },
   });
-  expect((await registration.json()).data.register.id).toBeTruthy();
-  const otherContext = await browser.newContext({ baseURL: process.env.BASE_URL ?? "http://frontend:5173" });
+  expect(registration.ok()).toBe(true);
+  expect((await registration.json()).user.id).toBeTruthy();
+  // Retire setup's native session so the following two browser sessions are the whole device inventory.
+  expect(
+    (await request.post(resolveAuthenticationUrl("sign-out"), { headers: { origin: publicOrigin() }, data: {} })).ok(),
+  ).toBe(true);
+  const otherContext = await browser.newContext({
+    baseURL: process.env.BASE_URL,
+    ignoreHTTPSErrors: process.env.E2E_IGNORE_HTTPS_ERRORS === "true",
+  });
   const other = await otherContext.newPage();
 
   try {

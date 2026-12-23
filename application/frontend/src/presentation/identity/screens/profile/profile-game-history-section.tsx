@@ -1,3 +1,4 @@
+import { PartyHistoryRole } from '@pleey/domain/party';
 import { usePresentationTranslation } from '../../../shared/i18n/use-presentation-translation';
 import { Button } from '../../../shared/ui/actions/button';
 import { ContentList, ContentListItem } from '../../../shared/ui/data/content-list';
@@ -96,7 +97,11 @@ export function ProfileGameHistorySection({ active }: ProfileGameHistorySectionP
                             <span>{t(GAME_TYPE_KEYS[gameType])}</span>
                             <span aria-hidden="true"> · </span>
                             <span>
-                              {t(entry.role === 'host' ? 'auth.profile.history.host' : 'auth.profile.history.player')}
+                              {t(
+                                entry.role === PartyHistoryRole.HOST
+                                  ? 'auth.profile.history.host'
+                                  : 'auth.profile.history.player',
+                              )}
                             </span>
                             <span aria-hidden="true"> · </span>
                             <time dateTime={entry.createdAt}>{formatDate.format(new Date(entry.createdAt))}</time>
