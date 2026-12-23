@@ -1,5 +1,5 @@
 ---
-name: Shared - Continuous Integration
+name: Internal - Common Continuous Integration tasks
 "on":
   workflow_call:
     inputs:
@@ -18,615 +18,61 @@ name: Shared - Continuous Integration
         required: false
     outputs:
       job-results:
-        value: ${{ toJSON(jobs) }}
+        value: ${{ jobs.checks.outputs.job-results }}
       built-prod-images:
-        value: ${{ jobs.promote-images.outputs.built-images }}
+        value: ${{ jobs.checks.outputs.built-prod-images }}
       chart-artifact-id:
-        value: ${{ jobs.tests-charts.outputs.artifact-id }}
+        value: ${{ jobs.checks.outputs.chart-artifact-id }}
       chart-archive-name:
-        value: ${{ jobs.tests-charts.outputs.archive-name }}
+        value: ${{ jobs.checks.outputs.chart-archive-name }}
       chart-checksum:
-        value: ${{ jobs.tests-charts.outputs.checksum }}
+        value: ${{ jobs.checks.outputs.chart-checksum }}
       release-artifact-id:
-        value: ${{ jobs.tests-charts.outputs.release-artifact-id }}
+        value: ${{ jobs.checks.outputs.release-artifact-id }}
 permissions: {}
+
 jobs:
-  linter:
-    uses: hoverkraft-tech/ci-github-common/.github/workflows/linter.yml@d606f77fad305ef07dfde3db5270f5e324019c97
+  checks:
+    uses: $/.github/workflows/__checks.yml
     permissions:
       actions: read
+      attestations: write
       contents: read
-      issues: write
-      packages: read
-      pull-requests: write
+      deployments: write
+      id-token: write
+      issues: read
+      packages: write
+      pull-requests: read
       security-events: write
       statuses: write
     with:
-      linter-env: |
-        MULTI_STATUS=false
-        VALIDATE_BIOME_FORMAT=false
-        VALIDATE_BIOME_LINT=false
-        KUBERNETES_KUBECONFORM_OPTIONS=-ignore-missing-schemas -ignore-filename-pattern .*Chart\.yaml -ignore-filename-pattern .*values.*\.yaml -ignore-filename-pattern .*values\.schema\.json -ignore-filename-pattern charts/.*/templates/.* -ignore-filename-pattern charts/.*/crds/.*
-  check-user-guides:
-    name: Validate user guides
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: |
-          pnpm install --frozen-lockfile
-          pnpm --filter @pleey/domain build
-          node scripts/check-user-docs.mjs
-  check-workspace:
-    name: Build, lint and test workspace
-    if: github.event_name != 'pull_request' || !inputs.documentation-only
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    permissions:
-      contents: read
-      security-events: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-        if: github.event_name == 'pull_request'
-        with:
-          fail-on-severity: high
-      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        with:
-          languages: javascript-typescript
-          build-mode: none
-          config: |
-            paths-ignore:
-              - "**/coverage/**"
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: |
-          pnpm install --frozen-lockfile
-          pnpm build
-          pnpm lint:ci
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg
-          ./scripts/with-test-distributed.sh ./scripts/with-test-storage.sh bash -e -c '
-            pnpm test:ci
-            PLEEY_RUN_LOAD_TESTS=true pnpm --filter @pleey/e2e test:contracts contracts/party-processing-load.spec.ts
-          '
-          pnpm docs:check
-      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always()
-        with:
-          name: workspace-test-results
-          # Bound discovery to workspace roots; pnpm links otherwise duplicate reports through node_modules.
-          path: |-
-            .github/actions/determine-pr-checks/junit.xml
-            .github/actions/determine-pr-checks/coverage/lcov.info
-            application/upgrade/junit.xml
-            application/upgrade/coverage/lcov.info
-            application/frontend/junit.xml
-            application/frontend/coverage/lcov.info
-            application/frontend/biome-report.sarif
-            application/backend/src/modules/*/junit.xml
-            application/backend/src/modules/*/coverage/lcov.info
-            application/backend/src/platform/*/junit.xml
-            application/backend/src/platform/*/coverage/lcov.info
-            application/backend/src/runtimes/*/junit.xml
-            application/backend/src/runtimes/*/coverage/lcov.info
-            .cache/distributed-tests/**/services.log
-            .cache/storage-tests/**/storage.log
-          include-hidden-files: true
-          retention-days: 7
-  package-compose:
-    name: Package production Compose deployment
-    if: github.event_name != 'pull_request' || !inputs.documentation-only
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      artifact-id: ${{ steps.bundle.outputs.artifact-id }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - name: Archive tracked production definitions and runtime assets
-        run: |
-          git archive --format=tar.gz --output=pleey-deployment.tar.gz HEAD -- \
-            'docker/compose/production*.yaml' docker/compose/storage.filesystem.yaml \
-            docker/compose/distributed.mjs 'docker/compose/temporal*.yaml' docker/compose/temporal \
-            docker/compose/postgres/production-init docker/compose/media/nginx.conf \
-            docker/compose/traefik/routes.production.yaml
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        id: bundle
-        with:
-          name: compose-deployment-${{ github.run_id }}-${{ github.run_attempt }}
-          path: pleey-deployment.tar.gz
-          if-no-files-found: error
-          retention-days: 7
-  build-candidates:
-    name: Build native production and browser candidates
-    if: github.event_name != 'pull_request' || !inputs.documentation-only
-    uses: hoverkraft-tech/ci-github-container/.github/workflows/docker-build-images.yml@b055d6ce0f3a5e223615ad494d88d92e17af11e5
-    permissions:
-      attestations: write
-      contents: read
-      packages: write
-      issues: read
-      pull-requests: read
-      id-token: write
-    with:
-      candidate: true
-      oci-registry: '{"pull:dhi":"dhi.io","push":"ghcr.io"}'
-      oci-registry-username: ${{ format('{{"pull:dhi":"{0}","push":"{1}"}}', vars.DHI_USERNAME, github.repository_owner) }}
-      images: |-
-        [
-          {
-            "name": "backend-http",
-            "tag": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-            "context": ".",
-            "dockerfile": "docker/images/Dockerfile",
-            "target": "backend-http",
-            "build-args": {
-              "APP_VERSION": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-              "SOURCE_REVISION": "${{ github.sha }}"
-            },
-            "platforms": [
-              {
-                "name": "linux/amd64",
-                "runs-on": "ubuntu-24.04"
-              },
-              {
-                "name": "linux/arm64",
-                "runs-on": "ubuntu-24.04-arm"
-              }
-            ]
-          },
-          {
-            "name": "backend-realtime",
-            "tag": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-            "context": ".",
-            "dockerfile": "docker/images/Dockerfile",
-            "target": "backend-realtime",
-            "build-args": {
-              "APP_VERSION": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-              "SOURCE_REVISION": "${{ github.sha }}"
-            },
-            "platforms": [
-              {
-                "name": "linux/amd64",
-                "runs-on": "ubuntu-24.04"
-              },
-              {
-                "name": "linux/arm64",
-                "runs-on": "ubuntu-24.04-arm"
-              }
-            ]
-          },
-          {
-            "name": "backend-coordination",
-            "tag": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-            "context": ".",
-            "dockerfile": "docker/images/Dockerfile",
-            "target": "backend-coordination",
-            "build-args": {
-              "APP_VERSION": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-              "SOURCE_REVISION": "${{ github.sha }}"
-            },
-            "platforms": [
-              {
-                "name": "linux/amd64",
-                "runs-on": "ubuntu-24.04"
-              },
-              {
-                "name": "linux/arm64",
-                "runs-on": "ubuntu-24.04-arm"
-              }
-            ]
-          },
-          {
-            "name": "backend-fleet-control",
-            "tag": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-            "context": ".",
-            "dockerfile": "docker/images/Dockerfile",
-            "target": "backend-fleet-control",
-            "build-args": {
-              "APP_VERSION": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-              "SOURCE_REVISION": "${{ github.sha }}"
-            },
-            "platforms": [
-              {
-                "name": "linux/amd64",
-                "runs-on": "ubuntu-24.04"
-              },
-              {
-                "name": "linux/arm64",
-                "runs-on": "ubuntu-24.04-arm"
-              }
-            ]
-          },
-          {
-            "name": "backend-worker",
-            "tag": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-            "context": ".",
-            "dockerfile": "docker/images/Dockerfile",
-            "target": "backend-worker",
-            "build-args": {
-              "APP_VERSION": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-              "SOURCE_REVISION": "${{ github.sha }}"
-            },
-            "platforms": [
-              {
-                "name": "linux/amd64",
-                "runs-on": "ubuntu-24.04"
-              },
-              {
-                "name": "linux/arm64",
-                "runs-on": "ubuntu-24.04-arm"
-              }
-            ]
-          },
-          {
-            "name": "backend-bundle",
-            "tag": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-            "context": ".",
-            "dockerfile": "docker/images/Dockerfile",
-            "target": "backend-bundle",
-            "build-args": {
-              "APP_VERSION": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-              "SOURCE_REVISION": "${{ github.sha }}"
-            },
-            "platforms": [
-              {
-                "name": "linux/amd64",
-                "runs-on": "ubuntu-24.04"
-              },
-              {
-                "name": "linux/arm64",
-                "runs-on": "ubuntu-24.04-arm"
-              }
-            ]
-          },
-          {
-            "name": "upgrade",
-            "tag": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-            "context": ".",
-            "dockerfile": "docker/images/Dockerfile",
-            "target": "upgrade",
-            "build-args": {
-              "APP_VERSION": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-              "SOURCE_REVISION": "${{ github.sha }}"
-            },
-            "platforms": [
-              {
-                "name": "linux/amd64",
-                "runs-on": "ubuntu-24.04"
-              },
-              {
-                "name": "linux/arm64",
-                "runs-on": "ubuntu-24.04-arm"
-              }
-            ]
-          },
-          {
-            "name": "backend-admin",
-            "tag": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-            "context": ".",
-            "dockerfile": "docker/images/Dockerfile",
-            "target": "backend-admin",
-            "build-args": {
-              "APP_VERSION": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-              "SOURCE_REVISION": "${{ github.sha }}"
-            },
-            "platforms": [
-              {
-                "name": "linux/amd64",
-                "runs-on": "ubuntu-24.04"
-              },
-              {
-                "name": "linux/arm64",
-                "runs-on": "ubuntu-24.04-arm"
-              }
-            ]
-          },
-          {
-            "name": "frontend-web",
-            "tag": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-            "context": ".",
-            "dockerfile": "docker/images/Dockerfile",
-            "target": "frontend-web",
-            "build-args": {
-              "APP_VERSION": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-              "SOURCE_REVISION": "${{ github.sha }}"
-            },
-            "platforms": [
-              {
-                "name": "linux/amd64",
-                "runs-on": "ubuntu-24.04"
-              },
-              {
-                "name": "linux/arm64",
-                "runs-on": "ubuntu-24.04-arm"
-              }
-            ]
-          },
-          {
-            "name": "e2e",
-            "tag": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-            "context": ".",
-            "dockerfile": "docker/images/Dockerfile",
-            "target": "e2e",
-            "build-args": {
-              "APP_VERSION": "${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}",
-              "SOURCE_REVISION": "${{ github.sha }}"
-            },
-            "platforms": [
-              {
-                "name": "linux/amd64",
-                "runs-on": "ubuntu-24.04"
-              },
-              {
-                "name": "linux/arm64",
-                "runs-on": "ubuntu-24.04-arm"
-              }
-            ]
-          }
-        ]
+      documentation-only: ${{ inputs.documentation-only }}
+      production-image-tag: ${{ inputs.production-image-tag }}
     secrets:
-      oci-registry-password: ${{ format('{{"pull:dhi":"{0}","push":"{1}"}}', secrets.DHI_TOKEN, secrets.GITHUB_TOKEN) }}
-  tests-production:
-    name: Qualify production images (${{ matrix.architecture }})
-    needs:
-      - build-candidates
-      - package-compose
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - architecture: amd64
-            runner: ubuntu-24.04
-          - architecture: arm64
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
-    env:
-      TRIVY_PLATFORM: linux/${{ matrix.architecture }}
-    permissions:
-      contents: read
-      packages: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - name: Select immutable candidates
-        env:
-          IMAGES: ${{ needs.build-candidates.outputs.built-images }}
-        run: |
-          node --input-type=module <<'JS'
-          import { appendFileSync } from 'node:fs';
-          const images = JSON.parse(process.env.IMAGES);
-          for (const name of ['backend-http', 'backend-realtime', 'backend-worker', 'backend-coordination', 'backend-fleet-control', 'backend-bundle', 'upgrade', 'backend-admin', 'frontend-web', 'e2e']) {
-            const image = images[name];
-            const reference = `${image.registry}/${image.repository}@${image.digest}`;
-            if (!/^[a-z0-9._:/-]+@sha256:[a-f0-9]{64}$/.test(reference)) throw Error('Invalid image reference');
-            appendFileSync(process.env.GITHUB_ENV, `PLEEY_${name.toUpperCase().replaceAll('-', '_')}_IMAGE=${reference}\n`);
-          }
-          JS
-      - name: Authenticate candidate pulls
-        env:
-          REGISTRY_TOKEN: ${{ github.token }}
-          REGISTRY_USER: ${{ github.repository_owner }}
-        run: printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$REGISTRY_USER" --password-stdin
-      - name: Verify anonymous production-image access
-        if: matrix.architecture == 'amd64'
-        run: |
-          registry_config=$(mktemp -d "$RUNNER_TEMP/pleey-anonymous.XXXXXXXX")
-          trap 'rm -rf -- "$registry_config"' EXIT
-          for reference in "$PLEEY_BACKEND_HTTP_IMAGE" "$PLEEY_BACKEND_REALTIME_IMAGE" "$PLEEY_BACKEND_WORKER_IMAGE" "$PLEEY_BACKEND_COORDINATION_IMAGE" "$PLEEY_BACKEND_FLEET_CONTROL_IMAGE" "$PLEEY_BACKEND_BUNDLE_IMAGE" "$PLEEY_UPGRADE_IMAGE" "$PLEEY_BACKEND_ADMIN_IMAGE" "$PLEEY_FRONTEND_WEB_IMAGE"; do
-            docker --config "$registry_config" manifest inspect "$reference" > /dev/null
-          done
-      - name: Scan backend-http candidate
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ${{ env.PLEEY_BACKEND_HTTP_IMAGE }}
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
-          scanners: vuln
-          format: json
-          list-all-pkgs: true
-          output: backend-http-image-scan.json
-      - name: Scan backend-realtime candidate
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ${{ env.PLEEY_BACKEND_REALTIME_IMAGE }}
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
-          scanners: vuln
-      - name: Scan backend-coordination candidate
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ${{ env.PLEEY_BACKEND_COORDINATION_IMAGE }}
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
-          scanners: vuln
-      - name: Scan backend-fleet-control candidate
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ${{ env.PLEEY_BACKEND_FLEET_CONTROL_IMAGE }}
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
-          scanners: vuln
-      - name: Scan backend-worker candidate
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ${{ env.PLEEY_BACKEND_WORKER_IMAGE }}
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
-          scanners: vuln
-          format: json
-          list-all-pkgs: true
-          output: backend-image-scan.json
-      - name: Verify native processing package separation
-        run: |
-          node --input-type=module <<'JS'
-          import { readFileSync } from 'node:fs';
-          const report = JSON.parse(readFileSync('backend-image-scan.json', 'utf8'));
-          const image = report.Metadata.ImageConfig;
-          if (`${image.os}/${image.architecture}` !== process.env.TRIVY_PLATFORM) {
-            throw new Error('Image scan does not match the qualification architecture.');
-          }
-          const http = JSON.parse(readFileSync('backend-http-image-scan.json', 'utf8'));
-          const httpPackages = http.Results.flatMap(result => result.Packages ?? []).map(pkg => pkg.Name);
-          if (httpPackages.some(name => name === 'ffmpeg' || name === 'sharp' || name.startsWith('libavcodec'))) {
-            throw new Error('HTTP image contains processing-only dependencies.');
-          }
-          const packages = new Set(report.Results.filter(result => result.Type === 'debian')
-            .flatMap(result => result.Packages ?? []).map(pkg => pkg.Name));
-          for (const name of ['ffmpeg', 'dumb-init', 'util-linux']) {
-            if (!packages.has(name)) throw new Error(`Native package missing from image scan: ${name}`);
-          }
-          if (![...packages].some(name => name.startsWith('libavcodec'))) {
-            throw new Error('Native media libraries are missing from the image scan.');
-          }
-          JS
-      - name: Scan backend-bundle candidate
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ${{ env.PLEEY_BACKEND_BUNDLE_IMAGE }}
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
-          scanners: vuln
-      - name: Scan backend-admin candidate
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ${{ env.PLEEY_BACKEND_ADMIN_IMAGE }}
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
-          scanners: vuln
-      - name: Scan upgrade candidate
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ${{ env.PLEEY_UPGRADE_IMAGE }}
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
-          scanners: vuln
-      - name: Scan frontend-web candidate
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ${{ env.PLEEY_FRONTEND_WEB_IMAGE }}
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
-          scanners: vuln
-      - name: Use the candidate's qualified Docker CLI and Compose plugin
-        run: |
-          candidate_cli_directory="$(mktemp -d "$RUNNER_TEMP/pleey-cli.XXXXXXXX")"
-          candidate_cli_container="$(docker create --entrypoint node "$PLEEY_BACKEND_FLEET_CONTROL_IMAGE" --version)"
-          trap 'docker rm "$candidate_cli_container" >/dev/null' EXIT
-          docker cp "$candidate_cli_container:/usr/local/bin/docker" "$candidate_cli_directory/docker"
-          mkdir -p "$HOME/.docker/cli-plugins"
-          docker cp "$candidate_cli_container:/usr/local/libexec/docker/cli-plugins/docker-compose" "$HOME/.docker/cli-plugins/docker-compose"
-          printf '%s\n' "$candidate_cli_directory" >> "$GITHUB_PATH"
-          "$candidate_cli_directory/docker" version
-          "$candidate_cli_directory/docker" compose version
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          artifact-ids: ${{ needs.package-compose.outputs.artifact-id }}
-          path: ${{ runner.temp }}/deployment
-          merge-multiple: true
-      - name: Run production checks with only the packaged Compose files
-        run: |
-          mv docker/compose "$RUNNER_TEMP/compose-checkout"
-          tar -xzf "$RUNNER_TEMP/deployment/pleey-deployment.tar.gz"
-          # These optional overlays are outside the live browser and distributed fixtures.
-          docker compose -f docker/compose/production.yaml -f docker/compose/production.admin.yaml config --no-interpolate --quiet
-          for overlay in temporal.external temporal.postgresql; do
-            docker compose -f docker/compose/production.yaml -f docker/compose/production.distributed.yaml \
-              -f "docker/compose/$overlay.yaml" config --no-interpolate --quiet
-          done
-          ./scripts/check-production-images.sh
-          pnpm install --frozen-lockfile
-          pnpm build
-          ./scripts/run-distributed-compose-tests.sh
-          ./scripts/run-browser-tests.sh e2e test:ci
-          PLEEY_TEST_STORAGE_PROVIDER=filesystem ./scripts/run-browser-tests.sh e2e test:ci tests/features/game-delivery.spec.ts
-          ./scripts/run-usage-docs.sh check
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always()
-        with:
-          name: production-tests-${{ matrix.architecture }}
-          path: |-
-            backend-image-scan.json
-            backend-http-image-scan.json
-            e2e/test-results/
-            e2e/playwright-report/
-            .cache/browser-tests/**/services.log
-            .cache/compose-tests/**/services.log
-            .cache/compose-tests/**/temporal.log
-            .cache/compose-tests/**/containers.json
-            .cache/compose-tests/**/commands.log
-          retention-days: 7
-    outputs:
-      validated-images: ${{ job.status == 'success' && needs.build-candidates.outputs.built-images || '' }}
-  tests-charts:
-    name: Qualify release chart and recovery
-    needs:
-      - build-candidates
-      - package-compose
-    uses: $/.github/workflows/__helm-ci.yml
-    permissions:
-      contents: read
-      packages: read
-    with:
-      compose-artifact-id: ${{ needs.package-compose.outputs.artifact-id }}
-      images: ${{ needs.build-candidates.outputs.built-images }}
-      version: ${{ inputs.production-image-tag || format('0.0.0-sha.{0}', github.sha) }}
-  promote-images:
-    name: Promote validated artifacts
-    if: always() && (github.event_name != 'pull_request' || !inputs.documentation-only)
-    needs:
-      - linter
-      - check-user-guides
-      - check-workspace
-      - build-candidates
-      - tests-production
-      - tests-charts
-    uses: hoverkraft-tech/ci-github-container/.github/workflows/docker-promote-images.yml@b055d6ce0f3a5e223615ad494d88d92e17af11e5
+      DHI_TOKEN: ${{ secrets.DHI_TOKEN }}
+
+  reports:
+    if: always()
+    needs: checks
+    uses: hoverkraft-tech/ci-github-common/.github/workflows/publish-ci-reports.yml@e0ea80d168caa4f3dc587cc957e0e4bd086ee33e # 8.1.1
     permissions:
       actions: read
-      attestations: read
       contents: read
-      deployments: write
-      packages: write
-      pull-requests: read
+      pull-requests: write
+      code-quality: write
+      id-token: write
+      security-events: write
+    with:
+      job-results: ${{ needs.checks.outputs.job-results || toJSON(needs) }}
+
+  complete:
+    name: CI complete
+    # The required PR gate checks the exact job set for the selected route.
+    if: always() && github.event_name != 'pull_request'
+    needs:
+      - checks
+      - reports
+    uses: hoverkraft-tech/ci-github-common/.github/workflows/check-jobs.yml@e0ea80d168caa4f3dc587cc957e0e4bd086ee33e # 8.1.1
+    permissions: {}
     with:
       job-results: ${{ toJSON(needs) }}
-      oci-registry: ghcr.io
-      oci-registry-username: ${{ github.repository_owner }}
-    secrets:
-      oci-registry-password: ${{ secrets.GITHUB_TOKEN }}

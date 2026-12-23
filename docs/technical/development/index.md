@@ -176,9 +176,13 @@ multi-platform digest. Maintainer CI uses `vars.DHI_USERNAME` and
 `secrets.DHI_TOKEN`; tokens never enter build arguments or image layers.
 Serving roles, the upgrade command and frontend have separate published images.
 
-The [shared workflow](../../../.github/workflows/__shared-ci.yml) runs the shared
-repository linter, workspace checks, CodeQL, dependency review, native AMD64 and
-ARM64 image tests, isolated production browser journeys and Helm qualification.
+The [CI checks](../../../.github/workflows/__checks.yml) run the repository
+linter, workspace checks, CodeQL, dependency review, native AMD64 and ARM64
+image tests, isolated production browser journeys and Helm qualification.
+The [shared workflow](../../../.github/workflows/__shared-ci.yml) publishes one
+summary for repository lint, Biome, Vitest and coverage. Coverage paths include
+the package directory. The `workspace-test-results` artifact retains service
+logs when available.
 The [routing action](../../../.github/actions/determine-pr-checks/action.yml)
 selects documentation-only checks only when every changed path qualifies.
 Its fail-closed final gate verifies actual job results for the selected route.

@@ -33,7 +33,7 @@ jobs:
             exit 1
           fi
       - id: plan-release
-        uses: hoverkraft-tech/ci-github-publish/actions/release/plan@bf24f894f60a3def62a8750f3964d05acb052c11 # 3.1.2
+        uses: hoverkraft-tech/ci-github-publish/actions/release/plan@6e5e8ea10078a0d4361e09c00b1490029b255c20 # 4.0.0
         with:
           github-token: ${{ github.token }}
 
@@ -47,11 +47,11 @@ jobs:
     permissions:
       actions: read
       attestations: write
-      checks: write
+      code-quality: write
       contents: read
       deployments: write
       id-token: write
-      issues: write
+      issues: read
       packages: write
       pull-requests: write
       security-events: write
@@ -67,7 +67,7 @@ jobs:
       tag: ${{ steps.create-release.outputs.tag }}
     steps:
       - id: create-release
-        uses: hoverkraft-tech/ci-github-publish/actions/release/create@bf24f894f60a3def62a8750f3964d05acb052c11 # 3.1.2
+        uses: hoverkraft-tech/ci-github-publish/actions/release/create@6e5e8ea10078a0d4361e09c00b1490029b255c20 # 4.0.0
         with:
           tag: ${{ needs.plan-release.outputs.tag }}
           target-ref: ${{ github.sha }}
@@ -90,7 +90,7 @@ jobs:
       id-token: write
     steps:
       - name: Publish and sign unchanged archive
-        uses: hoverkraft-tech/ci-github-container/actions/helm/release-chart@b055d6ce0f3a5e223615ad494d88d92e17af11e5 # 4.2.0
+        uses: hoverkraft-tech/ci-github-container/actions/helm/release-chart@0ab8fc16d79b968e7d065e4026d4c803bd066a91 # 5.0.3
         with:
           artifact-id: ${{ needs.ci.outputs.chart-artifact-id }}
           archive-name: ${{ needs.ci.outputs.chart-archive-name }}
@@ -101,7 +101,7 @@ jobs:
           oci-repository: ${{ github.repository }}/charts/application
 
       - name: Download the qualified deployment assets and archive
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.ci.outputs.release-artifact-id }},${{ needs.ci.outputs.chart-artifact-id }}
           path: release-assets
@@ -123,7 +123,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: hoverkraft-tech/ci-github-publish/actions/release/update@bf24f894f60a3def62a8750f3964d05acb052c11 # 3.1.2
+      - uses: hoverkraft-tech/ci-github-publish/actions/release/update@6e5e8ea10078a0d4361e09c00b1490029b255c20 # 4.0.0
         with:
           tag: ${{ needs.draft-release.outputs.tag }}
           publish: "true"

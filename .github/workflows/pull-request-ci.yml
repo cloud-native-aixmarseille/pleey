@@ -39,11 +39,11 @@ jobs:
     permissions:
       actions: read
       attestations: write
-      checks: write
+      code-quality: write
       contents: read
       deployments: write
       id-token: write
-      issues: write
+      issues: read
       packages: write
       pull-requests: write
       security-events: write

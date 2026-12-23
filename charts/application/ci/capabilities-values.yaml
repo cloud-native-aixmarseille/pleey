@@ -33,6 +33,8 @@ backend:
 valkey:
   enabled: true
 seaweedfs:
+  # Match the configured S3 service even when CI uses a different Helm release name.
+  fullnameOverride: pleey-seaweedfs
   enabled: true
 routing:
   media:

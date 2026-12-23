@@ -1,7 +1,7 @@
 ---
 name: Need fix to Issue
 
-on: # yamllint disable-line rule:truthy
+"on":
   push:
     branches: [main]
   workflow_dispatch:
@@ -18,7 +18,7 @@ permissions: {}
 
 jobs:
   main:
-    uses: hoverkraft-tech/ci-github-common/.github/workflows/need-fix-to-issue.yml@d606f77fad305ef07dfde3db5270f5e324019c97 # 4.2.4
+    uses: hoverkraft-tech/ci-github-common/.github/workflows/need-fix-to-issue.yml@e0ea80d168caa4f3dc587cc957e0e4bd086ee33e # 8.1.1
     permissions:
       contents: read
       issues: write

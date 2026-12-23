@@ -39,10 +39,10 @@ jobs:
       checksum: ${{ steps.prepare.outputs.checksum }}
       release-artifact-id: ${{ steps.release.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       - name: Generate coordinated deployment identities
         env:
           IMAGES: ${{ inputs.images }}
@@ -69,7 +69,7 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
       - name: Set final chart metadata and image defaults
-        uses: hoverkraft-tech/ci-github-container/actions/helm/update-chart-values@b055d6ce0f3a5e223615ad494d88d92e17af11e5
+        uses: hoverkraft-tech/ci-github-container/actions/helm/update-chart-values@0ab8fc16d79b968e7d065e4026d4c803bd066a91 # 5.0.3
         with:
           path: charts/application
           values: ${{ steps.values.outputs.values }}
@@ -82,11 +82,11 @@ jobs:
           helm-docs --chart-search-root charts/application
       - name: Prepare immutable chart archive
         id: prepare
-        uses: hoverkraft-tech/ci-github-container/actions/helm/prepare-chart@b055d6ce0f3a5e223615ad494d88d92e17af11e5
+        uses: hoverkraft-tech/ci-github-container/actions/helm/prepare-chart@0ab8fc16d79b968e7d065e4026d4c803bd066a91 # 5.0.3
         with:
           path: charts/application
       - name: Lint prepared archive with chart-testing
-        uses: hoverkraft-tech/ci-github-container/actions/helm/lint-chart@b055d6ce0f3a5e223615ad494d88d92e17af11e5
+        uses: hoverkraft-tech/ci-github-container/actions/helm/lint-chart@0ab8fc16d79b968e7d065e4026d4c803bd066a91 # 5.0.3
         with:
           archive: ${{ steps.prepare.outputs.archive }}
           checksum: ${{ steps.prepare.outputs.checksum }}
@@ -121,7 +121,7 @@ jobs:
           import { appendFileSync } from 'node:fs';
           appendFileSync(process.env.GITHUB_OUTPUT, `name=${basename(process.env.ARCHIVE)}\n`);
           JS
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: chart
         with:
           name: qualified-chart-${{ github.run_id }}-${{ github.run_attempt }}
@@ -130,12 +130,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Include the same Compose archive used by the production tests
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ inputs.compose-artifact-id }}
           path: .cache/release
           merge-multiple: true
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: release
         with:
           name: qualified-release-${{ github.run_id }}-${{ github.run_attempt }}
@@ -146,7 +146,7 @@ jobs:
             .cache/release/pleey-deployment.tar.gz
           if-no-files-found: error
           retention-days: 7
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: chart-diagnostics
