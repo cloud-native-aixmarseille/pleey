@@ -298,8 +298,8 @@ importers:
         specifier: 1.7.30
         version: 1.7.30(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.9)(nanostores@1.5.5)
       '@dicebear/core':
-        specifier: ^11.2.0
-        version: 11.2.0
+        specifier: ^11.2.1
+        version: 11.2.1
       '@dicebear/styles':
         specifier: ^11.2.0
         version: 11.2.0
@@ -823,8 +823,8 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
       pg-boss:
-        specifier: ^12.42.1
-        version: 12.42.1(@opentelemetry/api@1.10.0)
+        specifier: ^12.43.0
+        version: 12.43.0(@opentelemetry/api@1.10.0)
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -1486,8 +1486,8 @@ importers:
         specifier: 0.0.8
         version: 0.0.8
       '@cap.js/widget':
-        specifier: 0.1.66
-        version: 0.1.66
+        specifier: 0.1.68
+        version: 0.1.68
       '@colyseus/react':
         specifier: ^0.18.4
         version: 0.18.4(@colyseus/schema@5.0.53(typescript@6.0.3))(@colyseus/sdk@0.18.10(@colyseus/core@0.18.30)(typescript@6.0.3)(zod@4.6.7))(@colyseus/shared-types@0.18.3)(react@19.3.1)
@@ -1516,8 +1516,8 @@ importers:
         specifier: ^1.33.6
         version: 1.33.6(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-virtual':
-        specifier: ^3.15.2
-        version: 3.15.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^3.15.3
+        version: 3.15.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@xstate/react':
         specifier: ^6.1.0
         version: 6.1.0(@types/react@19.3.4)(react@19.3.1)(xstate@5.33.5)
@@ -1534,8 +1534,8 @@ importers:
         specifier: ^17.1.0
         version: 17.1.0
       i18next:
-        specifier: ^27.2.13
-        version: 27.2.13(typescript@6.0.3)
+        specifier: ^27.2.15
+        version: 27.2.15(typescript@6.0.3)
       inversify:
         specifier: ^8.3.1
         version: 8.3.1(reflect-metadata@0.2.2)
@@ -1550,7 +1550,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       react-i18next:
         specifier: ^18.0.3
-        version: 18.0.3(@types/react@19.3.4)(i18next@27.2.13(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3)
+        version: 18.0.3(@types/react@19.3.4)(i18next@27.2.15(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3)
       react-qr-code:
         specifier: ^2.2.0
         version: 2.2.0(react@19.3.1)
@@ -1698,8 +1698,8 @@ importers:
         specifier: ^0.31.11
         version: 0.31.11
       pg-boss:
-        specifier: ^12.42.1
-        version: 12.42.1(@opentelemetry/api@1.10.0)
+        specifier: ^12.43.0
+        version: 12.43.0(@opentelemetry/api@1.10.0)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -2456,8 +2456,8 @@ packages:
   '@cap.js/wasm@0.0.8':
     resolution: {integrity: sha512-rX+4/v2sz4GKLnygXHOS89O7c4GM2qNQcDJP6Y2cyGwoKjg83bsfWHt1TWr9GBzHpFADvju5fvLWYds21nS8sA==}
 
-  '@cap.js/widget@0.1.66':
-    resolution: {integrity: sha512-0QnPV97+lr0PYCmW/YO35NB4+POXPmBk6B62+4Ge4Dox1eUW6EzogCgFnhFT+gzUWuuzQs1uqJ1Kwhk4v1brKQ==}
+  '@cap.js/widget@0.1.68':
+    resolution: {integrity: sha512-7dwRG2ubcWJnqnWTqKexNEzf8fIfs3zS61we2QTFBO4X0armL3mk9h9VUHhxJgdf2kc/UQaWT4d9Q9TdKvLGrA==}
 
   '@chevrotain/cst-dts-gen@12.0.0':
     resolution: {integrity: sha512-fSL4KXjTl7cDgf0B5Rip9Q05BOrYvkJV/RrBTE/bKDN096E4hN/ySpcBK5B24T76dlQ2i32Zc3PAE27jFnFrKg==}
@@ -2577,8 +2577,8 @@ packages:
       '@colyseus/core': ^0.18.5
       express: ^4.16.0 || ^5.0.0
 
-  '@dicebear/core@11.2.0':
-    resolution: {integrity: sha512-OTZ6eDe+UZy1tK8D2a1vU+f2v4haua6hZ1NexDgBrVxSC6zsd17imnMKM8n05b90E2sXFW9WkqbSKV1Dmyx/aA==}
+  '@dicebear/core@11.2.1':
+    resolution: {integrity: sha512-1Y2stXecpOYSn1JwUDi/2RD6YvBF6w83LZlv9vGDNP989cRCCuKo3p8G9Nyn7QWfYfXF4H6BoRsqgdscZhTFOg==}
     engines: {node: '>=22.0.0'}
 
   '@dicebear/styles@11.2.0':
@@ -5016,8 +5016,8 @@ packages:
       '@types/react':
         optional: true
 
-  '@tanstack/react-virtual@3.15.2':
-    resolution: {integrity: sha512-b+P6/6ee+cQBdUuEseYhwfIEDDB57r5oO6AkxzwNyRU4E/Eg2/DWfWkuEOddAUqVlabgA8Zayd8VF+4i3R752g==}
+  '@tanstack/react-virtual@3.15.3':
+    resolution: {integrity: sha512-wKsV7pkmzp0dtZ4NImBaTph4zxYNE8HGSIXod424L4crIFlLkcJU0fxIMeh0SFznTrMV3pXMD6BcNtrn9gCMjw==}
     peerDependencies:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
       react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -5025,8 +5025,8 @@ packages:
   '@tanstack/store@0.11.3':
     resolution: {integrity: sha512-/Mt3h2Qe67HmRMc5SJ+8jM2Fp7O4fBbwOlS0ujUvx34KgAvkvdLSHrJatv0PJG5fbvlDsACTawMMY4ptCpVI8w==}
 
-  '@tanstack/virtual-core@3.22.0':
-    resolution: {integrity: sha512-3Uej9W/UNzSpO931leTY82LeYfUNkRoZwwh57/ceAqvmq72Hk/LknLOapQEmEskKVX6+nTXMZSJwMtSVH32qSg==}
+  '@tanstack/virtual-core@3.22.1':
+    resolution: {integrity: sha512-2J0eSn/KcSCY9uhKQ9FjCKX3itD2U3rHDbI1cJt6c+0VmQI8Al1urfRsUsRlSS7KuFB4iKNdxg870nazEGUW8A==}
 
   '@temporalio/activity@1.28.0':
     resolution: {integrity: sha512-WQ9QQSrJ2PDK0+QOHh8sCyZBb8weHR37E3W5h2l9YiVPhx3TI3SoRsr/4WG36PjHwlyIelaDk5VMYyFlmSZx1A==}
@@ -6667,8 +6667,8 @@ packages:
     resolution: {integrity: sha512-Y93lCzHYgGWdrJ66yIktxiaGULYc6oGiABxhcO5AufBeOyoIdZF7bIfLaOrbM0iGIOXQQgxxRrFEnb+Y6w1n4A==}
     engines: {node: '>=10.18'}
 
-  i18next@27.2.13:
-    resolution: {integrity: sha512-0B1hvWlkZiKAv42gbpafbzV/q6UIUv4p4ZuQgUOjNa66DvZRVzizA47gXTzA+dgJaUDAnX0YF2oUpC1P0QwSgw==}
+  i18next@27.2.15:
+    resolution: {integrity: sha512-DugSlmNSb3gaEa7Hm+DZgAJGx8D6U35fadkAbVHTwxL6JGOPX3yS7QfkAFwxzThl2xOoVk1CSRdaLazQ7wm+Ww==}
     engines: {node: '>=22'}
     peerDependencies:
       typescript: ^5 || ^6 || ^7
@@ -7528,8 +7528,8 @@ packages:
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
 
-  pg-boss@12.42.1:
-    resolution: {integrity: sha512-5W2PDxCy/zlrUC/uX8Zpa4uLxymnA3M4dgjVmVL6QyuQJM6fMjBIFiZNaqDEeERRsQK9s5Zmk9MoSEZdeF4oTw==}
+  pg-boss@12.43.0:
+    resolution: {integrity: sha512-24nRSYpLbPaIzHJ4xyRlfSUDX2UvLcs9QKzZe9sq5uWL15Yh6d/LJXD4NftdhoKZM0qvmbv3QEHamAGBPEB/ng==}
     engines: {node: '>=22.12.0'}
     hasBin: true
     peerDependencies:
@@ -9324,7 +9324,7 @@ snapshots:
 
   '@cap.js/wasm@0.0.8': {}
 
-  '@cap.js/widget@0.1.66': {}
+  '@cap.js/widget@0.1.68': {}
 
   '@chevrotain/cst-dts-gen@12.0.0':
     dependencies:
@@ -9454,7 +9454,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@dicebear/core@11.2.0': {}
+  '@dicebear/core@11.2.1': {}
 
   '@dicebear/styles@11.2.0': {}
 
@@ -11841,15 +11841,15 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.4
 
-  '@tanstack/react-virtual@3.15.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@tanstack/react-virtual@3.15.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@tanstack/virtual-core': 3.22.0
+      '@tanstack/virtual-core': 3.22.1
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
   '@tanstack/store@0.11.3': {}
 
-  '@tanstack/virtual-core@3.22.0': {}
+  '@tanstack/virtual-core@3.22.1': {}
 
   '@temporalio/activity@1.28.0(long@5.3.2)(protobufjs@8.8.1)':
     dependencies:
@@ -12558,7 +12558,7 @@ snapshots:
 
   better-call@1.4.6(zod@4.6.7):
     dependencies:
-      '@better-auth/utils': 0.5.2
+      '@better-auth/utils': 0.5.3
       '@better-fetch/fetch': 1.3.3
       rou3: 0.9.2
       set-cookie-parser: 3.2.3
@@ -13465,7 +13465,7 @@ snapshots:
 
   hyperdyperid@1.2.0: {}
 
-  i18next@27.2.13(typescript@6.0.3):
+  i18next@27.2.15(typescript@6.0.3):
     optionalDependencies:
       typescript: 6.0.3
 
@@ -14321,7 +14321,7 @@ snapshots:
 
   pathe@2.0.3: {}
 
-  pg-boss@12.42.1(@opentelemetry/api@1.10.0):
+  pg-boss@12.43.0(@opentelemetry/api@1.10.0):
     dependencies:
       '@opentelemetry/api': 1.10.0
       cron-parser: 5.10.7
@@ -14502,10 +14502,10 @@ snapshots:
       react: 19.3.1
       scheduler: 0.28.0
 
-  react-i18next@18.0.3(@types/react@19.3.4)(i18next@27.2.13(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3):
+  react-i18next@18.0.3(@types/react@19.3.4)(i18next@27.2.15(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3):
     dependencies:
       html-parse-stringify: 4.0.1
-      i18next: 27.2.13(typescript@6.0.3)
+      i18next: 27.2.15(typescript@6.0.3)
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.4
