@@ -33,7 +33,7 @@ jobs:
             exit 1
           fi
       - id: plan-release
-        uses: hoverkraft-tech/ci-github-publish/actions/release/plan@bf24f894f60a3def62a8750f3964d05acb052c11 # 3.1.2
+        uses: hoverkraft-tech/ci-github-publish/actions/release/plan@9bdc7cb1abaa42bed6ecd66f48a742a22169a06a # 3.1.6
         with:
           github-token: ${{ github.token }}
 
@@ -67,7 +67,7 @@ jobs:
       tag: ${{ steps.create-release.outputs.tag }}
     steps:
       - id: create-release
-        uses: hoverkraft-tech/ci-github-publish/actions/release/create@bf24f894f60a3def62a8750f3964d05acb052c11 # 3.1.2
+        uses: hoverkraft-tech/ci-github-publish/actions/release/create@9bdc7cb1abaa42bed6ecd66f48a742a22169a06a # 3.1.6
         with:
           tag: ${{ needs.plan-release.outputs.tag }}
           target-ref: ${{ github.sha }}
@@ -90,7 +90,7 @@ jobs:
       id-token: write
     steps:
       - name: Publish and sign unchanged archive
-        uses: hoverkraft-tech/ci-github-container/actions/helm/release-chart@b055d6ce0f3a5e223615ad494d88d92e17af11e5 # 4.2.0
+        uses: hoverkraft-tech/ci-github-container/actions/helm/release-chart@0335e2fb19adfc0d098125bcd263cb922a828277 # 5.0.1
         with:
           artifact-id: ${{ needs.ci.outputs.chart-artifact-id }}
           archive-name: ${{ needs.ci.outputs.chart-archive-name }}
@@ -123,7 +123,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: hoverkraft-tech/ci-github-publish/actions/release/update@bf24f894f60a3def62a8750f3964d05acb052c11 # 3.1.2
+      - uses: hoverkraft-tech/ci-github-publish/actions/release/update@9bdc7cb1abaa42bed6ecd66f48a742a22169a06a # 3.1.6
         with:
           tag: ${{ needs.draft-release.outputs.tag }}
           publish: "true"
