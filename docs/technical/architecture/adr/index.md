@@ -65,6 +65,7 @@ ADRs 0028-0046 record the decisions adopted across the [six merged phases](../..
 - 0024: [Single-source end user documentation as code](./0024-single-source-end-user-documentation-as-code.md) - Accepted - 2026-11-17
 - 0025: [Share business error translations](./0025-share-business-error-translations.md) - Accepted - 2026-11-19
 - 0026: [Factorize create and update forms](./0026-factorize-create-and-update-forms.md) - Accepted - 2026-11-20
+- 0027: [Make application capabilities optional and toggle features with OpenFeature](./0027-manage-application-capabilities-and-feature-flags.md) - Rejected - 2026-11-27 - Not adopted; superseded by ADR 0037
 - 0028: [Unify authentication with Better Auth](./0028-unify-authentication-with-better-auth.md) - Accepted - 2026-12-05
 - 0029: [Retain guest identities independently of party history](./0029-retain-guest-identities-independently-of-party-history.md) - Accepted - 2026-12-05
 - 0030: [Retain GraphQL for management](./0030-retain-graphql-for-management.md) - Accepted - 2026-12-05
