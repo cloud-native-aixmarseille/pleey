@@ -68,7 +68,7 @@
     "rate-limiter-flexible": "11.8.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
+    "@biomejs/biome": "^2.6.12",
     "@nestjs/core": "^12.7.2",
     "@nestjs/testing": "^12.7.2",
     "@types/node": "^26.6.12",
@@ -76,6 +76,6 @@
     "@vitest/coverage-v8": "^5.1.2",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
-    "@electric-sql/pglite": "^0.6.3"
+    "@electric-sql/pglite": "^0.6.4"
   }
 }

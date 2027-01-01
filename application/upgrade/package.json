@@ -58,7 +58,7 @@
     "@pleey/backend-themes": "workspace:*"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
+    "@biomejs/biome": "^2.6.12",
     "@types/node": "^26.6.12",
     "pg-boss": "^12.42.1",
     "typescript": "^6.0.3",
