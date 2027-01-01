@@ -25,7 +25,7 @@
     "@temporalio/client": "1.28.0",
     "@kubernetes/client-node": "2.0.3",
     "@axe-core/playwright": "^4.14.1",
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@pleey/domain": "workspace:*",
     "@pleey/frontend-web": "workspace:*",
