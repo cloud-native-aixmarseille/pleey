@@ -71,7 +71,7 @@
     "graphql-ws": "^6.5.0",
     "@nestjs/platform-node": "^12.7.2",
     "@thallesp/nestjs-better-auth": "^2.8.1",
-    "better-auth": "^1.7.30",
+    "better-auth": "^1.7.32",
     "@pleey/backend-jobs": "workspace:*",
     "drizzle-orm": "0.45.4",
     "@pleey/backend-capabilities": "workspace:*",
