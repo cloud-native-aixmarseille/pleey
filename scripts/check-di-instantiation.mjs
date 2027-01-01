@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 import {
   createTypeScriptCompilerOptions,
-  loadTypeScriptFromDirectory,
   resolveAppProject,
   shouldAnalyzeAppFile,
   toProjectRelative,
@@ -54,8 +54,7 @@ const PROJECT_OVERRIDES = {
 
 const sourceFileCache = new Map();
 const exportedClassCache = new Map();
-let ts;
-let compilerOptions;
+const compilerOptions = createTypeScriptCompilerOptions();
 
 function getScriptKind(filePath) {
   switch (path.extname(filePath)) {
@@ -288,8 +287,6 @@ function collectViolations(project, filePath) {
 export function runProject(projectName) {
   const project = resolveAppProject(projectName);
   Object.assign(project, PROJECT_OVERRIDES[project.kind]);
-  ts = loadTypeScriptFromDirectory(project.root);
-  compilerOptions = createTypeScriptCompilerOptions(ts, { allowJs: true });
   const violations = [];
 
   for (const filePath of walkProjectSourceFiles(project)) {

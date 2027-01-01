@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 
-import { loadTypeScriptFromDirectory, toPosix, walkFiles } from "./shared/ts-analysis-harness.mjs";
+import { toPosix, walkFiles } from "./shared/ts-analysis-harness.mjs";
 
 const TEST_FILE_PATTERN = /(?:\.spec|\.test|\.e2e-spec)\.[cm]?[jt]sx?$/;
 const INLINE_HELPER_NAME_PATTERN = /^create[A-Za-z0-9]*(?:Fixture|Mock)$/;
@@ -372,7 +373,6 @@ function analyzeFile(filePath, ts) {
 }
 
 function main() {
-  const ts = loadTypeScriptFromDirectory(process.cwd());
   const rootDirectories = resolveRootDirectories(process.argv);
   const testFiles = collectTestFiles(rootDirectories);
   const violations = testFiles.flatMap((filePath) => analyzeFile(filePath, ts));

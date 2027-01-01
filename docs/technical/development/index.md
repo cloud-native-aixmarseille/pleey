@@ -27,6 +27,11 @@ Use `make dependencies-update` to review upgrades and `make dependencies-audit`
 to inspect advisories. Review manifest and lockfile changes and run affected checks.
 Do not add another package manager, per-package lockfile or task orchestrator.
 
+The [compiler split](../architecture/adr/0047-separate-typescript-compilation-and-analysis.md)
+keeps the JavaScript compiler API in the workspace root. Import `typescript`
+directly in repository scripts. Run a package's build or typecheck with
+`pnpm --filter <package>` to use its own compiler.
+
 ## Business rule ownership
 
 Follow [ADR 0045](../architecture/adr/0045-enforce-business-rule-ownership.md).

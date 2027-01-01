@@ -39,12 +39,12 @@
     "format": "biome format --config-path biome.json --write ."
   },
   "dependencies": {
-    "@colyseus/core": "0.18.30",
+    "@colyseus/core": "0.18.33",
     "@colyseus/schema": "5.0.53",
-    "@colyseus/ws-transport": "0.18.5",
-    "@nestjs/common": "^12.7.2",
-    "@nestjs/core": "^12.7.2",
-    "@nestjs/locks": "1.0.0",
+    "@colyseus/ws-transport": "0.18.7",
+    "@nestjs/common": "^12.8.0",
+    "@nestjs/core": "^12.8.0",
+    "@nestjs/locks": "1.0.1",
     "@pleey/backend-configuration": "workspace:*",
     "@pleey/backend-database": "workspace:*",
     "@pleey/backend-identity": "workspace:*",
@@ -68,12 +68,12 @@
   },
   "devDependencies": {
     "drizzle-orm": "0.45.4",
-    "@biomejs/biome": "^2.6.11",
+    "@biomejs/biome": "^2.6.12",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2",
-    "@nestjs/testing": "^12.7.2",
-    "@colyseus/sdk": "0.18.10"
+    "@nestjs/testing": "^12.8.0",
+    "@colyseus/sdk": "0.18.11"
   }
 }

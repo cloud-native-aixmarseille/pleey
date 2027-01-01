@@ -84,3 +84,4 @@ ADRs 0028-0046 record the decisions adopted across the [six merged phases](../..
 - 0044: [Isolate release migrations from serving code](./0044-isolate-release-migrations-from-serving-code.md) - Accepted - 2026-12-07
 - 0045: [Enforce business rule ownership](./0045-enforce-business-rule-ownership.md) - Accepted - 2026-12-07
 - 0046: [Enforce business module ownership](./0046-enforce-business-module-ownership.md) - Accepted - 2026-12-07
+- 0047: [Separate TypeScript compilation and analysis](./0047-separate-typescript-compilation-and-analysis.md) - Proposed - 2027-01-01

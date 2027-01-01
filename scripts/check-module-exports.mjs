@@ -1,6 +1,6 @@
 import fs from "node:fs";
+import ts from "typescript";
 import {
-  loadTypeScriptFromDirectory,
   resolveAppProject,
   shouldAnalyzeAppFile,
   toProjectRelative,
@@ -8,7 +8,6 @@ import {
 } from "./shared/ts-analysis-harness.mjs";
 
 export function checkModuleExports(project) {
-  const ts = loadTypeScriptFromDirectory(project.root);
   const violations = [];
   for (const filePath of walkProjectSourceFiles(project)) {
     if (!shouldAnalyzeAppFile(project, filePath)) continue;

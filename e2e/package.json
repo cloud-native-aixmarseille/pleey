@@ -25,14 +25,14 @@
     "@temporalio/client": "1.28.0",
     "@kubernetes/client-node": "2.0.3",
     "@axe-core/playwright": "^4.14.1",
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@pleey/domain": "workspace:*",
     "@pleey/frontend-web": "workspace:*",
     "reflect-metadata": "^0.2.2",
     "vitest": "^5.1.2",
     "@pleey/backend-games": "workspace:*",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "uuid": "^14.0.3",
     "@pleey/backend-realtime": "workspace:*",
     "@pleey/backend-worker": "workspace:*",
@@ -43,6 +43,6 @@
     "@pleey/backend-fleet-control": "workspace:*",
     "@pleey/backend-parties": "workspace:*",
     "@pleey/backend-identity": "workspace:*",
-    "@colyseus/sdk": "0.18.10"
+    "@colyseus/sdk": "0.18.11"
   }
 }

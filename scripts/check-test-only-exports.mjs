@@ -17,9 +17,9 @@ import { localDynamicMemberImports, localNamespaceImports } from "./shared/local
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import {
   createTypeScriptLanguageService,
-  loadTypeScriptFromDirectory,
   loadTypeScriptProjectConfiguration,
   walkFiles,
 } from "./shared/ts-analysis-harness.mjs";
@@ -269,7 +269,6 @@ function isDeclarationLikeReference(reference, declarationSpanIndex) {
 }
 
 function collectTestOnlyMembers(absRoot, allFiles, contentCache) {
-  const ts = loadTypeScriptFromDirectory(process.cwd());
   const fallbackCompilerOptions = {
     allowJs: false,
     jsx: ts.JsxEmit.ReactJSX,
@@ -280,12 +279,12 @@ function collectTestOnlyMembers(absRoot, allFiles, contentCache) {
     skipLibCheck: true,
     target: ts.ScriptTarget.ESNext,
   };
-  const { compilerOptions, fileNames } = loadTypeScriptProjectConfiguration(ts, {
+  const { compilerOptions, fileNames } = loadTypeScriptProjectConfiguration({
     currentDirectory: process.cwd(),
     fallbackCompilerOptions,
     fallbackFileNames: allFiles,
   });
-  const languageService = createTypeScriptLanguageService(ts, {
+  const languageService = createTypeScriptLanguageService({
     currentDirectory: process.cwd(),
     fileNames,
     compilerOptions,

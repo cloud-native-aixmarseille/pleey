@@ -76,7 +76,7 @@
     "format": "biome format --config-path biome.json --write ."
   },
   "dependencies": {
-    "@nestjs/common": "^12.7.2",
+    "@nestjs/common": "^12.8.0",
     "@pleey/backend-capabilities": "workspace:*",
     "@pleey/backend-configuration": "workspace:*",
     "@pleey/backend-database": "workspace:*",
@@ -92,10 +92,10 @@
     "@pleey/backend-identity": "workspace:*"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
+    "@biomejs/biome": "^2.6.12",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2",
     "uuid": "^14.0.3"
   }

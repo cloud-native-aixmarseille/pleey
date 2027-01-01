@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 import {
   type AccountAdministrationCommand,
   AccountAdministrationOperation,
+  type AdministratorCredentials,
   type OwnershipConfirmation,
   UserIdentifier,
 } from '@pleey/backend-identity/application';
@@ -19,7 +20,23 @@ bootstrap uses Better Auth's bundled CLI and its hidden password prompt.
 Use --help for this message. Password values are never accepted as arguments.
 `;
 
-export async function parseAdministrationCommand(arguments_: readonly string[]) {
+type AdministrationCommand =
+  | { kind: 'help' }
+  | { kind: 'bootstrap'; email?: string; name?: string; yes?: boolean }
+  | {
+      kind: 'recover-admin';
+      userId: ReturnType<UserIdentifier['parse']>;
+      ownership: OwnershipConfirmation;
+      recoveryFile: string;
+    }
+  | {
+      kind: 'authenticated';
+      command: AccountAdministrationCommand;
+      recoveryFile?: string;
+      credentials: AdministratorCredentials;
+    };
+
+export async function parseAdministrationCommand(arguments_: readonly string[]): Promise<AdministrationCommand> {
   const { positionals, values } = parseArgs({
     args: [...arguments_],
     allowPositionals: true,
@@ -39,7 +56,7 @@ export async function parseAdministrationCommand(arguments_: readonly string[]) 
       'recovery-file': { type: 'string' },
     },
   });
-  if (values.help) return { kind: 'help' as const };
+  if (values.help) return { kind: 'help' };
   if (positionals.length !== 1) throw new Error('INVALID_ADMINISTRATION_COMMAND');
   const required = (key: keyof typeof values) => {
     const value = values[key];
@@ -47,22 +64,19 @@ export async function parseAdministrationCommand(arguments_: readonly string[]) 
     return value;
   };
   const operation = positionals[0];
-  if (operation === 'bootstrap')
-    return { kind: 'bootstrap' as const, email: values.email, name: values.name, yes: values.yes };
+  if (operation === 'bootstrap') return { kind: 'bootstrap', email: values.email, name: values.name, yes: values.yes };
   const ownership: OwnershipConfirmation = {
     confirmed: values['ownership-verified'] === true,
     reference: values['ownership-reference'] ?? '',
   };
-  const recoveryFile = [AccountAdministrationOperation.RECOVER, 'recover-admin'].includes(operation)
-    ? required('recovery-file')
-    : undefined;
   if (operation === 'recover-admin')
     return {
-      kind: 'recover-admin' as const,
+      kind: 'recover-admin',
+      recoveryFile: required('recovery-file'),
       userId: new UserIdentifier().parse(required('user-id')),
       ownership,
-      recoveryFile: required('recovery-file'),
     };
+  const recoveryFile = operation === AccountAdministrationOperation.RECOVER ? required('recovery-file') : undefined;
   let command: AccountAdministrationCommand;
   if (operation === AccountAdministrationOperation.LIST) {
     const raw = values.offset ?? '0';
@@ -90,7 +104,7 @@ export async function parseAdministrationCommand(arguments_: readonly string[]) 
     };
   } else throw new Error('INVALID_ADMINISTRATION_COMMAND');
   return {
-    kind: 'authenticated' as const,
+    kind: 'authenticated',
     command,
     recoveryFile,
     credentials: { email: required('admin-email'), password: await readPasswordFile(required('password-file')) },

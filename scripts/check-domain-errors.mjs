@@ -1,11 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import {
-  loadTsConfigProgram,
-  loadTypeScriptFromDirectory,
-  resolveAppProject,
-  toProjectRelative,
-} from "./shared/ts-analysis-harness.mjs";
+import ts from "typescript";
+import { loadTsConfigProgram, resolveAppProject, toProjectRelative } from "./shared/ts-analysis-harness.mjs";
 
 const TEST_FILE_PATTERN = /\.(test|spec)\.[jt]sx?$/u;
 
@@ -387,8 +383,7 @@ function collectViolationsForFile(ts, checker, sourceFile, relativePath, project
 
 function runProject(projectName) {
   const project = resolveAppProject(projectName);
-  const ts = loadTypeScriptFromDirectory(project.root);
-  const program = loadTsConfigProgram(ts, project.root, { compilerOptions: { noEmit: true } });
+  const program = loadTsConfigProgram(project.root, { compilerOptions: { noEmit: true } });
   const checker = program.getTypeChecker();
   const shouldCheckFile = PROJECT_FILTERS[project.kind];
 

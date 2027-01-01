@@ -1,19 +1,13 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import {
-  loadTsConfigProgram,
-  loadTypeScriptFromDirectory,
-  resolveAppProject,
-  toProjectRelative,
-  walkFiles,
-} from "./shared/ts-analysis-harness.mjs";
+import ts from "typescript";
+import { loadTsConfigProgram, resolveAppProject, toProjectRelative, walkFiles } from "./shared/ts-analysis-harness.mjs";
 
 const metadata = ["totalCount", "overallCount", "page", "pageSize", "totalPages"];
 // ADR 0011: transport metadata plus native Drizzle page windows, ordering and transaction ownership.
 export function checkBackendPagination(projectRoot) {
-  const ts = loadTypeScriptFromDirectory(projectRoot);
-  const program = loadTsConfigProgram(ts, projectRoot);
+  const program = loadTsConfigProgram(projectRoot);
   const checker = program.getTypeChecker();
   const failures = [];
   const report = (node, message) =>

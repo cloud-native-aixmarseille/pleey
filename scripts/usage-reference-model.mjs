@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import vm from "node:vm";
+import ts from "typescript";
 
 export const repositoryRoot = fs.existsSync(path.resolve(import.meta.dirname, "../application/frontend/package.json"))
   ? path.resolve(import.meta.dirname, "..")
@@ -10,7 +11,6 @@ export const frontendRoot = fs.existsSync(path.join(repositoryRoot, "application
   ? path.join(repositoryRoot, "application/frontend")
   : "/usr/src/app";
 export const frontendRequire = createRequire(path.join(frontendRoot, "package.json"));
-export const ts = frontendRequire("typescript");
 
 export function filesUnder(directory) {
   return fs
