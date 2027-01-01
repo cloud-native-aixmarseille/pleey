@@ -44,9 +44,9 @@
     "format": "biome format --config-path biome.json --write ."
   },
   "dependencies": {
-    "@nestjs/common": "^12.7.2",
-    "@nestjs/core": "^12.7.2",
-    "@nestjs/mail": "^1.0.0",
+    "@nestjs/common": "^12.7.6",
+    "@nestjs/core": "^12.7.6",
+    "@nestjs/mail": "^1.0.1",
     "@opentelemetry/api": "^1.10.0",
     "@pleey/backend-configuration": "workspace:*",
     "@pleey/backend-database": "workspace:*",
@@ -76,7 +76,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
-    "@nestjs/testing": "^12.7.2",
+    "@nestjs/testing": "^12.7.6",
     "@pleey/backend-capabilities": "workspace:*",
     "drizzle-orm": "0.45.4"
   }
