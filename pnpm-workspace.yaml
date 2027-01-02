@@ -13,12 +13,20 @@ packages:
 
 storeDir: .cache/pnpm-store
 
+# The CLI supplies Chokidar 5 for DevKit 22.2. Schematics uses DevKit 22.3,
+# whose watcher peer requires Chokidar 6.
+packageExtensions:
+  "@nestjs/schematics@12.1.0":
+    dependencies:
+      chokidar: 6.0.1
+
 overrides:
   # Temporal's workflow bundler does not process images. Keep Sharp in processing roles.
   "minimizer-webpack-plugin>sharp:peer": "-"
   # Security fixes for transitive packages pinned by current framework tooling.
-  "graphql-config>minimatch@10": 11.0.13
-  "@nestjs/cli>minimatch@>=11.0.0 <11.0.10": 11.0.13
+  "graphql-config>minimatch@10": 11.0.33
+  "minimatch@>=11.0.0 <11.0.25": 11.0.33
+  "@nestjs/graphql>ws@>=8.0.0 <8.23.4": 8.23.4
   "@graphql-tools/utils@>=12.0.0 <12.0.2": 12.0.2
   "@esbuild-kit/core-utils>esbuild": 0.28.2
   drizzle-kit>esbuild: 0.28.2
@@ -26,7 +34,6 @@ overrides:
 
 allowBuilds:
   "@apollo/protobufjs": true
-  "@scarf/scarf": false
   protobufjs: true
   msgpackr-extract: true
   esbuild: true
@@ -35,8 +42,11 @@ allowBuilds:
   # Temporal's bundler uses the platform binary installed as an optional dependency.
   # Do not let SWC's postinstall fetch an untracked WASM fallback.
   "@swc/core": false
-  "@apollo/client": false
-  skills: false
+
+permissions:
+  "@apollo/client":
+    build: false
+    skills: false
 
 engineStrict: true
 strictPeerDependencies: true

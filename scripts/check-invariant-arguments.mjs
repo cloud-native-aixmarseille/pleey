@@ -1,14 +1,12 @@
+import ts from "typescript";
 import {
   loadTsConfigProgram,
-  loadTypeScriptFromDirectory,
   resolveAppProject,
   shouldAnalyzeAppFile,
   toProjectRelative,
 } from "./shared/ts-analysis-harness.mjs";
 
 const MIN_USAGE_COUNT = 2;
-
-let ts;
 
 function resolveSymbol(checker, node) {
   const symbol = checker.getSymbolAtLocation(node);
@@ -590,8 +588,7 @@ function formatViolation(violation) {
 }
 
 function checkInvariantArguments(project) {
-  ts = loadTypeScriptFromDirectory(project.root);
-  const program = loadTsConfigProgram(ts, project.root, { compilerOptions: { noEmit: true } });
+  const program = loadTsConfigProgram(project.root, { compilerOptions: { noEmit: true } });
   const checker = program.getTypeChecker();
   const candidates = collectCandidates(program, checker, project);
   collectUsages(program, checker, project, candidates);

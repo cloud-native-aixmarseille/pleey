@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 
-import { loadTypeScriptFromDirectory, walkFiles } from "./shared/ts-analysis-harness.mjs";
+import { walkFiles } from "./shared/ts-analysis-harness.mjs";
 
 const TEST_CASE_NAMES = new Set(["it", "test"]);
 const SOURCE_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts"];
@@ -221,7 +222,6 @@ function applyInsertions(sourceText, insertions) {
 }
 
 function main() {
-  const ts = loadTypeScriptFromDirectory(process.cwd());
   const rootDirectories = resolveRootDirectories(process.argv);
   const testFiles = collectTestFiles(rootDirectories);
   let updatedFileCount = 0;

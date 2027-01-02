@@ -1,13 +1,8 @@
-import {
-  loadTsConfigProgram,
-  loadTypeScriptFromDirectory,
-  resolveAppProject,
-  toProjectRelative,
-} from "./shared/ts-analysis-harness.mjs";
+import ts from "typescript";
+import { loadTsConfigProgram, resolveAppProject, toProjectRelative } from "./shared/ts-analysis-harness.mjs";
 
 function checkResolverUseCases(project) {
-  const ts = loadTypeScriptFromDirectory(project.root);
-  const program = loadTsConfigProgram(ts, project.root);
+  const program = loadTsConfigProgram(project.root);
   const checker = program.getTypeChecker();
   const violations = new Map();
 

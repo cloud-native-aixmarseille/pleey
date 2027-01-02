@@ -1,12 +1,11 @@
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
+import ts from "typescript";
 import workspaceDiscovery from "./backend-workspaces.cjs";
 
 const workspaceRoot = path.resolve(import.meta.dirname, "..", "..");
 const DEFAULT_SOURCE_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx"];
 const DEFAULT_IGNORED_DIRECTORIES = new Set(["node_modules", "dist", "coverage"]);
-const typeScriptCache = new Map();
 
 function defaultShouldCheckAppFile(relativePath, compositionPaths) {
   if (compositionPaths.some((prefix) => relativePath.startsWith(prefix)) || relativePath === "src/main.ts") {
@@ -85,22 +84,7 @@ function resolveAppProject(projectName, overrides = {}) {
   };
 }
 
-function loadTypeScriptFromDirectory(directory) {
-  const resolvedDirectory = path.resolve(directory);
-  const cached = typeScriptCache.get(resolvedDirectory);
-
-  if (cached) {
-    return cached;
-  }
-
-  const requireFromDirectory = createRequire(path.join(resolvedDirectory, "package.json"));
-  const ts = requireFromDirectory("typescript");
-  typeScriptCache.set(resolvedDirectory, ts);
-
-  return ts;
-}
-
-function createTypeScriptCompilerOptions(ts, { allowJs = true } = {}) {
+function createTypeScriptCompilerOptions({ allowJs = true } = {}) {
   return {
     allowJs,
     jsx: ts.JsxEmit.ReactJSX,
@@ -160,7 +144,7 @@ function walkProjectSourceFiles(project, options = {}) {
   return walkFiles(path.join(project.root, project.sourceRootRelativePath), options);
 }
 
-function loadTsConfigProgram(ts, projectRoot, options = {}) {
+function loadTsConfigProgram(projectRoot, options = {}) {
   const { configFileName = "tsconfig.json", compilerOptions = { noEmit: true } } = options;
   const configPath = path.join(projectRoot, configFileName);
   const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
@@ -189,7 +173,7 @@ function loadTsConfigProgram(ts, projectRoot, options = {}) {
   });
 }
 
-function loadTypeScriptProjectConfiguration(ts, options) {
+function loadTypeScriptProjectConfiguration(options) {
   const { currentDirectory, fallbackFileNames, fallbackCompilerOptions } = options;
   const configPath = ts.findConfigFile(currentDirectory, ts.sys.fileExists, "tsconfig.json");
   const fallback = {
@@ -213,7 +197,7 @@ function loadTypeScriptProjectConfiguration(ts, options) {
   };
 }
 
-function createTypeScriptLanguageService(ts, options) {
+function createTypeScriptLanguageService(options) {
   const { currentDirectory, fileNames, compilerOptions } = options;
   const scriptVersions = new Map(fileNames.map((file) => [file, "0"]));
 
@@ -245,7 +229,6 @@ export {
   createTypeScriptCompilerOptions,
   createTypeScriptLanguageService,
   loadTsConfigProgram,
-  loadTypeScriptFromDirectory,
   loadTypeScriptProjectConfiguration,
   resolveAppProject,
   shouldAnalyzeAppFile,
